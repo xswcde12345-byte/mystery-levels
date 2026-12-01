@@ -69,6 +69,19 @@
     .picker button.idy { border-color: var(--warn); color: var(--warn); }
     .picker button.idy[aria-pressed="true"] { background: var(--warn-bg); }
     .live-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-weight: 650; margin: 0 0 12px; }
+    .close-banner { background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 10px 14px; font-weight: 650; margin: 0 0 12px; }
+    .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+    .sum-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .sum-card h3 { font-size: .95rem; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .sum-card h3 small { color: var(--muted); font-weight: 500; font-size: .8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: .84rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+    .chip:hover { border-color: var(--accent); }
+    .chip.pick { background: var(--pick-bg); border-color: var(--down); }
+    .chip b { font-weight: 700; }
+    .chip small { color: var(--muted); font-size: .76rem; }
+    .chip small.up { color: var(--up); }
+    .chip small.down { color: var(--down); }
     .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--up); margin-right: 6px; animation: blink 1.6s infinite; }
     @keyframes blink { 50% { opacity: .25; } }
     .empty { color: var(--muted); padding: 18px 4px; }
@@ -90,8 +103,15 @@
       </nav>
       <h1>選股回查</h1>
       <p class="meta" id="meta">讀取資料中…</p>
-      <p class="lede">台股盤中每約 30 分鐘自動掃描三個策略：上方是「利弗莫爾關鍵點」即時名單（已漲停的不列入），盤中同時掃描「第一根大陽線」與「Kronos 選股」即時預警；收盤後各區塊自動切換為收盤正式結果。下方可選日期回查歷史選股與之後實際走勢。</p>
+      <p class="lede">台股盤中每約 30 分鐘自動掃描三個策略；收盤後官方行情公布即自動切換為「當日收盤符合標準股票」總覽（利弗莫爾關鍵點、第一根大陽線、Kronos 選股），下方亦可選擇歷史日期回查之後實際走勢。</p>
     </header>
+
+    <section class="block" id="close-summary-block" hidden>
+      <h2>收盤選股總覽｜當日符合標準股票</h2>
+      <div class="close-banner" id="close-banner"></div>
+      <p class="note" id="close-note"></p>
+      <div class="sum-grid" id="close-grid"></div>
+    </section>
 
     <section class="block" id="lm-block">
       <h2>利弗莫爾關鍵點</h2>
@@ -176,7 +196,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
-  let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null;
+  let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null, lastLmClose = null, lastCloseRows = null;
   const yearCache = {};
   const MK = { L: '上市', O: '上櫃' };
 
@@ -301,17 +321,70 @@
     $('stat-note').textContent = '統計期間 ' + S.first + ' ～ ' + S.last + '。Kronos 預測從 2021 年 6 月才有，且上市未滿 200 個交易日者無法預測；尚未滿 5 日或 10 日的訊號不計入對應欄位。結論請自行判讀：若 Kronos 選入的各項數字沒有明顯優於其他分組，就表示它不適合當過濾器。';
   }
 
+  function isPostCloseWaiting(sessionIso) {
+    if (!sessionIso) return false;
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(new Date());
+      const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
+      const todayIso = get('year') + '-' + get('month') + '-' + get('day');
+      const hhmm = Number(get('hour')) * 60 + Number(get('minute'));
+      return todayIso === sessionIso && hhmm >= 13 * 60 + 35;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function lmRender(j, live) {
     const rows = j.rows || [];
     $('lm-n').textContent = rows.length;
+    const waitClose = live && isPostCloseWaiting(j.session);
     $('lm-banner').innerHTML = live
-      ? '<span class="live-dot"></span>盤中掃描　' + j.session + '　掃描時間 ' + new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) + '（報價 ' + j.quote_time + '，台北時間）'
+      ? '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤行情）　' : '盤中掃描　') + j.session + '　掃描時間 ' + new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) + '（報價 ' + j.quote_time + '，台北時間）'
       : '收盤結果　' + j.date + '（以收盤價判斷）';
-    $('lm-warn').textContent = live ? '盤中預警，不是收盤結果：現價與推估量都是當下的暫時狀態，名單在收盤前可能增減。' : '';
+    $('lm-warn').textContent = live
+      ? (waitClose
+        ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情，完成後將自動切換為今日收盤結果。'
+        : '盤中預警，不是收盤結果：現價與推估量都是當下的暫時狀態，名單在收盤前可能增減。')
+      : '';
     $('lm-tbl').innerHTML = rows.length ? '<thead><tr><th>代號</th><th>名稱</th></tr></thead><tbody>' +
       rows.map((r) => '<tr><td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) + '</td></tr>').join('') + '</tbody>' : '';
     $('lm-tbl').parentNode.hidden = !rows.length;
     $('lm-empty').hidden = rows.length > 0;
+  }
+
+  function renderCloseSummary() {
+    const d = lastCloseDate || (lastLmClose && lastLmClose.date) || '';
+    const idyIso = (lastIntraday && lastIntraday.session) || '';
+    const hasNewerIntraday = Boolean(idyIso && (!d || idyIso > d));
+    const showClose = Boolean(d && !hasNewerIntraday && (lastCloseRows !== null || lastLmClose));
+    $('close-summary-block').hidden = !showClose;
+    if (!showClose) return;
+    const lmDate = lastLmClose && lastLmClose.date;
+    const lmRows = (lastLmClose && (!d || lmDate === d) ? lastLmClose.rows : []) || [];
+    const fbcRows = (lastCloseRows || []).slice().sort((a, b) => (b.vx - a.vx));
+    const krRows = fbcRows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
+    const totalUnique = new Set([...lmRows.map((r) => r.c), ...fbcRows.map((r) => r.c)]).size;
+    $('close-banner').textContent = '收盤正式結果　' + d + '　共 ' + totalUnique + ' 檔符合至少一項標準（以官方收盤價計算）';
+    $('close-note').textContent = '點選第一根大陽線或 Kronos 股票標籤可跳至下方查看完整報酬與突破明細。';
+    const lmChips = lmRows.length
+      ? lmRows.map((r) => '<a class="chip" href="#lm-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) + '</a>').join('')
+      : '<span class="note">當日無符合條件股票</span>';
+    const fbcChips = fbcRows.length
+      ? fbcRows.map((r) => '<a class="chip' + (r.k != null && r.k > 0 ? ' pick' : '') + '" href="#a-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
+          ' <small class="up">+' + fmt(r.pc, 1) + '%</small> <small>' + fmt(r.vx, 1) + 'x</small></a>').join('')
+      : '<span class="note">當日無符合條件股票</span>';
+    const krChips = krRows.length
+      ? krRows.map((r) => '<a class="chip pick" href="#k-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
+          ' <small class="' + cls(r.k) + '">' + sgn(r.k, 1) + '</small></a>').join('')
+      : '<span class="note">' + (fbcRows.length ? '當日無 Kronos 預測上漲標的' : '當日無第一根大陽線標的') + '</span>';
+    $('close-grid').innerHTML = [
+      '<div class="sum-card"><h3><span>利弗莫爾關鍵點</span><small>' + lmRows.length + ' 檔（排除漲停）</small></h3><div class="chips">' + lmChips + '</div></div>',
+      '<div class="sum-card"><h3><span>策略一｜第一根大陽線</span><small>' + fbcRows.length + ' 檔</small></h3><div class="chips">' + fbcChips + '</div></div>',
+      '<div class="sum-card"><h3><span>策略二｜Kronos 選股</span><small>' + krRows.length + ' 檔（預測 5 日 &gt; 0）</small></h3><div class="chips">' + krChips + '</div></div>',
+    ].join('');
   }
 
   function liveRowHtml(r, forK) {
@@ -335,11 +408,14 @@
     const rows = j.fbc_rows.slice().sort((a, b) => (b.vx - a.vx));
     const kr = rows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
     const luCount = rows.filter((r) => r.lu).length;
+    const waitClose = isPostCloseWaiting(j.session);
     const scanTime = new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
     const kTag = rows.length ? (j.kronos_done ? '・Kronos 已推論' : '・Kronos 推論未完成') : '';
-    $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>盤中掃描　' + esc(j.session) + '　掃描時間 ' + scanTime +
+    $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤行情）　' : '盤中掃描　') + esc(j.session) + '　掃描時間 ' + scanTime +
       '（報價 ' + esc(j.quote_time) + '，台北時間' + kTag + '）';
-    $('fbc-live-warn').textContent = '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，Kronos 亦以此暫時日 K 推論；收盤前名單與預測皆可能增減。' +
+    $('fbc-live-warn').textContent = (waitClose
+      ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情，完成後將自動切換為上方「收盤選股總覽」。'
+      : '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，Kronos 亦以此暫時日 K 推論；收盤前名單與預測皆可能增減。') +
       (rows.length && !j.kronos_done ? '（本次盤中 Kronos 推論略過或未完成。）' : '');
     const fLin = j.frac_lin != null ? Math.round(j.frac_lin * 100) : null;
     const fCur = j.frac_cur != null ? Math.round(j.frac_cur * 100) : null;
@@ -368,16 +444,47 @@
       : (!j.kronos_done ? '本次盤中 Kronos 推論尚未完成或略過，請稍候再看。' : '目前盤中符合條件的股票中，Kronos 沒有預測上漲的標的。');
   }
 
+  async function refreshCloseRows(d, force) {
+    if (!d) return;
+    const y = d.slice(0, 4);
+    if (force) delete yearCache[y];
+    const ydata = await loadYear(y);
+    lastCloseRows = (ydata[d] || []).slice();
+  }
+
   async function loadLm() {
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
-    const [idy, cls_] = await Promise.all([get('data/picks/intraday.json'), get('data/picks/livermore.json')]);
+    const [idy, cls_, newIdx] = await Promise.all([
+      get('data/picks/intraday.json'),
+      get('data/picks/livermore.json'),
+      IDX ? get('data/picks/index.json') : Promise.resolve(null),
+    ]);
     lastIntraday = idy;
+    lastLmClose = cls_;
+    if (newIdx && newIdx.d && newIdx.d.length) {
+      const newLast = newIdx.last || newIdx.d[newIdx.d.length - 1];
+      const changed = newLast !== lastCloseDate || newIdx.updated !== IDX.updated;
+      if (changed) {
+        const wasOnLatest = cur === IDX.d[IDX.d.length - 1];
+        IDX = newIdx;
+        lastCloseDate = newLast;
+        await refreshCloseRows(lastCloseDate, true);
+        const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
+        $('date').min = first; $('date').max = last;
+        const tot = IDX.a.reduce((s, x) => s + x, 0);
+        const upd = IDX.updated ? new Date(IDX.updated).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
+        $('meta').textContent = '資料日 ' + first + ' ～ ' + last + '，共 ' + IDX.d.length + ' 個交易日、' + tot.toLocaleString() + ' 筆訊號' + (upd ? '；更新於 ' + upd + '（台北時間）' : '');
+        renderStats();
+        if (wasOnLatest) show(last);
+      }
+    }
     // 盤中檔只在還沒有該日收盤結果時使用
     const iso = (idy && idy.session) || '';
     if (idy && iso && (!cls_ || iso > cls_.date)) lmRender(idy, true);
     else if (cls_) lmRender(cls_, false);
     else { $('lm-banner').textContent = '尚無資料'; $('lm-n').textContent = '0'; $('lm-empty').hidden = false; $('lm-tbl').parentNode.hidden = true; }
     renderFbcLive();
+    renderCloseSummary();
   }
 
   function go(d) { return show(IDX.d[nearest(d)]); }
@@ -391,7 +498,9 @@
     }
     const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
     lastCloseDate = IDX.last || last;
+    await refreshCloseRows(lastCloseDate, false);
     renderFbcLive();
+    renderCloseSummary();
     $('date').min = first; $('date').max = last;
     const tot = IDX.a.reduce((s, x) => s + x, 0);
     const upd = IDX.updated ? new Date(IDX.updated).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
