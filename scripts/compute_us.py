@@ -51,7 +51,7 @@ def get_json(url: str, timeout: int = 40) -> dict:
             last = e
             ca.log(f"  retry {i+1}/3 {url[:80]} ({e})")
             import time; time.sleep(3 * (i + 1))
-    raise RuntimeError(f"GET failed {url}: {last}")
+    raise ca.UpstreamError(f"GET failed {url}: {last}")
 
 
 def fnum(s):
@@ -204,4 +204,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        raise SystemExit(main())
+    except ca.UpstreamError as e:
+        raise SystemExit(ca.warn_upstream(e))

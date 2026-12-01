@@ -15,6 +15,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -113,6 +114,18 @@ def daterange(a: date, b: date):
 
 
 # ---------------- HTTP ----------------
+class UpstreamError(RuntimeError):
+    """Official exchange/data site unreachable (timeouts, disconnects, 5xx)."""
+
+
+def warn_upstream(err) -> int:
+    """Log a GitHub Actions warning and exit 0 so a flaky upstream does not email."""
+    msg = f"Official market data site unreachable; leaving published data unchanged. ({err})"
+    print(f"::warning::{msg}", flush=True)
+    log(msg)
+    return 0
+
+
 _last_http = 0.0
 
 
@@ -160,6 +173,8 @@ def warmup() -> None:
 
 
 def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, referer: str | None = None) -> bytes:
+    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
+        raise UpstreamError("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
     last = None
     for i in range(tries):
         if sleep:
@@ -177,10 +192,12 @@ def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, re
             last = e
             log(f"  retry {i+1}/{tries} GET {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise RuntimeError(f"GET failed {url}: {last}")
+    raise UpstreamError(f"GET failed {url}: {last}")
 
 
 def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: str | None = None) -> bytes:
+    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
+        raise UpstreamError("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
     last = None
     body = urllib.parse.urlencode(data).encode()
     for i in range(tries):
@@ -201,7 +218,7 @@ def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: 
             last = e
             log(f"  retry {i+1}/{tries} POST {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise RuntimeError(f"POST failed {url}: {last}")
+    raise UpstreamError(f"POST failed {url}: {last}")
 
 
 # ---------------- parsers / fetchers ----------------
@@ -336,7 +353,7 @@ def _fetch_twse_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None  # holiday / not published
     if last_err and body is None:
-        raise RuntimeError(f"TWSE unreachable for {iso(d)}: {last_err}")
+        raise UpstreamError(f"TWSE unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -560,7 +577,7 @@ def _fetch_tpex_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None
     if last_err:
-        raise RuntimeError(f"TPEX unreachable for {iso(d)}: {last_err}")
+        raise UpstreamError(f"TPEX unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -1382,6 +1399,16 @@ def main(argv=None) -> int:
         out = (Path.cwd() / out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
+        return warn_upstream("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
+
+    try:
+        return _run(args, use_cache, out)
+    except UpstreamError as e:
+        return warn_upstream(e)
+
+
+def _run(args, use_cache: bool, out: Path) -> int:
     warmup()
 
     # Day files (TWSE/TPEx/tick) are immutable once published and are kept in

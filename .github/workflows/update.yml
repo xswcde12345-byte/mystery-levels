@@ -62,6 +62,7 @@ jobs:
         id: compute
         if: steps.gate.outputs.run == 'true'
         timeout-minutes: 18
+        # 證交所／櫃買連線失敗時，compute_all.py 以 ::warning:: 結束且 exit 0，避免寄失敗信；程式錯誤仍會失敗。
         run: python3 scripts/compute_all.py --out data/latest.json
 
       - name: Restore picks cache (daily bars)

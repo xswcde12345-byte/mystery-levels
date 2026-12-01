@@ -144,9 +144,11 @@ def main() -> int:
     probe, _ = mis_fetch(["tse_2330.tw", "tse_t00.tw"])
     pq = probe.get("2330") or probe.get("t00")
     if not pq or not pq.get("d"):
+        msg = "Intraday quotes (MIS) unavailable; leaving published list unchanged."
+        print(f"::warning::{msg}", flush=True)
         log("intraday: MIS unavailable")
         set_output(ran="false", need_kronos="false")
-        return 1
+        return 0
     sess = pq["d"]
     qtime = pq.get("t") or pq.get("%") or "13:30:00"
     if sess != today:
