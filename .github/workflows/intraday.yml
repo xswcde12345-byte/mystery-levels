@@ -1,13 +1,14 @@
 name: Intraday picks
 
-# 選股回查「利弗莫爾關鍵點」盤中名單：台北時間週一至週五 09:03–13:23，約每 20 分鐘一次（UTC = 台北 − 8 小時）。
-# 刻意避開整點 :00，減少 GitHub cron 延遲或漏跑。最後一檔 13:23，延遲時仍希望在 13:59 前進場。
-# 獨立於點位更新流程：只掃描利弗莫爾關鍵點、重新部署網站（含盤中名單）。
+# 選股回查盤中名單（利弗莫爾關鍵點 ＋ 第一根大陽線 ＋ Kronos 即時預測）：
+# 台北時間週一至週五 09:03–13:28，每 30 分鐘一次（UTC = 台北 − 8 小時）。
+# 刻意避開整點 :00 與半點 :30，減少 GitHub cron 延遲或漏跑。最後一檔 13:28，延遲時仍希望在 13:59 前進場。
+# 獨立於點位更新流程：只掃描盤中選股（若命中第一根大陽線再跑 Kronos）、重新部署網站（含盤中名單）。
 # 失敗不會改動點位資料；收盤後主流程部署的網站不含盤中名單，等於由收盤版取代。
 on:
   schedule:
-    - cron: "3,23,43 1-4 * * 1-5"      # 台北 09:03, 09:23, 09:43 … 12:43
-    - cron: "3,23 5 * * 1-5"           # 台北 13:03, 13:23
+    - cron: "3,33 1-4 * * 1-5"      # 台北 09:03, 09:33, 10:03, 10:33, 11:03, 11:33, 12:03, 12:33
+    - cron: "3,28 5 * * 1-5"        # 台北 13:03, 13:28
   workflow_dispatch:
 
 permissions:
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   intraday:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
@@ -65,7 +66,7 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/picks_requirements.txt
 
-      - name: Intraday scan (Livermore, live quotes)
+      - name: Intraday scan (Livermore + First Big Candle, live quotes)
         id: scan
         if: steps.pysetup.outcome == 'success'
         timeout-minutes: 6
@@ -73,6 +74,33 @@ jobs:
         run: |
           pip install -q numpy
           python scripts/picks_intraday.py
+
+      # 僅在盤中掃出「第一根大陽線」候選股時才載入模型並跑 Kronos；失敗不影響其他盤中名單部署。
+      - name: Cache Hugging Face model
+        if: steps.scan.outputs.need_kronos == 'true'
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kronos-mini-v1
+
+      - name: Kronos mini on CPU (intraday, non-fatal)
+        id: kronos
+        if: steps.scan.outputs.need_kronos == 'true'
+        timeout-minutes: 12
+        continue-on-error: true
+        env:
+          KRONOS_COMMIT: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+          KRONOS_DIR: ${{ github.workspace }}/kronos_src
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r scripts/picks_requirements.txt
+          mkdir -p "$KRONOS_DIR" && cd "$KRONOS_DIR"
+          git init -q . && git remote add origin https://github.com/shiyu-coder/Kronos.git
+          git fetch -q --depth 1 origin "$KRONOS_COMMIT" && git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          python scripts/picks_intraday_kronos.py
 
       - name: Stage site
         id: stage

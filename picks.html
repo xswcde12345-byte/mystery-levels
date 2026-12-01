@@ -33,6 +33,7 @@
     .sitenav a[aria-current="page"] { color: var(--ink); pointer-events: none; }
     h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: .02em; margin: 0 0 8px; }
     h2 { font-size: 1.12rem; margin: 0 0 10px; font-weight: 700; }
+    h3.subhead { font-size: 1rem; margin: 14px 0 8px; font-weight: 700; }
     .meta { color: var(--muted); font-size: .95rem; margin: 0 0 8px; }
     .lede { margin: 0; max-width: 46rem; }
     section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px; margin: 16px 0; box-shadow: var(--shadow); }
@@ -63,6 +64,7 @@
     .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; font-weight: 650; }
     .tag.y { color: var(--down); background: var(--pick-bg); border: 1px solid var(--down); }
     .tag.n { color: var(--muted); border: 1px solid var(--line); }
+    .tag.lu { color: var(--up); border: 1px solid var(--up); font-size: .72rem; padding: 0 6px; margin-left: 5px; }
     .na { color: var(--muted); }
     .picker button.idy { border-color: var(--warn); color: var(--warn); }
     .picker button.idy[aria-pressed="true"] { background: var(--warn-bg); }
@@ -88,7 +90,7 @@
       </nav>
       <h1>選股回查</h1>
       <p class="meta" id="meta">讀取資料中…</p>
-      <p class="lede">上方是「利弗莫爾關鍵點」即時名單（盤中每約 20 分鐘更新，已漲停的不列入；收盤後改為收盤結果，同樣排除漲停）。下方可選一個日期，查看當天用「第一根大陽線」選出的台股、Kronos 預測的 5 日漲跌，並對照之後實際的走勢。</p>
+      <p class="lede">台股盤中每約 30 分鐘自動掃描三個策略：上方是「利弗莫爾關鍵點」即時名單（已漲停的不列入），盤中同時掃描「第一根大陽線」與「Kronos 選股」即時預警；收盤後各區塊自動切換為收盤正式結果。下方可選日期回查歷史選股與之後實際走勢。</p>
     </header>
 
     <section class="block" id="lm-block">
@@ -103,6 +105,20 @@
         <p style="margin-top:8px">股價（盤中用現價、收盤後用收盤價）創過去 120 個交易日的最高收盤價，而且成交量 ≥ 前 20 日均量的 1.5 倍；前 20 日均量需 ≥ 150 張、非除權息日，且 20 個交易日內同一檔不重複列出。現價或收盤價已達到當日漲停價的不列入即時名單與當日收盤結果（優先採用證交所／櫃買即時行情的漲停價欄位）。盤中的成交量用「推估全日量」：依已交易時間外推（線性與 U 型曲線取較小值），所以越接近開盤誤差越大，掃描時間見上方；名單收盤前可能增減。收盤後約 14:00 起改為收盤價的正式結果。</p>
         <p><b>回測（2021–2026，隔天開盤買進、扣 0.6% 成本）</b>：含漲停訊號（與當時條件一致）。共 12,304 筆訊號，5 日上漲比例 43.4%，5 日淨報酬 −0.51%（同日隨機選股 −0.69%）；20 日淨報酬 +0.65%（隨機 −0.14%），6 年都贏過隨機選股，但輸給同期加權指數的 +1.69%。優勢有限，只是比隨機好一些，不是必勝的方法。</p>
       </details>
+    </section>
+
+    <section class="block" id="fbc-live-block" hidden>
+      <h2>盤中掃描｜第一根大陽線 ＋ Kronos</h2>
+      <div class="live-banner" id="fbc-live-banner"></div>
+      <p class="note" id="fbc-live-warn"></p>
+      <div class="stats" id="fbc-live-stats" style="margin:12px 0"></div>
+      <h3 class="subhead">策略一　第一根大陽線（盤中 <span id="fbc-live-a-n">0</span> 檔）</h3>
+      <div class="tbl"><table id="fbc-live-a-tbl"></table></div>
+      <p class="empty" id="fbc-live-a-empty" hidden>目前沒有股票符合第一根大陽線條件。</p>
+      <h3 class="subhead" style="margin-top:16px">策略二　Kronos 選股（盤中 <span id="fbc-live-k-n">0</span> 檔）</h3>
+      <p class="note" id="fbc-live-k-note">從上方盤中符合條件的股票中，挑 Kronos 預測 5 日收盤報酬大於 0 的，依預測漲幅由高到低排列。</p>
+      <div class="tbl"><table id="fbc-live-k-tbl"></table></div>
+      <p class="empty" id="fbc-live-k-empty" hidden>目前沒有 Kronos 預測上漲的股票。</p>
     </section>
 
     <section class="block" aria-label="選擇日期">
@@ -153,14 +169,14 @@
     </section>
 
     <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約0.6%要算進去。<br>非投資建議。依公開歷史行情計算，僅供個人參考。</div>
-    <footer>本頁由 GitHub Actions 於每個台股交易日收盤後自動更新，不另使用其他計算額度。<a href="./">回點位速查</a></footer>
+    <footer>本頁由 GitHub Actions 於每個台股交易日盤中每約 30 分鐘掃描即時名單（實際觸發時間依 GitHub 排程而定），並於收盤後自動更新正式結果，不另使用其他計算額度。<a href="./">回點位速查</a></footer>
   </div>
 <script>
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
-  let IDX = null, cur = null;
+  let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null;
   const yearCache = {};
   const MK = { L: '上市', O: '上櫃' };
 
@@ -298,14 +314,70 @@
     $('lm-empty').hidden = rows.length > 0;
   }
 
+  function liveRowHtml(r, forK) {
+    const k = r.k;
+    const lu = r.lu ? '<span class="tag lu">漲停</span>' : '';
+    const base = '<td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) + '<span class="mk">' + (MK[r.m] || '') + '</span>' + lu + '</td><td>' +
+      fmt(r.cl) + '</td><td class="up">+' + fmt(r.pc) + '%</td><td>' + r.lot.toLocaleString() + '</td><td>' +
+      (r.plot != null ? r.plot.toLocaleString() : '—') + '</td><td>' + fmt(r.vx, 1) + 'x</td><td>+' + fmt(r.bk) + '%</td>';
+    if (forK) {
+      return '<tr class="pick">' + base + cell(r.k) + cell(r.k10) + cell(r.kh) + '</tr>';
+    }
+    return '<tr' + (k != null && k > 0 ? ' class="pick"' : '') + '>' + base + kcell(r) + '</tr>';
+  }
+
+  function renderFbcLive() {
+    const j = lastIntraday;
+    const iso = (j && j.session) || '';
+    const showLive = Boolean(j && iso && Array.isArray(j.fbc_rows) && (!lastCloseDate || iso > lastCloseDate));
+    $('fbc-live-block').hidden = !showLive;
+    if (!showLive) return;
+    const rows = j.fbc_rows.slice().sort((a, b) => (b.vx - a.vx));
+    const kr = rows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
+    const luCount = rows.filter((r) => r.lu).length;
+    const scanTime = new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
+    const kTag = rows.length ? (j.kronos_done ? '・Kronos 已推論' : '・Kronos 推論未完成') : '';
+    $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>盤中掃描　' + esc(j.session) + '　掃描時間 ' + scanTime +
+      '（報價 ' + esc(j.quote_time) + '，台北時間' + kTag + '）';
+    $('fbc-live-warn').textContent = '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，Kronos 亦以此暫時日 K 推論；收盤前名單與預測皆可能增減。' +
+      (rows.length && !j.kronos_done ? '（本次盤中 Kronos 推論略過或未完成。）' : '');
+    const fLin = j.frac_lin != null ? Math.round(j.frac_lin * 100) : null;
+    const fCur = j.frac_cur != null ? Math.round(j.frac_cur * 100) : null;
+    const fUse = (fLin != null && fCur != null) ? Math.max(fLin, fCur) : (fLin ?? fCur);
+    $('fbc-live-stats').innerHTML = [
+      stat('第一根大陽線（盤中）', rows.length + ' 檔', luCount ? '其中已漲停 ' + luCount + ' 檔' : (j.fbc_quoted != null ? '已查報價 ' + j.fbc_quoted + ' / ' + j.fbc_cand + ' 候選' : '')),
+      stat('Kronos 選入（盤中）', kr.length + ' 檔', rows.length ? (j.kronos_done ? '預測 5 日 > 0' : '本次未完成推論') : '無候選股'),
+      stat('推估量進度', fUse != null ? fUse + '%' : '—', (fLin != null && fCur != null) ? ('線性 ' + fLin + '% ／ U 型 ' + fCur + '%') : ''),
+    ].join('');
+    $('fbc-live-a-n').textContent = rows.length;
+    $('fbc-live-a-tbl').innerHTML = rows.length
+      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>Kronos 預測5日</th><th>Kronos</th></tr></thead><tbody>' +
+        rows.map((r) => liveRowHtml(r, false)).join('') + '</tbody>'
+      : '';
+    $('fbc-live-a-tbl').parentNode.hidden = !rows.length;
+    $('fbc-live-a-empty').hidden = rows.length > 0;
+    $('fbc-live-k-n').textContent = kr.length;
+    $('fbc-live-k-tbl').innerHTML = kr.length
+      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>Kronos 預測5日</th><th>預測10日</th><th>預測10日最高</th></tr></thead><tbody>' +
+        kr.map((r) => liveRowHtml(r, true)).join('') + '</tbody>'
+      : '';
+    $('fbc-live-k-tbl').parentNode.hidden = !kr.length;
+    $('fbc-live-k-empty').hidden = kr.length > 0;
+    $('fbc-live-k-empty').textContent = !rows.length
+      ? '目前沒有符合「第一根大陽線」的股票，所以 Kronos 也沒有可選標的。'
+      : (!j.kronos_done ? '本次盤中 Kronos 推論尚未完成或略過，請稍候再看。' : '目前盤中符合條件的股票中，Kronos 沒有預測上漲的標的。');
+  }
+
   async function loadLm() {
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
     const [idy, cls_] = await Promise.all([get('data/picks/intraday.json'), get('data/picks/livermore.json')]);
+    lastIntraday = idy;
     // 盤中檔只在還沒有該日收盤結果時使用
     const iso = (idy && idy.session) || '';
     if (idy && iso && (!cls_ || iso > cls_.date)) lmRender(idy, true);
     else if (cls_) lmRender(cls_, false);
     else { $('lm-banner').textContent = '尚無資料'; $('lm-n').textContent = '0'; $('lm-empty').hidden = false; $('lm-tbl').parentNode.hidden = true; }
+    renderFbcLive();
   }
 
   function go(d) { return show(IDX.d[nearest(d)]); }
@@ -318,6 +390,8 @@
       return;
     }
     const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
+    lastCloseDate = IDX.last || last;
+    renderFbcLive();
     $('date').min = first; $('date').max = last;
     const tot = IDX.a.reduce((s, x) => s + x, 0);
     const upd = IDX.updated ? new Date(IDX.updated).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
