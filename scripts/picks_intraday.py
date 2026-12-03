@@ -2,7 +2,7 @@
 """盤中選股掃描（GitHub Actions 排程，台北 09:03–13:28 約每 30 分鐘）：
 1. 利弗莫爾關鍵點：現價創前 120 個交易日最高收盤新高、推估全日量 ≥ 前 20 日均量 x 1.5、
    前 20 日均量 ≥ 150 張、非除權息日、前 20 個交易日內沒出現過同條件；現價已漲停的不列入。
-2. 第一根大陽線：沿用 picks_lib.prefilter 與 check 條件（實收股本 ≤ 300 億、現價漲幅 ≥ 7%、
+2. 第一根大陽線：沿用 picks_lib.prefilter 與 check 條件（實收股本 ≤ 300 億、現價漲幅 ≥ 5%（見 picks_lib.P）、
    實體 ≥ 3%、上影線 ≤ 50%、推估全日量 ≥ 1,000 張且 ≥ 前 20 日均量 2 倍、突破箱頂、非除權息日）。
    若有命中，會輸出 cache_picks/intraday_pending.json 並寫 GITHUB_OUTPUT need_kronos=true，
    交由下一步 scripts/picks_intraday_kronos.py 補上 Kronos 盤中即時 5 日預測。

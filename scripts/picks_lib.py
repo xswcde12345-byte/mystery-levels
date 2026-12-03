@@ -30,9 +30,10 @@ OUT = os.path.join(ROOT, "data", "picks")
 UA = "Mozilla/5.0 (X11; Linux x86_64) mystery-levels-picks"
 KEEP_DAYS = 300                                      # 日線快取保留交易日數（Kronos 需 200 根）
 
-# ---- 第一根大陽線參數（preset B，2026-10-23 版：前 10 日爆量上限 4 倍） ----
-P = dict(PCT=7.0, BODY=3.0, UPPER=0.50, VX=2.0, BOX_N=15, BOX_MAX=30, AMP=0.25, PRIOR_SPIKE=4.0,
-         CONV=0.07, MIN_BASE=150_000, MIN_VOL=1_000_000, DEDUP=20, TOUCH_TOL=0.02, MIN_TOUCH=2,
+# ---- 第一根大陽線參數（2026-12-04 放寬：漲幅 7%→5%、箱型振幅 25%→30%、均線收斂 7%→10%；
+#      量比 2 倍、實體 3%、上影線、前 10 日爆量上限 4 倍、20 日不重複均不變） ----
+P = dict(PCT=5.0, BODY=3.0, UPPER=0.50, VX=2.0, BOX_N=15, BOX_MAX=30, AMP=0.30, PRIOR_SPIKE=4.0,
+         CONV=0.10, MIN_BASE=150_000, MIN_VOL=1_000_000, DEDUP=20, TOUCH_TOL=0.02, MIN_TOUCH=2,
          TOUCH_GAP=3, BRK=0.0)
 NEED = 41                                            # 20 日基準量 + 20 日均線 + 當日
 CAP_LIMIT = 30_000_000_000                           # 實收資本額 <= 300 億
@@ -110,8 +111,29 @@ def fetch_twse(d: dt.date):
     return out
 
 
-def fetch_tpex(d: dt.date):
-    """上櫃：先用 OpenAPI（只有最新交易日、很快），日期不符再用網頁 API。失敗回傳 None。"""
+def _tpex_web(d: dt.date):
+    """上櫃：網頁 API（歷史與當日同一來源，成交量為整張口徑）。失敗回傳 None；當日尚未公布回傳 {}。"""
+    j = get_json("https://www.tpex.org.tw/www/zh-tw/afterTrading/otc",
+                 post={"date": f"{d:%Y/%m/%d}", "type": "EW", "response": "json"}, tries=2, timeout=90)
+    if j is None:
+        return None
+    out = {}
+    tabs = j.get("tables") or []
+    if tabs and tabs[0].get("data") and j.get("date") == f"{d:%Y%m%d}":
+        for r in tabs[0]["data"]:
+            code, name = r[0].strip(), r[1].strip()
+            if not is_common(code, name):
+                continue
+            c = num(r[2])
+            if c is None:
+                continue
+            chg = r[3].strip()
+            out[code] = [name, "O", num(r[4]) or c, num(r[5]) or c, num(r[6]) or c, c, num(r[7]) or 0.0, 1 if chg.startswith("除") else 0]
+    return out
+
+
+def _tpex_openapi(d: dt.date):
+    """上櫃 OpenAPI（只有最新交易日）。成交量含零股等，與網頁 API 差約 1～3%，所以只當備援。"""
     want = f"{d.year - 1911}{d:%m%d}"
     arr = get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", tries=2, timeout=60)
     out = {}
@@ -128,24 +150,17 @@ def fetch_tpex(d: dt.date):
             chg = str(o.get("Change") or "").strip()
             out[code] = [name, "O", num(o.get("Open")) or c, num(o.get("High")) or c, num(o.get("Low")) or c, c,
                          num(o.get("TradingShares")) or 0.0, 1 if chg.startswith("除") else 0]
-        if out:
-            return out
-    j = get_json("https://www.tpex.org.tw/www/zh-tw/afterTrading/otc",
-                 post={"date": f"{d:%Y/%m/%d}", "type": "EW", "response": "json"}, tries=2, timeout=90)
-    if j is None:
-        return None
-    tabs = j.get("tables") or []
-    if tabs and tabs[0].get("data") and j.get("date") == f"{d:%Y%m%d}":
-        for r in tabs[0]["data"]:
-            code, name = r[0].strip(), r[1].strip()
-            if not is_common(code, name):
-                continue
-            c = num(r[2])
-            if c is None:
-                continue
-            chg = r[3].strip()
-            out[code] = [name, "O", num(r[4]) or c, num(r[5]) or c, num(r[6]) or c, c, num(r[7]) or 0.0, 1 if chg.startswith("除") else 0]
     return out
+
+
+def fetch_tpex(d: dt.date):
+    """上櫃日線。優先用網頁 API，讓當日與之後重抓的成交量口徑一致（否則 20 日去重與量比門檻會因數字被修正而前後不一）；
+    網頁 API 失敗或尚未公布才用 OpenAPI 備援，隔日重抓時會被網頁 API 的數字覆蓋。失敗回傳 None。"""
+    web = _tpex_web(d)
+    if web:
+        return web
+    api = _tpex_openapi(d)
+    return api if api else web
 
 
 def fetch_caps():

@@ -75,7 +75,7 @@ def write_picks(rows: dict, trading: list[str], extra: dict | None = None) -> No
         "k": [sum(1 for r in rows.get(iso(d), []) if r.get("k") is not None and r["k"] > 0) for d in ds],
         "updated": dt.datetime.now(ZoneInfo("Asia/Taipei")).isoformat(timespec="seconds"),
         "stats": compute_stats(rows),
-        "rule": "當日漲幅 ≥ %g%%" % L.P["PCT"],
+        "rule": "漲幅 ≥ %g%%、箱型 ≤ %g%%、均線差 ≤ %g%%" % (L.P["PCT"], L.P["AMP"] * 100, L.P["CONV"] * 100),
     }
     idx.update(extra or {})
     with open(os.path.join(L.OUT, "index.json"), "w", encoding="utf-8") as f:
