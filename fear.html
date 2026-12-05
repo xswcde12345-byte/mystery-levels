@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c2422">
-  <meta name="description" content="台股、美股標普500、納指、費半恐慌度：每個指標在近 5 年的百分位平均，每天收盤後自動更新。僅供個人參考，非投資建議。">
-  <title>市場恐慌度｜台股・標普500・納指・費半</title>
+  <meta name="description" content="台股、美股標普500、納指、費半恐慌度，以及比特幣恐懼貪婪指數。台股與美股是近 5 年百分位平均，比特幣轉載 Alternative.me 官方指數。每天自動更新。僅供個人參考，非投資建議。">
+  <title>市場恐慌度｜台股・標普500・納指・費半・比特幣</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -53,7 +53,12 @@
     .ticks span { position: absolute; transform: translateX(-50%); }
     .gauge .hist { color: var(--muted); font-size: .84rem; margin-top: 6px; }
     .b-平靜 { color: #2f7fb0; } .b-正常 { color: #4e8f46; } .b-緊張 { color: #b07d12; } .b-恐慌 { color: #d0621f; } .b-極度恐慌 { color: #c62828; }
-    @media (prefers-color-scheme: dark) { .b-平靜 { color: #7cc0ea; } .b-正常 { color: #9fd596; } .b-緊張 { color: #f0c36e; } .b-恐慌 { color: #f39a5c; } .b-極度恐慌 { color: #ff7a7a; } }
+    .b-極度恐懼 { color: #c62828; } .b-恐懼 { color: #d0621f; } .b-中性 { color: #b07d12; } .b-貪婪 { color: #4e8f46; } .b-極度貪婪 { color: #1b6b3a; }
+    .bar.fng { background: linear-gradient(90deg, #c62828 0 25%, #e07b39 25% 47%, #e6b450 47% 55%, #8cc084 55% 76%, #2e7d32 76% 100%); }
+    @media (prefers-color-scheme: dark) {
+      .b-平靜 { color: #7cc0ea; } .b-正常 { color: #9fd596; } .b-緊張 { color: #f0c36e; } .b-恐慌 { color: #f39a5c; } .b-極度恐慌 { color: #ff7a7a; }
+      .b-極度恐懼 { color: #ff7a7a; } .b-恐懼 { color: #f39a5c; } .b-中性 { color: #f0c36e; } .b-貪婪 { color: #9fd596; } .b-極度貪婪 { color: #7dcea0; }
+    }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 4px; }
     .tabs button { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 650; }
     .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
@@ -91,7 +96,7 @@
         <a href="fear.html" aria-current="page">恐慌指數</a>
       </nav>
       <h1>市場恐慌度</h1>
-      <p class="meta">每天收盤後更新 · 0 = 近 5 年最平靜、100 = 近 5 年最恐慌 · 只寫事實與歷史統計，不構成投資建議</p>
+      <p class="meta">台股、美股收盤後更新；比特幣每天約上午 8 時更新，週末也會更新。台股與美股：0 = 近 5 年最平靜、100 = 近 5 年最恐慌。比特幣轉載 Alternative.me 官方指數：0 = 極度恐懼、100 = 極度貪婪，方向相反。只寫事實與歷史統計，不構成投資建議</p>
     </header>
 
     <div class="gauges" id="gauges"><p class="note">讀取資料中…</p></div>
@@ -101,29 +106,31 @@
       <h2 id="comp-title" style="margin-top:10px">怎麼算出來的</h2>
       <p class="meta" id="comp-meta"></p>
       <p id="comp-sum"></p>
+      <div id="comp-score-wrap">
       <h2 style="font-size:1rem;margin-top:14px">計入總分</h2>
       <div class="tbl"><table id="comp-tbl"></table></div>
       <div id="ref-wrap" hidden>
         <h2 style="font-size:1rem;margin-top:16px">參考（不計入總分）</h2>
         <div class="tbl"><table id="ref-tbl"></table></div>
       </div>
-      <div class="plain"><b>白話</b>　每個指標先算出「現在在近 5 年（資料不到 5 年就用全部）排第幾百分位」，並轉成越高越恐慌 —— 例如站上 200 日線的比例、融資維持率、離高點的距離、近期漲跌是越低越恐慌，所以倒過來算。總分 = 計入總分那幾項的平均，至少要有 4 項。「前一日」是前一個有資料的交易日；位置變化是恐慌位置跟前一日相差幾個百分位，正的代表比前一日更恐慌。「參考」那幾列的位置是數值本身的位置，不是恐慌方向。</div>
+      <div class="plain" id="comp-plain"><b>白話</b>　每個指標先算出「現在在近 5 年（資料不到 5 年就用全部）排第幾百分位」，並轉成越高越恐慌 —— 例如站上 200 日線的比例、融資維持率、離高點的距離、近期漲跌是越低越恐慌，所以倒過來算。總分 = 計入總分那幾項的平均，至少要有 4 項。「前一日」是前一個有資料的交易日；位置變化是恐慌位置跟前一日相差幾個百分位，正的代表比前一日更恐慌。「參考」那幾列的位置是數值本身的位置，不是恐慌方向。</div>
+      </div>
     </section>
 
     <section class="block" id="trend">
       <h2 id="trend-title">恐慌度與指數走勢</h2>
       <div class="rng" id="rng"></div>
       <div class="chartbox" id="chart"></div>
-      <div class="plain"><b>白話</b>　上面是指數（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐慌度 75 以上、90 以上的日子；紅點是每一次極度恐慌（恐慌度第一次到 90 以上）。下面是恐慌度本身，顏色照五段分。恐慌度衝進 90 以上的日子，多半落在急跌的尾段，但也有衝高之後指數繼續跌的時候。五年以前的資料每週取恐慌度最高那一天畫。</div>
+      <div class="plain" id="trend-plain"><b>白話</b>　上面是指數（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐慌度 75 以上、90 以上的日子；紅點是每一次極度恐慌（恐慌度第一次到 90 以上）。下面是恐慌度本身，顏色照五段分。恐慌度衝進 90 以上的日子，多半落在急跌的尾段，但也有衝高之後指數繼續跌的時候。五年以前的資料每週取恐慌度最高那一天畫。</div>
     </section>
 
     <section class="block" id="hist">
       <h2 id="stat-title">過去恐慌度高的時候，指數之後怎麼走</h2>
       <p class="meta" id="stat-meta"></p>
       <div class="tbl"><table id="stat-tbl"></table></div>
-      <h2 style="font-size:1rem;margin-top:16px">歷次極度恐慌（恐慌度第一次到 90 以上）</h2>
+      <h2 id="ep-title" style="font-size:1rem;margin-top:16px">歷次極度恐慌（恐慌度第一次到 90 以上）</h2>
       <div class="tbl"><table id="ep-tbl"></table></div>
-      <div class="plain"><b>白話</b>　報酬是指數從那天收盤算到之後第 20、60、120 個交易日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段恐慌期的日子會重複計算，天數多不代表次數多；「歷次」表一段恐慌只算第一天（前 60 個交易日內已到過 90 的不重複算）。「120 天內最多再跌」是之後 120 個交易日內最低收盤比當天低多少。這些是過去的統計，不代表之後一定一樣。</div>
+      <div class="plain" id="stat-plain"><b>白話</b>　報酬是指數從那天收盤算到之後第 20、60、120 個交易日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段恐慌期的日子會重複計算，天數多不代表次數多；「歷次」表一段恐慌只算第一天（前 60 個交易日內已到過 90 的不重複算）。「120 天內最多再跌」是之後 120 個交易日內最低收盤比當天低多少。這些是過去的統計，不代表之後一定一樣。</div>
     </section>
 
     <section class="block">
@@ -133,12 +140,13 @@
         <li>美股標普500：SPY 還原權息收盤（Yahoo Finance）、Cboe 官方 VIX 與 3 個月 VIX、聖路易聯準銀行金融壓力指數（FRED，每週公布）。這組跟對照網站的美股大盤算法一致。</li>
         <li>美股納指：這是依標普500同一套方法自建的，對照網站沒有納指恐慌度。用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance），以及同一套金融壓力指數。沒有公開且夠長的「3 個月 VXN」，所以沒有期限結構。</li>
         <li>費半：費城半導體指數、那斯達克綜合指數（Yahoo Finance）、Cboe VXN。</li>
+        <li>比特幣：Alternative.me 加密貨幣恐懼與貪婪指數（官方分數與分級，每天約世界標準時間 0 時／台北時間上午 8 時更新，含週末）。走勢圖價格為比特幣對美元（Yahoo Finance BTC-USD）。0 分是極度恐懼、100 分是極度貪婪，跟本頁台股、美股的方向相反。</li>
         <li>台指 VIX、選擇權 Put/Call 比、散戶多空比本頁未收錄。</li>
       </ul>
     </section>
 
     <div class="callout">非投資建議。依公開歷史資料計算，僅供個人參考。</div>
-    <footer>本頁由 GitHub Actions 在台股收盤後與美股收盤後自動更新，不使用其他計算額度。<a href="./">回點位速查</a></footer>
+    <footer>本頁由 GitHub Actions 在台股收盤後、美股收盤後，以及每天上午（含週末）自動更新比特幣指數，不使用其他計算額度。<a href="./">回點位速查</a></footer>
   </div>
 
 <script>
@@ -147,6 +155,7 @@ const MK = [
   {key:'us', label:'標普500', file:'data/fear/us.json'},
   {key:'nasdaq', label:'納指', file:'data/fear/nasdaq.json'},
   {key:'sox', label:'費半', file:'data/fear/sox.json'},
+  {key:'btc', label:'比特幣', file:'data/fear/btc.json'},
 ];
 const D = {};
 let cur = (location.hash || '').replace('#','');
@@ -156,8 +165,12 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const md = d => { const [y,m,dd] = d.split('-'); return `${+m}/${+dd}`; };
 const ymd = d => { const [y,m,dd] = d.split('-'); return `${y}/${+m}/${+dd}`; };
 const sgn = (x, dec=1, unit='') => x == null ? '<span class="na">–</span>' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(dec) + unit;
-const BCOL = {'平靜':'#5fa8d3','正常':'#8cc084','緊張':'#e6b450','恐慌':'#e07b39','極度恐慌':'#c62828'};
-const bandOf = s => s < 25 ? '平靜' : s < 50 ? '正常' : s < 75 ? '緊張' : s < 90 ? '恐慌' : '極度恐慌';
+const BCOL = {'平靜':'#5fa8d3','正常':'#8cc084','緊張':'#e6b450','恐慌':'#e07b39','極度恐慌':'#c62828',
+  '極度恐懼':'#c62828','恐懼':'#e07b39','中性':'#e6b450','貪婪':'#8cc084','極度貪婪':'#2e7d32'};
+const isFng = (j) => j && j.scale === 'fng';
+const bandOf = (s, fng) => fng
+  ? (s <= 25 ? '極度恐懼' : s <= 46 ? '恐懼' : s <= 54 ? '中性' : s <= 75 ? '貪婪' : '極度貪婪')
+  : (s < 25 ? '平靜' : s < 50 ? '正常' : s < 75 ? '緊張' : s < 90 ? '恐慌' : '極度恐慌');
 function fmtVal(v, c) {
   if (v == null) return '<span class="na">–</span>';
   const dec = c.dec ?? 1;
@@ -194,8 +207,10 @@ function gauges() {
     return `<button type="button" class="gauge" data-k="${m.key}" aria-pressed="${m.key===cur}">
       <div class="t">${esc(j.name)} · ${ymd(j.asof)} ${esc(j.asof_note)}</div>
       <div class="big"><b class="b-${j.band}">${j.score}</b><span class="b-${j.band}">${j.band}</span><span class="chg">${chs}</span></div>
-      <div class="bar"><i style="left:${Math.max(0,Math.min(100,j.score_raw))}%"></i></div>
-      <div class="ticks"><span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%">90</span><span style="left:100%;transform:translateX(-100%)">100</span></div>
+      <div class="${isFng(j)?'bar fng':'bar'}"><i style="left:${Math.max(0,Math.min(100,j.score_raw))}%"></i></div>
+      <div class="ticks">${isFng(j)
+        ? '<span style="left:0%;transform:none">恐懼 0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%;transform:translateX(-100%)">100 貪婪</span>'
+        : '<span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%">90</span><span style="left:100%;transform:translateX(-100%)">100</span>'}</div>
       <div class="hist">${h}</div></button>`;
   }).join('');
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.onclick = () => select(b.dataset.k));
@@ -211,21 +226,38 @@ function select(k) {
   const j = D[k];
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
-  $('comp-title').textContent = j.name + '怎麼算出來的';
-  $('comp-meta').textContent = '資料到 ' + ymd(j.asof);
-  const top = j.top.map(t => `${t.name.replace(/\(.*\)/, '')}(第 ${t.pct} 百分位)`).join('、');
-  $('comp-sum').innerHTML = `總分 <b>${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score : ''}。拉最高的是${esc(top)}。` + (j.construct_note ? `<div class="plain" style="margin-top:8px"><b>怎麼來的</b>　${esc(j.construct_note)}</div>` : '');
-  $('comp-tbl').innerHTML = tableRows(j.components, false);
-  $('ref-wrap').hidden = !j.refs.length;
-  if (j.refs.length) $('ref-tbl').innerHTML = tableRows(j.refs, true);
-  $('trend-title').textContent = '恐慌度與' + j.index_name + '走勢';
-  $('stat-title').textContent = '過去恐慌度高的時候，' + j.index_name + '之後怎麼走';
-  $('stat-meta').textContent = `依恐慌度區間（${j.stats_start.slice(0,4)} 年起，120 天報酬算到 ${ymd(j.stats_end)}）`;
-  const th = '<tr><th>恐慌度</th><th>天數</th><th>之後 20 天<br>中位數</th><th>上漲比例</th><th>之後 60 天<br>中位數</th><th>上漲比例</th><th>之後 120 天<br>中位數</th><th>上漲比例</th></tr>';
-  $('stat-tbl').innerHTML = th + j.stats.map(r => `<tr><td class="${r.band==='所有交易日'?'':'b-'+r.band}" style="font-weight:650">${r.band}</td><td>${r.days.toLocaleString()}</td>
+  const fng = isFng(j);
+  $('comp-score-wrap').hidden = fng;
+  if (fng) {
+    $('comp-title').textContent = j.name;
+    $('comp-meta').textContent = '資料到 ' + ymd(j.asof) + '（世界標準時間 0 時，約台北時間上午 8 時公布）';
+    $('comp-sum').innerHTML = `官方指數 <b class="b-${j.band}">${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score + '（' + (j.prev.band || '') + '）' : ''}。` + (j.construct_note ? `<div class="plain" style="margin-top:8px"><b>怎麼來的</b>　${esc(j.construct_note)}</div>` : '');
+  } else {
+    $('comp-title').textContent = j.name + '怎麼算出來的';
+    $('comp-meta').textContent = '資料到 ' + ymd(j.asof);
+    const top = (j.top || []).map(t => `${t.name.replace(/\(.*\)/, '')}(第 ${t.pct} 百分位)`).join('、');
+    $('comp-sum').innerHTML = `總分 <b>${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score : ''}。拉最高的是${esc(top)}。` + (j.construct_note ? `<div class="plain" style="margin-top:8px"><b>怎麼來的</b>　${esc(j.construct_note)}</div>` : '');
+    $('comp-tbl').innerHTML = tableRows(j.components, false);
+    $('ref-wrap').hidden = !(j.refs && j.refs.length);
+    if (j.refs && j.refs.length) $('ref-tbl').innerHTML = tableRows(j.refs, true);
+  }
+  $('trend-title').textContent = fng ? '恐懼貪婪指數與比特幣走勢' : '恐慌度與' + j.index_name + '走勢';
+  $('trend-plain').innerHTML = fng
+    ? '<b>白話</b>　上面是比特幣美元價格（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐懼、極度恐懼的日子；紅點是每一次進入極度恐懼。下面是官方指數本身：靠近 0 是恐懼，靠近 100 是貪婪，顏色照五段分。'
+    : '<b>白話</b>　上面是指數（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐慌度 75 以上、90 以上的日子；紅點是每一次極度恐慌（恐慌度第一次到 90 以上）。下面是恐慌度本身，顏色照五段分。恐慌度衝進 90 以上的日子，多半落在急跌的尾段，但也有衝高之後指數繼續跌的時候。五年以前的資料每週取恐慌度最高那一天畫。';
+  $('stat-title').textContent = fng ? '過去各級別的時候，比特幣之後怎麼走' : '過去恐慌度高的時候，' + j.index_name + '之後怎麼走';
+  $('stat-meta').textContent = fng
+    ? `依官方分級（${j.stats_start.slice(0,4)} 年起，120 日報酬算到 ${ymd(j.stats_end)}；以日曆日計算）`
+    : `依恐慌度區間（${j.stats_start.slice(0,4)} 年起，120 天報酬算到 ${ymd(j.stats_end)}）`;
+  $('ep-title').textContent = fng ? '歷次極度恐懼（第一次進入極度恐懼）' : '歷次極度恐慌（恐慌度第一次到 90 以上）';
+  $('stat-plain').innerHTML = fng
+    ? '<b>白話</b>　報酬是比特幣美元價格從那天算到之後第 20、60、120 個日曆日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段極度恐懼期間的日子會重複計算，天數多不代表次數多；「歷次」表一段只算第一天（前 60 天內已到過極度恐懼的不重複算）。「120 天內最多再跌」是之後 120 日內最低價比當天低多少。這些是過去的統計，不代表之後一定一樣。'
+    : '<b>白話</b>　報酬是指數從那天收盤算到之後第 20、60、120 個交易日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段恐慌期的日子會重複計算，天數多不代表次數多；「歷次」表一段恐慌只算第一天（前 60 個交易日內已到過 90 的不重複算）。「120 天內最多再跌」是之後 120 個交易日內最低收盤比當天低多少。這些是過去的統計，不代表之後一定一樣。';
+  const th = `<tr><th>${fng?'級別':'恐慌度'}</th><th>天數</th><th>之後 20 天<br>中位數</th><th>上漲比例</th><th>之後 60 天<br>中位數</th><th>上漲比例</th><th>之後 120 天<br>中位數</th><th>上漲比例</th></tr>`;
+  $('stat-tbl').innerHTML = th + j.stats.map(r => `<tr><td class="${(r.band==='所有交易日'||r.band==='所有日子')?'':'b-'+r.band}" style="font-weight:650">${r.band}</td><td>${r.days.toLocaleString()}</td>
     ${[20,60,120].map(h => `<td>${sgn(r['med'+h],1,'%')}</td><td>${r['up'+h]==null?'–':r['up'+h]+'%'}</td>`).join('')}</tr>`).join('');
-  const eh = '<tr><th>日期</th><th>恐慌度</th><th>當時離一年高點</th><th>之後 120 天內<br>最多再跌</th><th>之後 20 天</th><th>之後 60 天</th><th>之後 120 天</th></tr>';
-  $('ep-tbl').innerHTML = eh + (j.episodes.length ? j.episodes.map(e => `<tr><td>${ymd(e.date)}</td><td class="b-極度恐慌" style="font-weight:700">${e.score}</td><td>${sgn(e.off_high,1,'%')}</td>
+  const eh = '<tr><th>日期</th><th>' + (fng?'指數':'恐慌度') + '</th><th>當時離一年高點</th><th>之後 120 天內<br>最多再跌</th><th>之後 20 天</th><th>之後 60 天</th><th>之後 120 天</th></tr>';
+  $('ep-tbl').innerHTML = eh + (j.episodes.length ? j.episodes.map(e => `<tr><td>${ymd(e.date)}</td><td class="${fng?'b-極度恐懼':'b-極度恐慌'}" style="font-weight:700">${e.score}</td><td>${sgn(e.off_high,1,'%')}</td>
     <td>${e.max_dd_120 == null ? '–' : e.max_dd_120 === 0 ? '沒有再跌' : sgn(e.max_dd_120,1,'%') + (e.partial ? '<span class="na">（未滿）</span>' : '')}</td>
     <td>${sgn(e.r20,1,'%')}</td><td>${sgn(e.r60,1,'%')}</td><td>${sgn(e.r120,1,'%')}</td></tr>`).join('') : '<tr><td colspan="7" class="na">這段期間沒有</td></tr>');
   chart();
@@ -236,26 +268,37 @@ function chart() {
   const cut = {'1y':1,'3y':3,'5y':5}[range];
   let i0 = 0;
   if (cut) { const t = new Date(last); t.setFullYear(t.getFullYear() - cut); const s = t.toISOString().slice(0,10); i0 = H.d.findIndex(d => d >= s); if (i0 < 0) i0 = 0; }
+  const fng = isFng(j);
   const d = H.d.slice(i0), sc = H.score.slice(i0), cl = H.close.slice(i0); const m = d.length;
   const W = 1000, H1 = 250, H2 = 130, G = 26, PL = 56, PR = 12, PT = 10;
   const X = i => PL + (m <= 1 ? 0 : i / (m - 1) * (W - PL - PR));
-  const lc = cl.map(v => Math.log(v)); const lo = Math.min(...lc), hi = Math.max(...lc);
+  const lc = cl.map(v => (v > 0 ? Math.log(v) : NaN)).filter(v => !isNaN(v));
+  const lo = Math.min(...lc), hi = Math.max(...lc);
   const Y1 = v => PT + (hi - Math.log(v)) / ((hi - lo) || 1) * H1;
   const y2top = PT + H1 + G; const Y2 = s => y2top + (100 - s) / 100 * H2;
-  let s = `<svg viewBox="0 0 ${W} ${PT+H1+G+H2+24}" role="img" aria-label="恐慌度與指數走勢圖">`;
+  const bOf = s => bandOf(s, fng);
+  let s = `<svg viewBox="0 0 ${W} ${PT+H1+G+H2+24}" role="img" aria-label="${fng?'恐懼貪婪指數與比特幣走勢':'恐慌度與指數走勢圖'}">`;
   // shading
   const bw = (W - PL - PR) / Math.max(1, m - 1);
-  for (let i = 0; i < m; i++) if (sc[i] >= 75) s += `<rect x="${(X(i)-bw/2).toFixed(1)}" y="${PT}" width="${Math.max(bw,1).toFixed(2)}" height="${H1}" fill="${sc[i]>=90?'#c62828':'#e07b39'}" fill-opacity="${sc[i]>=90?.22:.13}"/>`;
+  for (let i = 0; i < m; i++) {
+    const hot = fng ? sc[i] <= 46 : sc[i] >= 75;
+    if (!hot) continue;
+    const severe = fng ? sc[i] <= 25 : sc[i] >= 90;
+    s += `<rect x="${(X(i)-bw/2).toFixed(1)}" y="${PT}" width="${Math.max(bw,1).toFixed(2)}" height="${H1}" fill="${severe?'#c62828':'#e07b39'}" fill-opacity="${severe?.22:.13}"/>`;
+  }
   // index axis
-  const step = (() => { const r = Math.exp(hi) - Math.exp(lo); const raw = r / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); return [1,2,2.5,5,10].map(k=>k*p).find(k => r / k <= 5) || p*10; })();
-  for (let v = Math.ceil(Math.exp(lo)/step)*step; v <= Math.exp(hi); v += step) { const y = Y1(v); s += `<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".1"/><text x="${PL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".6">${v.toLocaleString()}</text>`; }
-  s += `<path d="${cl.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y1(v).toFixed(1)).join('')}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
-  // episodes
-  j.episodes.forEach(e => { const i = d.indexOf(e.date); if (i >= 0) s += `<circle cx="${X(i)}" cy="${Y1(cl[i])}" r="4.5" fill="#c62828" stroke="#fff" stroke-width="1"/>`; });
+  if (lc.length) {
+    const step = (() => { const r = Math.exp(hi) - Math.exp(lo); const raw = r / 4; const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); return [1,2,2.5,5,10].map(k=>k*p).find(k => r / k <= 5) || p*10; })();
+    for (let v = Math.ceil(Math.exp(lo)/step)*step; v <= Math.exp(hi); v += step) { const y = Y1(v); s += `<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".1"/><text x="${PL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".6">${v.toLocaleString()}</text>`; }
+    s += `<path d="${cl.reduce((acc,v,i)=>{ if (!(v>0)) return acc; return acc + (acc?'L':'M') + X(i).toFixed(1)+','+Y1(v).toFixed(1); },'')}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+    j.episodes.forEach(e => { const i = d.indexOf(e.date); if (i >= 0 && cl[i] > 0) s += `<circle cx="${X(i)}" cy="${Y1(cl[i])}" r="4.5" fill="#c62828" stroke="#fff" stroke-width="1"/>`; });
+  }
   // score panel
-  [[0,25],[25,50],[50,75],[75,90],[90,100]].forEach(([a,b]) => s += `<rect x="${PL}" y="${Y2(b)}" width="${W-PL-PR}" height="${Y2(a)-Y2(b)}" fill="${BCOL[bandOf(a)]}" fill-opacity=".08"/>`);
-  [0,25,50,75,90,100].forEach(v => s += `<text x="${PL-6}" y="${Y2(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${v}</text>`);
-  for (let i = 1; i < m; i++) s += `<line x1="${X(i-1).toFixed(1)}" y1="${Y2(sc[i-1]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y2(sc[i]).toFixed(1)}" stroke="${BCOL[bandOf(sc[i])]}" stroke-width="1.6"/>`;
+  const bands = fng ? [[0,25],[25,47],[47,55],[55,76],[76,100]] : [[0,25],[25,50],[50,75],[75,90],[90,100]];
+  const ticks = fng ? [0,25,50,75,100] : [0,25,50,75,90,100];
+  bands.forEach(([a,b]) => s += `<rect x="${PL}" y="${Y2(b)}" width="${W-PL-PR}" height="${Y2(a)-Y2(b)}" fill="${BCOL[bOf((a+b)/2)]}" fill-opacity=".08"/>`);
+  ticks.forEach(v => s += `<text x="${PL-6}" y="${Y2(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${v}</text>`);
+  for (let i = 1; i < m; i++) s += `<line x1="${X(i-1).toFixed(1)}" y1="${Y2(sc[i-1]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y2(sc[i]).toFixed(1)}" stroke="${BCOL[bOf(sc[i])]}" stroke-width="1.6"/>`;
   // x labels
   const yrs = []; let py = '';
   d.forEach((x, i) => { const key = (m > 600 ? x.slice(0,4) : x.slice(0,7)); if (key !== py) { py = key; yrs.push([i, key]); } });
@@ -264,18 +307,20 @@ function chart() {
   s += `<line id="cx" x1="0" x2="0" y1="${PT}" y2="${y2top+H2}" stroke="currentColor" stroke-opacity=".4" visibility="hidden"/>`;
   s += `<rect id="hit" x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H1+G+H2}" fill="transparent"/></svg><div class="tip" id="tip"></div>`;
   $('chart').innerHTML = s;
-  const chg = ((cl[m-1]/cl[0]-1)*100);
+  const c0 = cl.find(v => v > 0), c1 = [...cl].reverse().find(v => v > 0);
+  const chg = (c0 && c1) ? ((c1/c0-1)*100) : null;
   const nEp = j.episodes.filter(e => e.date >= d[0]).length;
   $('rng').innerHTML = ['1y','3y','5y','all'].map(r => `<button type="button" data-r="${r}" aria-pressed="${r===range}">${{'1y':'1 年','3y':'3 年','5y':'5 年','all':'全部'}[r]}</button>`).join('') +
-    `<span class="sum">${ymd(d[0]).slice(0,7)} 起：${esc(j.index_name)} ${sgn(chg,1,'%')} · 極度恐慌 ${nEp} 次 · 現在 ${j.score} ${j.band}</span>`;
+    `<span class="sum">${ymd(d[0]).slice(0,7)} 起：${esc(j.index_name)} ${sgn(chg,1,'%')} · ${fng?'極度恐懼':'極度恐慌'} ${nEp} 次 · 現在 ${j.score} ${j.band}</span>`;
   document.querySelectorAll('#rng button').forEach(b => b.onclick = () => { range = b.dataset.r; chart(); });
   const svg = $('chart').querySelector('svg'), tip = $('tip'), cx = $('cx');
   const move = ev => {
     const r = svg.getBoundingClientRect(); const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
     const xs = px / r.width * W; let i = Math.round((xs - PL) / ((W - PL - PR) / Math.max(1, m - 1))); i = Math.max(0, Math.min(m - 1, i));
     cx.setAttribute('x1', X(i)); cx.setAttribute('x2', X(i)); cx.setAttribute('visibility', 'visible');
-    const full = j.hist.d.indexOf(d[i]); const f = (k) => { const t = full + k; return t < j.hist.d.length && full >= j.hist.d.length - 1300 ? sgn((j.hist.close[t]/cl[i]-1)*100,1,'%') : '–'; };
-    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i].toLocaleString()}<br>恐慌度 <b class="b-${bandOf(sc[i])}">${Math.round(sc[i])}</b> ${bandOf(sc[i])}<br>之後 60 天 ${f(60)}`;
+    const full = j.hist.d.indexOf(d[i]); const f = (k) => { const t = full + k; return t < j.hist.d.length && cl[i] > 0 && j.hist.close[t] > 0 ? sgn((j.hist.close[t]/cl[i]-1)*100,1,'%') : '–'; };
+    const bd = bOf(sc[i]);
+    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i] > 0 ? cl[i].toLocaleString() : '–'}<br>${fng?'指數':'恐慌度'} <b class="b-${bd}">${Math.round(sc[i])}</b> ${bd}<br>之後 60 天 ${f(60)}`;
     tip.style.display = 'block'; const tx = X(i) / W * r.width; tip.style.left = Math.min(r.width - 170, Math.max(0, tx + 10)) + 'px'; tip.style.top = '10px';
   };
   svg.addEventListener('mousemove', move); svg.addEventListener('touchmove', move, {passive: true});

@@ -105,11 +105,28 @@ def decide_fear_us() -> tuple[bool, str]:
     return (have < want), f"fear us/sox/nasdaq asof {have}, want {want}"
 
 
+
+def decide_fear_btc() -> tuple[bool, str]:
+    """比特幣恐懼貪婪指數：Alternative.me 每天約台北 08:00（世界標準時間 0 時）公布當日，週末也會更新。"""
+    from datetime import timedelta
+    now = datetime.now(ZoneInfo("Asia/Taipei"))
+    want = now.date() if (now.hour, now.minute) >= (8, 0) else now.date() - timedelta(days=1)
+    try:
+        have = json.load(open("data/fear/btc.json", encoding="utf-8"))["asof"]
+    except Exception as e:
+        return True, f"no btc.json ({e})"
+    if have >= want.isoformat():
+        return False, f"btc.json already has {have}"
+    return True, f"btc.json asof {have}, want {want}"
+
+
 run, why = decide()
 run_fear, why_fear = decide_fear()
 run_fear_us, why_fear_us = decide_fear_us()
+run_fear_btc, why_fear_btc = decide_fear_btc()
 print(f"gate: run_fear={str(run_fear).lower()} ({why_fear})")
 print(f"gate: run_fear_us={str(run_fear_us).lower()} ({why_fear_us})")
+print(f"gate: run_fear_btc={str(run_fear_btc).lower()} ({why_fear_btc})")
 run_us, why_us = decide_us()
 print(f"gate: run={str(run).lower()} ({why})")
 print(f"gate: run_us={str(run_us).lower()} ({why_us})")
@@ -120,4 +137,5 @@ if out:
         f.write(f"run_us={str(run_us).lower()}\n")
         f.write(f"run_fear={str(run_fear).lower()}\n")
         f.write(f"run_fear_us={str(run_fear_us).lower()}\n")
+        f.write(f"run_fear_btc={str(run_fear_btc).lower()}\n")
 sys.exit(0)
