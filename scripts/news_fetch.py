@@ -54,6 +54,8 @@ SOURCES = [
     ("cna_fin",   "中央社·財經",   "https://feeds.feedburner.com/rsscna/finance", "zh", 2, {}),
     ("ltn_biz",   "自由財經",      "https://news.ltn.com.tw/rss/business.xml", "zh", 3, {}),
     ("wscn",      "華爾街見聞",    "https://dedicated.wallstreetcn.com/rss.xml", "zs", 1, {}),
+    # 金十數據：透過 Google 新聞公開 RSS 取得標題與原文連結（簡體轉繁體，不抓內文）
+    ("gn_jin10",  "金十數據", "https://news.google.com/rss/search?q=site:jin10.com+when:1d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans", "zs", 2, {"gnews": 1, "jin10": 1}),
     ("gn_tw",     "Google新聞·台股", "https://news.google.com/rss/search?q=%E5%8F%B0%E8%82%A1+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "tw"}),
     ("gn_us",     "Google新聞·美股", "https://news.google.com/rss/search?q=%E7%BE%8E%E8%82%A1+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "us"}),
     ("gn_bond",   "Google新聞·美債", "https://news.google.com/rss/search?q=%E7%BE%8E%E5%82%B5+%E6%AE%96%E5%88%A9%E7%8E%87+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "bond"}),
@@ -199,6 +201,17 @@ def parse_feed(body: bytes, sid: str, name: str, lang: str, opts: dict):
                 if not re.search(r"bloomberg", pub if m else "", re.I):
                     continue
                 src = "彭博"
+            if opts.get("jin10"):
+                if not re.search(r"金十|jin10", pub if m else "", re.I):
+                    continue
+                title = re.sub(r"\s*[-|｜]\s*(?:市场参考|金十数据|金十财经|金十期货热图).*$", "", title).strip()
+                m_br = re.match(r"^【([^】]{4,80})】\s*(.+)$", title)
+                if m_br:
+                    title = m_br.group(1).strip()
+                    desc = re.sub(r"^金十数据\d+月\d+日讯[，,：:\s]*", "", m_br.group(2).strip())
+                if not title or len(title) < 4:
+                    continue
+                src = "金十數據"
         else:
             desc = child_text(it, "description", "summary", "content", "encoded")
             if opts.get("udn_bbg") and not clean(desc).startswith("【彭博】"):
@@ -335,8 +348,8 @@ def main() -> int:
         title = x["title"]
         summ = trim_summary(x["desc"], title)
         if x["lang"] == "zs" and cc:
-            title = cc.convert(title)
-            summ = cc.convert(summ) if summ else ""
+            title = ntr.tw_terms(cc.convert(title))
+            summ = ntr.tw_terms(cc.convert(summ)) if summ else ""
         x2 = dict(title=title, sum=summ, opts=x["opts"])
         if x["sid"] == "fed_mon" and not FED_KEEP.search(title):
             continue
