@@ -10,6 +10,7 @@ name: News feed
 on:
   schedule:
     - cron: "2-59/5 * * * *"
+    - cron: "4-59/10 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,12 +23,21 @@ concurrency:
 jobs:
   news:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-opencc-${{ runner.os }}-v1
+
+      - name: Install OpenCC
+        run: pip install --quiet opencc-python-reimplemented || echo "::warning::OpenCC install failed; simplified Chinese stays as is"
 
       - name: Load previous data (news-data branch)
         run: |
@@ -39,25 +49,43 @@ jobs:
             echo "no news-data branch yet"
           fi
 
-      - name: Install OpenCC
-        run: pip install --quiet opencc-python-reimplemented || echo "::warning::OpenCC install failed; simplified Chinese stays as is"
-
-      - name: Fetch feeds
-        id: fetch
-        run: |
-          ARGS=""
-          [ -s out/prev.json ] && ARGS="--prev out/prev.json"
-          [ -s out/prev_tr.json ] && ARGS="$ARGS --tcache-in out/prev_tr.json"
-          python3 scripts/news_fetch.py $ARGS --out out/news.json --tcache-out out/translations.json || { echo "::warning::news_fetch crashed; keeping old data"; echo "changed=false" >> "$GITHUB_OUTPUT"; }
-
-      - name: Publish to news-data
-        if: steps.fetch.outputs.changed == 'true'
+      - name: Fetch and publish loop
         run: |
           set -euo pipefail
-          BLOB=$(git hash-object -w out/news.json)
-          TBLOB=$(git hash-object -w out/translations.json)
-          TREE=$(printf '100644 blob %s\tnews.json\n100644 blob %s\ttranslations.json\n' "$BLOB" "$TBLOB" | git mktree)
           export GIT_AUTHOR_NAME="news-bot" GIT_AUTHOR_EMAIL="news-bot@users.noreply.github.com"
           export GIT_COMMITTER_NAME="news-bot" GIT_COMMITTER_EMAIL="news-bot@users.noreply.github.com"
-          COMMIT=$(git commit-tree "$TREE" -m "news $(date -u +%Y-%m-%dT%H:%MZ)")
-          git push --force origin "$COMMIT":refs/heads/news-data
+
+          PASSES=3
+          INTERVAL=90
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PASSES=1
+          fi
+
+          for i in $(seq 1 "$PASSES"); do
+            echo "=== Pass $i/$PASSES ($(date -u +%H:%M:%SZ)) ==="
+            : > out/step_out.txt
+            ARGS=""
+            [ -s out/prev.json ] && ARGS="--prev out/prev.json"
+            [ -s out/prev_tr.json ] && ARGS="$ARGS --tcache-in out/prev_tr.json"
+
+            if GITHUB_OUTPUT=out/step_out.txt python3 scripts/news_fetch.py $ARGS --out out/news.json --tcache-out out/translations.json; then
+              if grep -q '^changed=true$' out/step_out.txt && [ -s out/news.json ] && [ -s out/translations.json ]; then
+                BLOB=$(git hash-object -w out/news.json)
+                TBLOB=$(git hash-object -w out/translations.json)
+                TREE=$(printf '100644 blob %s\tnews.json\n100644 blob %s\ttranslations.json\n' "$BLOB" "$TBLOB" | git mktree)
+                COMMIT=$(git commit-tree "$TREE" -m "news $(date -u +%Y-%m-%dT%H:%MZ)")
+                git push --force origin "$COMMIT":refs/heads/news-data
+                echo "Published news-data on pass $i"
+              else
+                echo "No changes to publish on pass $i"
+              fi
+              [ -s out/news.json ] && cp out/news.json out/prev.json
+              [ -s out/translations.json ] && cp out/translations.json out/prev_tr.json
+            else
+              echo "::warning::news_fetch crashed on pass $i; keeping old data"
+            fi
+
+            if [ "$i" -lt "$PASSES" ]; then
+              sleep "$INTERVAL"
+            fi
+          done
