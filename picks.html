@@ -9,86 +9,110 @@
   <link rel="icon" href="data:,">
   <style>
     :root {
-      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #1c2422; --muted: #5c6663; --line: #ddd6c8;
-      --accent: #1f5f54; --accent-soft: #e4efe9; --up: #c62828; --down: #12805a;
-      --pick-bg: #e5f6ec; --warn-bg: #f8efd8; --warn: #9a6b12;
-      --shadow: 0 1px 2px rgba(28,36,34,.05), 0 8px 24px rgba(28,36,34,.06); --radius: 14px;
+      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
+      --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40;
+      --pick-bg: #e2f5ea; --warn-bg: #f8edd4; --warn: #8c5f0d;
+      --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
       --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #121614; --bg-elev: #1c221f; --ink: #eef3ef; --muted: #9aa59f; --line: #2c352f;
-        --accent: #8fd0c1; --accent-soft: #1e332e; --up: #ff7a7a; --down: #5fd6a0;
-        --pick-bg: #153325; --warn-bg: #3a2d12; --warn: #f0c36e;
-        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+        --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+        --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0;
+        --pick-bg: #153627; --warn-bg: #3d3014; --warn: #f4ca76;
+        --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
       }
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
-    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; -webkit-text-size-adjust: 100%; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 64px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-    .sitenav { margin: 0 0 12px; font-size: .92rem; color: var(--muted); display: flex; gap: 14px; }
-    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; }
-    .sitenav a:hover { text-decoration: underline; }
-    .sitenav a[aria-current="page"] { color: var(--ink); pointer-events: none; }
-    h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: .02em; margin: 0 0 8px; }
-    h2 { font-size: 1.12rem; margin: 0 0 10px; font-weight: 700; }
-    h3.subhead { font-size: 1rem; margin: 14px 0 8px; font-weight: 700; }
-    .meta { color: var(--muted); font-size: .95rem; margin: 0 0 8px; }
-    .lede { margin: 0; max-width: 46rem; }
-    section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px; margin: 16px 0; box-shadow: var(--shadow); }
-    section.block p { margin: 0 0 10px; }
+    body {
+      font-family: var(--font); background: var(--bg); color: var(--ink);
+      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
+      text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    }
+    @media (max-width: 480px) { body { font-size: 16px; } }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a {
+      color: var(--accent); text-decoration: none; font-weight: 650;
+      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
+      transition: border-color .15s, background .15s;
+    }
+    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
+    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
+    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
+    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
+    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
+    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 12px; font-weight: 700; }
+    h3.subhead { font-size: 1.04rem; line-height: 1.45; margin: 18px 0 8px; font-weight: 700; color: var(--ink); }
+    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 10px; }
+    .lede { margin: 0; max-width: 44rem; font-size: 1.02rem; line-height: 1.78; color: var(--ink-soft); }
+    section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px 18px; margin: 18px 0; box-shadow: var(--shadow); }
+    @media (max-width: 600px) { section.block { padding: 16px 16px 14px; } }
+    section.block p { margin: 0 0 12px; max-width: 44rem; color: var(--ink-soft); }
     section.block p:last-child { margin-bottom: 0; }
     .picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .picker button, .picker input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 42px; }
+    .picker button, .picker input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 44px; }
     .picker button { cursor: pointer; font-weight: 650; }
     .picker button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
     .picker button:disabled { opacity: .4; cursor: default; }
     .picker input { color-scheme: light dark; }
-    .picker .wd { color: var(--muted); font-size: .95rem; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-    .stat label { display: block; color: var(--muted); font-size: .78rem; }
-    .stat b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-    .stat small { display: block; color: var(--muted); font-size: .74rem; }
+    .picker .wd { color: var(--muted); font-size: .96rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .stat label { display: block; color: var(--muted); font-size: .86rem; margin-bottom: 2px; }
+    .stat b { font-size: 1.24rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
+    .stat small { display: block; color: var(--muted); font-size: .82rem; margin-top: 3px; line-height: 1.45; }
     .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; min-width: 760px; }
-    th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; font-size: .78rem; position: sticky; top: 0; background: var(--bg-elev); }
+    table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; min-width: 760px; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 650; font-size: .86rem; position: sticky; top: 0; background: var(--bg-elev); }
     th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
     #stat-tbl th:nth-child(2), #stat-tbl td:nth-child(2) { text-align: right; }
     tr.pick td { background: var(--pick-bg); }
     .code { font-weight: 700; }
-    .mk { color: var(--muted); font-size: .74rem; margin-left: 4px; }
+    .mk { color: var(--muted); font-size: .8rem; margin-left: 5px; }
     .up { color: var(--up); } .down { color: var(--down); }
-    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; font-weight: 650; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .84rem; font-weight: 650; }
     .tag.y { color: var(--down); background: var(--pick-bg); border: 1px solid var(--down); }
     .tag.n { color: var(--muted); border: 1px solid var(--line); }
-    .tag.lu { color: var(--up); border: 1px solid var(--up); font-size: .72rem; padding: 0 6px; margin-left: 5px; }
+    .tag.lu { color: var(--up); border: 1px solid var(--up); font-size: .78rem; padding: 0 6px; margin-left: 5px; }
     .na { color: var(--muted); }
     .picker button.idy { border-color: var(--warn); color: var(--warn); }
     .picker button.idy[aria-pressed="true"] { background: var(--warn-bg); }
-    .live-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-weight: 650; margin: 0 0 12px; }
-    .close-banner { background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 10px 14px; font-weight: 650; margin: 0 0 12px; }
-    .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
-    .sum-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-    .sum-card h3 { font-size: .95rem; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .sum-card h3 small { color: var(--muted); font-weight: 500; font-size: .8rem; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: .84rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+    .live-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 12px 16px; font-weight: 650; line-height: 1.6; margin: 0 0 12px; }
+    .close-banner { background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 12px 16px; font-weight: 650; line-height: 1.6; margin: 0 0 12px; }
+    .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 12px; }
+    .sum-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+    .sum-card h3 { font-size: 1rem; margin: 0 0 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; }
+    .sum-card h3 span { white-space: nowrap; }
+    .sum-card h3 small { color: var(--muted); font-weight: 500; font-size: .86rem; white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: .9rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
     .chip:hover { border-color: var(--accent); }
     .chip.pick { background: var(--pick-bg); border-color: var(--down); }
     .chip b { font-weight: 700; }
-    .chip small { color: var(--muted); font-size: .76rem; }
+    .chip small { color: var(--muted); font-size: .82rem; }
     .chip small.up { color: var(--up); }
     .chip small.down { color: var(--down); }
-    .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--up); margin-right: 6px; animation: blink 1.6s infinite; }
+    .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--up); margin-right: 7px; animation: blink 1.6s infinite; }
     @keyframes blink { 50% { opacity: .25; } }
     .empty { color: var(--muted); padding: 18px 4px; }
-    .note { color: var(--muted); font-size: .88rem; }
-    .callout { margin: 16px 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
-    ul.cond { margin: 6px 0 10px; padding-left: 1.2em; } ul.cond li { margin: 2px 0; }
-    footer { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+    .note { color: var(--muted); font-size: .94rem; line-height: 1.7; max-width: 44rem; }
+    .subnote { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 6px; padding: 11px 14px; margin: 12px 0 14px; max-width: 44rem; font-size: .94rem; line-height: 1.7; color: var(--ink-soft); }
+    .subnote strong, .subnote b { color: var(--ink); }
+    details.more { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
+    details.more summary { cursor: pointer; font-weight: 650; font-size: .96rem; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 6px; }
+    details.more summary::-webkit-details-marker { display: none; }
+    details.more summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+    details.more[open] summary::before { transform: rotate(90deg); }
+    details.more > :not(summary) { margin-top: 10px; }
+    .callout { margin: 18px 0; padding: 14px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; line-height: 1.7; }
+    ul.cond { margin: 6px 0 12px; padding-left: 1.3em; max-width: 44rem; }
+    ul.cond li { margin: 7px 0; line-height: 1.72; color: var(--ink-soft); }
+    ul.cond li strong, ul.cond li b { color: var(--ink); }
+    footer { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-top: 12px; }
     a { color: var(--accent); }
     footer a { color: var(--accent); }
   </style>
@@ -104,7 +128,7 @@
       </nav>
       <h1>選股回查</h1>
       <p class="meta" id="meta">讀取資料中…</p>
-      <p class="lede">台股盤中每約 30 分鐘自動掃描三個策略；收盤後官方行情公布即自動切換為「當日收盤符合標準股票」總覽（利弗莫爾關鍵點、第一根大陽線、Kronos 選股），下方亦可選擇歷史日期回查之後實際走勢。</p>
+      <p class="lede">盤中約每 30 分鐘自動掃描三個策略；官方收盤行情公布後，會自動切換為當日正式結果總覽。下方也可挑選歷史日期，回查各檔選股之後的實際走勢。</p>
     </header>
 
     <section class="block" id="close-summary-block" hidden>
@@ -121,10 +145,16 @@
       <p><b id="lm-n">0</b> 檔</p>
       <div class="tbl"><table id="lm-tbl" style="min-width:260px;max-width:420px"></table></div>
       <p class="empty" id="lm-empty" hidden>目前沒有股票符合條件。</p>
-      <details style="margin-top:12px">
-        <summary><b>這個條件是什麼？</b></summary>
-        <p style="margin-top:8px">股價（盤中用現價、收盤後用收盤價）創過去 120 個交易日的最高收盤價，而且成交量 ≥ 前 20 日均量的 1.5 倍；前 20 日均量需 ≥ 150 張、非除權息日，且 20 個交易日內同一檔不重複列出。現價或收盤價已達到當日漲停價的不列入即時名單與當日收盤結果（優先採用證交所／櫃買即時行情的漲停價欄位）。盤中的成交量用「推估全日量」：依已交易時間外推（線性與 U 型曲線取較小值），所以越接近開盤誤差越大，掃描時間見上方；名單收盤前可能增減。收盤後約 14:00 起改為收盤價的正式結果。</p>
-        <p><b>回測（2021–2026，隔天開盤買進、扣 0.6% 成本）</b>：含漲停訊號（與當時條件一致）。共 12,304 筆訊號，5 日上漲比例 43.4%，5 日淨報酬 −0.51%（同日隨機選股 −0.69%）；20 日淨報酬 +0.65%（隨機 −0.14%），6 年都贏過隨機選股，但輸給同期加權指數的 +1.69%。優勢有限，只是比隨機好一些，不是必勝的方法。</p>
+      <details class="more">
+        <summary>條件說明與 2021–2026 回測摘要</summary>
+        <ul class="cond">
+          <li><strong>價格與量能</strong>：股價（盤中看現價、收盤看收盤價）創過去 120 個交易日收盤新高，且成交量 ≥ 前 20 日均量 1.5 倍。</li>
+          <li><strong>基本過濾</strong>：前 20 日均量 ≥ 150 張、非除權息日、20 個交易日內不重複列出；已達漲停價者不列入名單（優先採證交所／櫃買即時漲停價欄位）。</li>
+          <li><strong>盤中與收盤差異</strong>：盤中以「推估全日量」（線性與 U 型外推取較小值）判斷，越接近開盤誤差越大，收盤前名單可能增減；約 14:00 後切換為正式收盤結果。</li>
+        </ul>
+        <div class="subnote">
+          <strong>2021–2026 回測（隔天開盤買進、扣 0.6% 交易成本）</strong>：含當時漲停訊號，共 12,304 筆。5 日上漲比例 43.4%，5 日淨報酬 −0.51%（隨機選股 −0.69%）；20 日淨報酬 +0.65%（隨機 −0.14%）。6 年皆略勝隨機，但低於同期加權指數的 +1.69%——僅屬微幅優勢，並非必勝策略。
+        </div>
       </details>
     </section>
 
@@ -172,26 +202,42 @@
     </section>
 
     <section class="block" id="legend">
-      <h2>怎麼看</h2>
-      <p><b>第一根大陽線</b>：長期整理後第一次放量、收盤突破多日箱型的長紅 K。條件（上市、上櫃普通股，不含 ETF、權證、DR、特別股、興櫃）：</p>
+      <h2>策略說明與全期統計</h2>
+
+      <h3 class="subhead" style="margin-top:4px">一、第一根大陽線</h3>
+      <p>鎖定「長期整理後第一次放量、收盤突破多日箱型」的長紅 K（僅限上市櫃普通股，不含 ETF、權證、DR、特別股、興櫃）：</p>
       <ul class="cond">
-        <li>實收股本 ≤ 300 億元；前 20 日均量 ≥ 150 張。</li>
-        <li>當日漲幅 ≥ 5%、紅 K 實體 ≥ 昨收 3%、上影線 ≤ 當日振幅 50%。</li>
-        <li>當日量 ≥ 前 20 日均量 2 倍且 ≥ 1,000 張；前 10 日沒有任何一天 ≥ 均量 4 倍。</li>
-        <li>箱型：前 15–30 個交易日中振幅 ≤ 30% 的最長區間；箱頂＝箱內最高收盤，箱頂 2% 內至少測試 2 次（間隔 ≥ 3 日），當日收盤高於箱頂。</li>
-        <li>前一日 5／10／20 日均線最大差距 ≤ 10%；近 20 個交易日未觸發過。</li>
+        <li><strong>股本與流動性</strong>：實收股本 ≤ 300 億元；前 20 日均量 ≥ 150 張。</li>
+        <li><strong>長紅型態</strong>：當日漲幅 ≥ 5%、紅 K 實體 ≥ 昨收 3%、上影線 ≤ 當日振幅 50%。</li>
+        <li><strong>首次放量</strong>：當日成交量 ≥ 前 20 日均量 2 倍且 ≥ 1,000 張；前 10 日未曾出現 ≥ 均量 4 倍的爆量。</li>
+        <li><strong>突破箱型</strong>：取前 15–30 個交易日中振幅 ≤ 30% 的最長整理區間；箱頂（箱內最高收盤）2% 內至少測試 2 次（間隔 ≥ 3 日），且當日收盤高於箱頂。</li>
+        <li><strong>均線糾結與不重複</strong>：前一日 5／10／20 日均線最大差距 ≤ 10%；近 20 個交易日未曾觸發。</li>
       </ul>
-      <p class="note"><b>2026-12-04 放寬過一次條件</b>：原本是漲幅 ≥ 7%、箱型振幅 ≤ 25%、均線差 ≤ 7%，大盤急跌急彈後連續多天沒有任何股票符合，所以放寬為現在的 5%／30%／10%（量比 2 倍、實體 3%、上影線、20 日不重複都沒變）。歷史名單與下方統計已全部用新條件重算。放寬後訊號變多，但每筆平均報酬與勝率略低於舊條件，見下方統計與備註。</p>
-      <p><b>Kronos</b>：開源 K 線預測基礎模型（<a href="https://github.com/shiyu-coder/Kronos" target="_blank" rel="noopener">shiyu-coder/Kronos</a>，mini 4.1M 參數，CPU 執行）。用訊號日以前 200 根日 K 預測未來 10 日，5 次抽樣取平均（模型有隨機抽樣，同一檔重跑結果會略有不同；每個訊號只預測一次並固定下來）。「Kronos 選入」＝預測 5 日收盤報酬 &gt; 0。上市未滿 200 個交易日或資料缺漏的股票無法預測；2021 年 6 月以前沒有 Kronos 預測。</p>
-      <p><b>之後的走勢</b>：假設以訊號日收盤價進場，次日＝次一交易日收盤報酬，5 日＝第 5 個交易日收盤報酬，10 日內最高＝之後 10 個交易日的最高收盤（括號內為盤中最高）。資料還不到天數的顯示「—」。未計手續費、稅與滑價；訊號日常漲停鎖住，實際不一定買得到。價格為未還原權息的官方收盤價。</p>
-      <p><b>全期統計</b>（隨資料每日重算，2021-01 起，以訊號日收盤進場、未計成本）：</p>
+      <div class="subnote">
+        <strong>2026-12-04 條件微調說明</strong>：原門檻為漲幅 ≥ 7%、箱型振幅 ≤ 25%、均線差 ≤ 7%，因大盤劇烈震盪後連續多日無訊號，故放寬為現行的 5%／30%／10%（其餘條件不變）。歷史名單與下方統計已全面重算；放寬後訊號變多，平均報酬與勝率則略低於舊版。
+      </div>
+
+      <h3 class="subhead">二、Kronos 預測過濾</h3>
+      <ul class="cond">
+        <li><strong>模型方式</strong>：採用開源 K 線基礎模型（<a href="https://github.com/shiyu-coder/Kronos" target="_blank" rel="noopener">shiyu-coder/Kronos</a>，mini 4.1M 參數，CPU 執行），輸入訊號日前 200 根日 K 預測未來 10 日，抽樣 5 次取平均（每筆訊號只預測一次並固定）。</li>
+        <li><strong>選入標準</strong>：預測 5 日收盤報酬 ＞ 0 即標示「選入」。</li>
+        <li><strong>資料限制</strong>：上市未滿 200 個交易日或資料缺漏者無法預測；2021 年 6 月以前無 Kronos 紀錄。</li>
+      </ul>
+
+      <h3 class="subhead">三、表格「之後的走勢」怎麼看</h3>
+      <ul class="cond">
+        <li><strong>進場基準</strong>：以訊號日官方收盤價（未還原權息）試算，未計手續費、稅與滑價；訊號日常漲停鎖死，實盤不一定買得到。</li>
+        <li><strong>報酬欄位</strong>：「次日」為下一交易日收盤報酬、「5 日」為第 5 交易日收盤報酬、「10 日內最高」為之後 10 日最高收盤（括號為盤中最高）；天數未滿顯示「—」。</li>
+      </ul>
+
+      <h3 class="subhead">四、全期統計（2021-01 起，每日重算）</h3>
       <div class="tbl"><table id="stat-tbl" style="min-width:560px"></table></div>
-      <p class="note" id="stat-note"></p>
-      <p>資料來源：證交所、櫃買中心每日收盤行情，證交所與櫃買中心公開的上市櫃公司基本資料（股本、名稱）。</p>
+      <p class="note" id="stat-note" style="margin-top:10px"></p>
+      <p class="note"><strong>資料來源</strong>：證交所、櫃買中心每日收盤行情，以及上市櫃公司公開基本資料（股本、名稱）。</p>
     </section>
 
-    <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約0.6%要算進去。<br>非投資建議。依公開歷史行情計算，僅供個人參考。</div>
-    <footer>本頁由 GitHub Actions 於每個台股交易日盤中每約 30 分鐘掃描即時名單（實際觸發時間依 GitHub 排程而定），並於收盤後自動更新正式結果，不另使用其他計算額度。<a href="./">回點位速查</a></footer>
+    <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約 0.6% 要算進去。<br>非投資建議。依公開歷史行情計算，僅供個人參考。</div>
+    <footer>本頁由 GitHub Actions 於每個台股交易日盤中約每 30 分鐘掃描即時名單（實際時間依排程而定），並於收盤後自動更新正式結果，不另使用其他計算額度。<a href="./">回點位速查</a></footer>
   </div>
 <script>
 (function () {

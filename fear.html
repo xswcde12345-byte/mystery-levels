@@ -9,80 +9,109 @@
   <link rel="icon" href="data:,">
   <style>
     :root {
-      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #1c2422; --muted: #5c6663; --line: #ddd6c8;
-      --accent: #1f5f54; --accent-soft: #e4efe9; --up: #c62828; --down: #12805a;
-      --pick-bg: #e5f6ec; --warn-bg: #f8efd8; --warn: #9a6b12;
-      --shadow: 0 1px 2px rgba(28,36,34,.05), 0 8px 24px rgba(28,36,34,.06); --radius: 14px;
+      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
+      --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40;
+      --pick-bg: #e2f5ea; --warn-bg: #f8edd4; --warn: #8c5f0d;
+      --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
       --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #121614; --bg-elev: #1c221f; --ink: #eef3ef; --muted: #9aa59f; --line: #2c352f;
-        --accent: #8fd0c1; --accent-soft: #1e332e; --up: #ff7a7a; --down: #5fd6a0;
-        --pick-bg: #153325; --warn-bg: #3a2d12; --warn: #f0c36e;
-        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+        --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+        --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0;
+        --pick-bg: #153627; --warn-bg: #3d3014; --warn: #f4ca76;
+        --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
       }
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
-    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; -webkit-text-size-adjust: 100%; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 64px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-    .sitenav { margin: 0 0 12px; font-size: .92rem; color: var(--muted); display: flex; gap: 14px; }
-    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; }
-    .sitenav a:hover { text-decoration: underline; }
-    .sitenav a[aria-current="page"] { color: var(--ink); pointer-events: none; }
-    h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: .02em; margin: 0 0 8px; }
-    h2 { font-size: 1.12rem; margin: 0 0 10px; font-weight: 700; }
-    .meta { color: var(--muted); font-size: .95rem; margin: 0 0 8px; }
-    .lede { margin: 0; max-width: 46rem; }
-    section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px; margin: 16px 0; box-shadow: var(--shadow); }
-    section.block p { margin: 0 0 10px; }
+    body {
+      font-family: var(--font); background: var(--bg); color: var(--ink);
+      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
+      text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    }
+    @media (max-width: 480px) { body { font-size: 16px; } }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a {
+      color: var(--accent); text-decoration: none; font-weight: 650;
+      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
+      transition: border-color .15s, background .15s;
+    }
+    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
+    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
+    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
+    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
+    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
+    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 12px; font-weight: 700; }
+    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 10px; }
+    .lede { margin: 0; max-width: 44rem; font-size: 1.02rem; line-height: 1.78; color: var(--ink-soft); }
+    .scale-guide {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px; margin: 12px 0 6px; max-width: 54rem;
+    }
+    .scale-card {
+      background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px 14px; font-size: .94rem; line-height: 1.65; color: var(--ink-soft);
+    }
+    .scale-card strong { color: var(--ink); display: block; margin-bottom: 2px; }
+    section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px 18px; margin: 18px 0; box-shadow: var(--shadow); }
+    @media (max-width: 600px) { section.block { padding: 16px 16px 14px; } }
+    section.block p { margin: 0 0 12px; max-width: 44rem; color: var(--ink-soft); }
     section.block p:last-child { margin-bottom: 0; }
-    
-    .gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 16px 0; }
-    .gauge { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; color: inherit; }
+
+    .gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0; }
+    .gauge { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; color: inherit; }
     .gauge[aria-pressed="true"] { outline: 2px solid var(--accent); }
-    .gauge .t { color: var(--muted); font-size: .86rem; }
-    .gauge .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 6px; }
-    .gauge .big b { font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .gauge .big span { font-weight: 700; }
-    .gauge .chg { color: var(--muted); font-size: .86rem; margin-left: auto; }
-    .bar { position: relative; height: 10px; border-radius: 6px; background: linear-gradient(90deg, #5fa8d3 0 25%, #8cc084 25% 50%, #e6b450 50% 75%, #e07b39 75% 90%, #c62828 90% 100%); margin: 6px 0 2px; }
+    .gauge .t { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+    .gauge .big { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 8px; }
+    .gauge .big b { font-size: 2.65rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .gauge .big span { font-weight: 700; font-size: 1.05rem; }
+    .gauge .chg { color: var(--muted); font-size: .9rem; margin-left: auto; font-weight: 500; }
+    .bar { position: relative; height: 10px; border-radius: 6px; background: linear-gradient(90deg, #5fa8d3 0 25%, #8cc084 25% 50%, #e6b450 50% 75%, #e07b39 75% 90%, #c62828 90% 100%); margin: 8px 0 4px; }
     .bar i { position: absolute; top: -4px; width: 4px; height: 18px; border-radius: 2px; background: var(--ink); transform: translateX(-2px); }
-    .ticks { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); position: relative; height: 14px; }
-    .ticks span { position: absolute; transform: translateX(-50%); }
-    .gauge .hist { color: var(--muted); font-size: .84rem; margin-top: 6px; }
-    .b-平靜 { color: #2f7fb0; } .b-正常 { color: #4e8f46; } .b-緊張 { color: #b07d12; } .b-恐慌 { color: #d0621f; } .b-極度恐慌 { color: #c62828; }
-    .b-極度恐懼 { color: #c62828; } .b-恐懼 { color: #d0621f; } .b-中性 { color: #b07d12; } .b-貪婪 { color: #4e8f46; } .b-極度貪婪 { color: #1b6b3a; }
+    .ticks { display: flex; justify-content: space-between; font-size: .74rem; letter-spacing: 0; color: var(--muted); position: relative; height: 18px; }
+    .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+    .gauge .hist { color: var(--muted); font-size: .88rem; margin-top: 8px; line-height: 1.55; }
+    .b-平靜 { color: #246f9e; } .b-正常 { color: #3d7d36; } .b-緊張 { color: #9c6d0d; } .b-恐慌 { color: #c45616; } .b-極度恐慌 { color: #b82020; }
+    .b-極度恐懼 { color: #b82020; } .b-恐懼 { color: #c45616; } .b-中性 { color: #9c6d0d; } .b-貪婪 { color: #3d7d36; } .b-極度貪婪 { color: #156032; }
     .bar.fng { background: linear-gradient(90deg, #c62828 0 25%, #e07b39 25% 47%, #e6b450 47% 55%, #8cc084 55% 76%, #2e7d32 76% 100%); }
     @media (prefers-color-scheme: dark) {
-      .b-平靜 { color: #7cc0ea; } .b-正常 { color: #9fd596; } .b-緊張 { color: #f0c36e; } .b-恐慌 { color: #f39a5c; } .b-極度恐慌 { color: #ff7a7a; }
-      .b-極度恐懼 { color: #ff7a7a; } .b-恐懼 { color: #f39a5c; } .b-中性 { color: #f0c36e; } .b-貪婪 { color: #9fd596; } .b-極度貪婪 { color: #7dcea0; }
+      .b-平靜 { color: #84c8f0; } .b-正常 { color: #a7dca0; } .b-緊張 { color: #f4ca76; } .b-恐慌 { color: #f6a36a; } .b-極度恐慌 { color: #ff8585; }
+      .b-極度恐懼 { color: #ff8585; } .b-恐懼 { color: #f6a36a; } .b-中性 { color: #f4ca76; } .b-貪婪 { color: #a7dca0; } .b-極度貪婪 { color: #84d6a8; }
     }
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 4px; }
-    .tabs button { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 650; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; }
+    .tabs button { font: inherit; font-size: .95rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 7px 16px; cursor: pointer; font-weight: 650; }
     .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
     .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
-    th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; font-size: .78rem; background: var(--bg-elev); }
+    table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; vertical-align: top; }
+    th { color: var(--muted); font-weight: 650; font-size: .86rem; background: var(--bg-elev); }
     th:first-child, td:first-child { text-align: left; }
-    td.desc, th.desc { text-align: left; white-space: normal; color: var(--muted); font-size: .82rem; min-width: 220px; }
-    td.nm { font-weight: 650; white-space: normal; min-width: 150px; }
-    .pct { display: inline-block; min-width: 2.4em; padding: 1px 6px; border-radius: 6px; font-weight: 700; text-align: center; }
+    td.desc, th.desc { text-align: left; white-space: normal; color: var(--ink-soft); font-size: .92rem; line-height: 1.65; min-width: 240px; }
+    td.nm { font-weight: 650; white-space: normal; min-width: 165px; color: var(--ink); }
+    .pct { display: inline-block; min-width: 2.5em; padding: 2px 7px; border-radius: 6px; font-weight: 700; text-align: center; }
     .up { color: var(--up); } .down { color: var(--down); } .na { color: var(--muted); }
-    .note { color: var(--muted); font-size: .88rem; }
-    .plain { background: var(--bg); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 6px; margin-top: 10px; font-size: .92rem; }
-    .plain b { color: var(--accent); }
+    .note { color: var(--muted); font-size: .94rem; line-height: 1.7; max-width: 44rem; }
+    .plain { background: var(--bg); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 14px; font-size: .95rem; line-height: 1.72; max-width: 46rem; color: var(--ink-soft); }
+    .plain-title { color: var(--accent); font-weight: 700; margin-bottom: 6px; font-size: .96rem; }
+    .plain ul { margin: 0; padding-left: 1.25em; }
+    .plain li { margin: 5px 0; line-height: 1.7; color: var(--ink-soft); }
+    .plain li strong, .plain b { color: var(--ink); }
+    .plain .plain-lead { color: var(--accent); font-weight: 700; margin-right: 6px; }
+    .source-list { margin: 6px 0 0; padding-left: 1.3em; max-width: 46rem; }
+    .source-list li { margin: 8px 0; line-height: 1.72; color: var(--ink-soft); font-size: .95rem; }
+    .source-list li strong { color: var(--ink); }
     .chartbox { position: relative; }
     .chartbox svg { width: 100%; height: auto; display: block; }
-    .chartbox .tip { position: absolute; pointer-events: none; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: .8rem; box-shadow: var(--shadow); white-space: nowrap; display: none; }
-    .rng { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; align-items: center; }
-    .rng button { font: inherit; font-size: .85rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+    .chartbox .tip { position: absolute; pointer-events: none; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; font-size: .88rem; line-height: 1.55; box-shadow: var(--shadow); white-space: nowrap; display: none; }
+    .rng { display: flex; gap: 8px; margin: 4px 0 10px; flex-wrap: wrap; align-items: center; }
+    .rng button { font: inherit; font-size: .92rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
     .rng button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
-    .rng .sum { color: var(--muted); font-size: .85rem; margin-left: 6px; }
-    .callout { margin: 16px 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
-    footer { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+    .rng .sum { color: var(--muted); font-size: .92rem; margin-left: 6px; }
+    .callout { margin: 18px 0; padding: 14px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; line-height: 1.7; }
+    footer { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-top: 12px; }
     a { color: var(--accent); }
     .err { color: var(--up); }
   </style>
@@ -97,24 +126,41 @@
         <a href="news.html">快訊</a>
       </nav>
       <h1>市場恐慌度</h1>
-      <p class="meta">台股、美股收盤後更新；比特幣每天約上午 8 時更新，週末也會更新。台股與美股：0 = 近 5 年最平靜、100 = 近 5 年最恐慌。比特幣轉載 Alternative.me 官方指數：0 = 極度恐懼、100 = 極度貪婪，方向相反。只寫事實與歷史統計，不構成投資建議</p>
+      <div class="scale-guide">
+        <div class="scale-card">
+          <strong>台股・標普500・納指・費半（收盤後更新）</strong>
+          分數 0＝近 5 年最平靜、100＝近 5 年最恐慌（分數越高越恐慌）。
+        </div>
+        <div class="scale-card">
+          <strong>比特幣（每日約上午 8 時更新，含週末）</strong>
+          轉載 Alternative.me 官方指數：0＝極度恐懼、100＝極度貪婪（與股市方向相反）。
+        </div>
+      </div>
+      <p class="meta" style="margin-top:8px">本頁只呈現事實與歷史統計，不構成投資建議。</p>
     </header>
 
     <div class="gauges" id="gauges"><p class="note">讀取資料中…</p></div>
 
     <section class="block" id="comp">
       <div class="tabs" id="tabs" role="group" aria-label="切換市場"></div>
-      <h2 id="comp-title" style="margin-top:10px">怎麼算出來的</h2>
+      <h2 id="comp-title" style="margin-top:12px">怎麼算出來的</h2>
       <p class="meta" id="comp-meta"></p>
       <p id="comp-sum"></p>
       <div id="comp-score-wrap">
-      <h2 style="font-size:1rem;margin-top:14px">計入總分</h2>
+      <h2 style="font-size:1.05rem;margin-top:16px">計入總分</h2>
       <div class="tbl"><table id="comp-tbl"></table></div>
       <div id="ref-wrap" hidden>
-        <h2 style="font-size:1rem;margin-top:16px">參考（不計入總分）</h2>
+        <h2 style="font-size:1.05rem;margin-top:18px">參考（不計入總分）</h2>
         <div class="tbl"><table id="ref-tbl"></table></div>
       </div>
-      <div class="plain" id="comp-plain"><b>白話</b>　每個指標先算出「現在在近 5 年（資料不到 5 年就用全部）排第幾百分位」，並轉成越高越恐慌 —— 例如站上 200 日線的比例、融資維持率、離高點的距離、近期漲跌是越低越恐慌，所以倒過來算。總分 = 計入總分那幾項的平均，至少要有 4 項。「前一日」是前一個有資料的交易日；位置變化是恐慌位置跟前一日相差幾個百分位，正的代表比前一日更恐慌。「參考」那幾列的位置是數值本身的位置，不是恐慌方向。</div>
+      <div class="plain" id="comp-plain">
+        <div class="plain-title">白話說明</div>
+        <ul>
+          <li><strong>百分位計分</strong>：每個指標先算出在近 5 年（不足 5 年則取全部）排第幾百分位，再統一轉成「分數越高越恐慌」——例如站上 200 日線比例、融資維持率、離高點距離與近期漲跌屬於越低越恐慌，計算時會反向轉換。</li>
+          <li><strong>總分規則</strong>：取「計入總分」各項的平均值（至少須有 4 項有效資料）。</li>
+          <li><strong>欄位說明</strong>：「前一日」為前一個有資料的交易日；「位置變化」為較前一日增減幾個百分位，正數代表更恐慌；下方「參考」列顯示的是數值本身的百分位，未轉換為恐慌方向。</li>
+        </ul>
+      </div>
       </div>
     </section>
 
@@ -122,27 +168,41 @@
       <h2 id="trend-title">恐慌度與指數走勢</h2>
       <div class="rng" id="rng"></div>
       <div class="chartbox" id="chart"></div>
-      <div class="plain" id="trend-plain"><b>白話</b>　上面是指數（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐慌度 75 以上、90 以上的日子；紅點是每一次極度恐慌（恐慌度第一次到 90 以上）。下面是恐慌度本身，顏色照五段分。恐慌度衝進 90 以上的日子，多半落在急跌的尾段，但也有衝高之後指數繼續跌的時候。五年以前的資料每週取恐慌度最高那一天畫。</div>
+      <div class="plain" id="trend-plain">
+        <div class="plain-title">白話說明</div>
+        <ul>
+          <li><strong>上圖（指數走勢）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為恐慌度 ≥ 75、紅底為 ≥ 90；紅點標示每一次首次衝破 90 的極度恐慌。</li>
+          <li><strong>下圖（恐慌度）</strong>：依五個恐慌區間分色；5 年以前的資料採每週恐慌度最高日繪製。</li>
+          <li><strong>歷史特徵</strong>：恐慌度超過 90 多半落在急跌尾段，但也曾出現衝高後指數續跌的情況。</li>
+        </ul>
+      </div>
     </section>
 
     <section class="block" id="hist">
       <h2 id="stat-title">過去恐慌度高的時候，指數之後怎麼走</h2>
       <p class="meta" id="stat-meta"></p>
       <div class="tbl"><table id="stat-tbl"></table></div>
-      <h2 id="ep-title" style="font-size:1rem;margin-top:16px">歷次極度恐慌（恐慌度第一次到 90 以上）</h2>
+      <h2 id="ep-title" style="font-size:1.05rem;margin-top:18px">歷次極度恐慌（恐慌度第一次到 90 以上）</h2>
       <div class="tbl"><table id="ep-tbl"></table></div>
-      <div class="plain" id="stat-plain"><b>白話</b>　報酬是指數從那天收盤算到之後第 20、60、120 個交易日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段恐慌期的日子會重複計算，天數多不代表次數多；「歷次」表一段恐慌只算第一天（前 60 個交易日內已到過 90 的不重複算）。「120 天內最多再跌」是之後 120 個交易日內最低收盤比當天低多少。這些是過去的統計，不代表之後一定一樣。</div>
+      <div class="plain" id="stat-plain">
+        <div class="plain-title">白話說明</div>
+        <ul>
+          <li><strong>報酬與統計</strong>：以當天收盤算到之後第 20、60、120 個交易日的漲跌幅；「中位數」代表一半的日子比它好、一半比它差，「上漲比例」為上漲天數占比。</li>
+          <li><strong>區間表 vs. 歷次表</strong>：上方區間表會將同一段恐慌期的每一天計入（天數多不等於事件多）；下方「歷次」表每段恐慌只取第一天（前 60 個交易日內曾 ≥ 90 者不重複計算）。</li>
+          <li><strong>最多再跌</strong>：指之後 120 個交易日內最低收盤價較當天再跌多少。以上皆為歷史統計，不代表未來表現。</li>
+        </ul>
+      </div>
     </section>
 
     <section class="block">
       <h2>資料來源與限制</h2>
-      <ul class="note" style="padding-left:1.2em;margin:0">
-        <li>台股：證交所每日收盤行情（全部證券，含 ETF）與加權指數、櫃買中心上櫃收盤行情、證交所與櫃買中心融資融券餘額。價格未還原權息；跌停以前一日參考價 ×0.9 依升降單位計算。台股資料從 2015 年 6 月起算（漲跌幅限制 10% 之後），2021 年以前的百分位能比較的歷史不到 5 年，那幾年的分數和「過去怎麼走」只能粗略參考，樣本也比美股短。跟原始網站相比，台股總分平均差約 1.4 分。</li>
-        <li>美股標普500：SPY 還原權息收盤（Yahoo Finance）、Cboe 官方 VIX 與 3 個月 VIX、聖路易聯準銀行金融壓力指數（FRED，每週公布）。這組跟對照網站的美股大盤算法一致。</li>
-        <li>美股納指：這是依標普500同一套方法自建的，對照網站沒有納指恐慌度。用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance），以及同一套金融壓力指數。沒有公開且夠長的「3 個月 VXN」，所以沒有期限結構。</li>
-        <li>費半：費城半導體指數、那斯達克綜合指數（Yahoo Finance）、Cboe VXN。</li>
-        <li>比特幣：Alternative.me 加密貨幣恐懼與貪婪指數（官方分數與分級，每天約世界標準時間 0 時／台北時間上午 8 時更新，含週末）。走勢圖價格為比特幣對美元（Yahoo Finance BTC-USD）。0 分是極度恐懼、100 分是極度貪婪，跟本頁台股、美股的方向相反。</li>
-        <li>台指 VIX、選擇權 Put/Call 比、散戶多空比本頁未收錄。</li>
+      <ul class="source-list">
+        <li><strong>台股</strong>：證交所每日收盤行情（全證券含 ETF）與加權指數、櫃買中心上櫃收盤行情、證交所與櫃買中心融資融券餘額。價格未還原權息；跌停以前一日參考價 × 0.9 依升降單位估算。資料自 2015 年 6 月（漲跌幅改為 10%）起算，2021 年以前可比較歷史不足 5 年，早期分數與統計僅供粗略參考；與原始網站相比，總分平均差距約 1.4 分。</li>
+        <li><strong>美股標普500</strong>：SPY 還原權息收盤（Yahoo Finance）、Cboe 官方 VIX 與 3 個月 VIX、聖路易聯準銀行金融壓力指數（FRED，每週更新），與對照網站算法一致。</li>
+        <li><strong>美股納指</strong>：比照標普500方法自建（對照網站無納指），使用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance）與相同金融壓力指數；因無足夠長期的公開 3 個月 VXN，故未納入期限結構。</li>
+        <li><strong>費半</strong>：費城半導體指數、那斯達克綜合指數（Yahoo Finance）與 Cboe VXN。</li>
+        <li><strong>比特幣</strong>：轉載 Alternative.me 官方恐懼與貪婪指數（每日約 UTC 0 時／台北時間上午 8 時更新，含週末），走勢價格取自 Yahoo Finance BTC-USD。分數 0 為極度恐懼、100 為極度貪婪，與股市恐慌度方向相反。</li>
+        <li><strong>未收錄項目</strong>：台指 VIX、選擇權 Put/Call 比、散戶多空比。</li>
       </ul>
     </section>
 
@@ -211,7 +271,7 @@ function gauges() {
       <div class="${isFng(j)?'bar fng':'bar'}"><i style="left:${Math.max(0,Math.min(100,j.score_raw))}%"></i></div>
       <div class="ticks">${isFng(j)
         ? '<span style="left:0%;transform:none">恐懼 0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%;transform:translateX(-100%)">100 貪婪</span>'
-        : '<span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%">90</span><span style="left:100%;transform:translateX(-100%)">100</span>'}</div>
+        : '<span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%;transform:translateX(-75%)">90</span><span style="left:100%;transform:translateX(-100%)">100</span>'}</div>
       <div class="hist">${h}</div></button>`;
   }).join('');
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.onclick = () => select(b.dataset.k));
@@ -232,28 +292,39 @@ function select(k) {
   if (fng) {
     $('comp-title').textContent = j.name;
     $('comp-meta').textContent = '資料到 ' + ymd(j.asof) + '（世界標準時間 0 時，約台北時間上午 8 時公布）';
-    $('comp-sum').innerHTML = `官方指數 <b class="b-${j.band}">${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score + '（' + (j.prev.band || '') + '）' : ''}。` + (j.construct_note ? `<div class="plain" style="margin-top:8px"><b>怎麼來的</b>　${esc(j.construct_note)}</div>` : '');
+    $('comp-sum').innerHTML = `官方指數 <b class="b-${j.band}">${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score + '（' + (j.prev.band || '') + '）' : ''}。` + (j.construct_note ? `<div class="plain" style="margin-top:10px"><div class="plain-title">怎麼來的</div>${esc(j.construct_note)}</div>` : '');
   } else {
     $('comp-title').textContent = j.name + '怎麼算出來的';
     $('comp-meta').textContent = '資料到 ' + ymd(j.asof);
-    const top = (j.top || []).map(t => `${t.name.replace(/\(.*\)/, '')}(第 ${t.pct} 百分位)`).join('、');
-    $('comp-sum').innerHTML = `總分 <b>${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score : ''}。拉最高的是${esc(top)}。` + (j.construct_note ? `<div class="plain" style="margin-top:8px"><b>怎麼來的</b>　${esc(j.construct_note)}</div>` : '');
+    const top = (j.top || []).map(t => `${t.name.replace(/\(.*\)/, '')}（第 ${t.pct} 百分位）`).join('、');
+    $('comp-sum').innerHTML = `總分 <b>${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score : ''}；目前拉高分數的主要項目為${esc(top)}。` + (j.construct_note ? `<div class="plain" style="margin-top:10px"><div class="plain-title">怎麼來的</div>${esc(j.construct_note)}</div>` : '');
     $('comp-tbl').innerHTML = tableRows(j.components, false);
     $('ref-wrap').hidden = !(j.refs && j.refs.length);
     if (j.refs && j.refs.length) $('ref-tbl').innerHTML = tableRows(j.refs, true);
   }
   $('trend-title').textContent = fng ? '恐懼貪婪指數與比特幣走勢' : '恐慌度與' + j.index_name + '走勢';
   $('trend-plain').innerHTML = fng
-    ? '<b>白話</b>　上面是比特幣美元價格（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐懼、極度恐懼的日子；紅點是每一次進入極度恐懼。下面是官方指數本身：靠近 0 是恐懼，靠近 100 是貪婪，顏色照五段分。'
-    : '<b>白話</b>　上面是指數（對數刻度，同樣的漲跌幅畫起來一樣高），底色塗橘、塗紅的是恐慌度 75 以上、90 以上的日子；紅點是每一次極度恐慌（恐慌度第一次到 90 以上）。下面是恐慌度本身，顏色照五段分。恐慌度衝進 90 以上的日子，多半落在急跌的尾段，但也有衝高之後指數繼續跌的時候。五年以前的資料每週取恐慌度最高那一天畫。';
+    ? '<div class="plain-title">白話說明</div><ul>'
+      + '<li><strong>上圖（比特幣美元價格）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為恐懼、紅底為極度恐懼；紅點標示每一次進入極度恐懼。</li>'
+      + '<li><strong>下圖（官方指數）</strong>：靠近 0 為恐懼、靠近 100 為貪婪，依五段級別著色。</li></ul>'
+    : '<div class="plain-title">白話說明</div><ul>'
+      + '<li><strong>上圖（指數走勢）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為恐慌度 ≥ 75、紅底為 ≥ 90；紅點標示每一次首次衝破 90 的極度恐慌。</li>'
+      + '<li><strong>下圖（恐慌度）</strong>：依五個恐慌區間分色；5 年以前的資料採每週恐慌度最高日繪製。</li>'
+      + '<li><strong>歷史特徵</strong>：恐慌度超過 90 多半落在急跌尾段，但也曾出現衝高後指數續跌的情況。</li></ul>';
   $('stat-title').textContent = fng ? '過去各級別的時候，比特幣之後怎麼走' : '過去恐慌度高的時候，' + j.index_name + '之後怎麼走';
   $('stat-meta').textContent = fng
     ? `依官方分級（${j.stats_start.slice(0,4)} 年起，120 日報酬算到 ${ymd(j.stats_end)}；以日曆日計算）`
     : `依恐慌度區間（${j.stats_start.slice(0,4)} 年起，120 天報酬算到 ${ymd(j.stats_end)}）`;
   $('ep-title').textContent = fng ? '歷次極度恐懼（第一次進入極度恐懼）' : '歷次極度恐慌（恐慌度第一次到 90 以上）';
   $('stat-plain').innerHTML = fng
-    ? '<b>白話</b>　報酬是比特幣美元價格從那天算到之後第 20、60、120 個日曆日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段極度恐懼期間的日子會重複計算，天數多不代表次數多；「歷次」表一段只算第一天（前 60 天內已到過極度恐懼的不重複算）。「120 天內最多再跌」是之後 120 日內最低價比當天低多少。這些是過去的統計，不代表之後一定一樣。'
-    : '<b>白話</b>　報酬是指數從那天收盤算到之後第 20、60、120 個交易日；中位數 = 一半的日子比它好、一半比它差。上漲比例 = 之後是漲的日子占幾成。同一段恐慌期的日子會重複計算，天數多不代表次數多；「歷次」表一段恐慌只算第一天（前 60 個交易日內已到過 90 的不重複算）。「120 天內最多再跌」是之後 120 個交易日內最低收盤比當天低多少。這些是過去的統計，不代表之後一定一樣。';
+    ? '<div class="plain-title">白話說明</div><ul>'
+      + '<li><strong>報酬與統計</strong>：以當天價格算到之後第 20、60、120 個日曆日的漲跌幅；「中位數」代表一半的日子比它好、一半比它差，「上漲比例」為上漲天數占比。</li>'
+      + '<li><strong>區間表 vs. 歷次表</strong>：上方分級表會計入同一段極度恐懼的每一天（天數多不等於事件多）；下方「歷次」表每段只算第一天（前 60 天內曾進入極度恐懼者不重複算）。</li>'
+      + '<li><strong>最多再跌</strong>：指之後 120 個日曆日內最低價較當天再跌多少。以上皆為歷史統計，不代表未來表現。</li></ul>'
+    : '<div class="plain-title">白話說明</div><ul>'
+      + '<li><strong>報酬與統計</strong>：以當天收盤算到之後第 20、60、120 個交易日的漲跌幅；「中位數」代表一半的日子比它好、一半比它差，「上漲比例」為上漲天數占比。</li>'
+      + '<li><strong>區間表 vs. 歷次表</strong>：上方區間表會將同一段恐慌期的每一天計入（天數多不等於事件多）；下方「歷次」表每段恐慌只取第一天（前 60 個交易日內曾 ≥ 90 者不重複計算）。</li>'
+      + '<li><strong>最多再跌</strong>：指之後 120 個交易日內最低收盤價較當天再跌多少。以上皆為歷史統計，不代表未來表現。</li></ul>';
   const th = `<tr><th>${fng?'級別':'恐慌度'}</th><th>天數</th><th>之後 20 天<br>中位數</th><th>上漲比例</th><th>之後 60 天<br>中位數</th><th>上漲比例</th><th>之後 120 天<br>中位數</th><th>上漲比例</th></tr>`;
   $('stat-tbl').innerHTML = th + j.stats.map(r => `<tr><td class="${(r.band==='所有交易日'||r.band==='所有日子')?'':'b-'+r.band}" style="font-weight:650">${r.band}</td><td>${r.days.toLocaleString()}</td>
     ${[20,60,120].map(h => `<td>${sgn(r['med'+h],1,'%')}</td><td>${r['up'+h]==null?'–':r['up'+h]+'%'}</td>`).join('')}</tr>`).join('');
