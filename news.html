@@ -118,10 +118,12 @@
 <script>
 (function () {
   "use strict";
-  var DATA = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/news-data/news.json";
+  var REPO = "xswcde12345-byte/mystery-levels";
+  var DATA = "https://raw.githubusercontent.com/" + REPO + "/news-data/news.json";
+  var SHA_API = "https://api.github.com/repos/" + REPO + "/commits/news-data";
   var CATS = [["main", "主要"], ["us", "美股"], ["bond", "債市"], ["tw", "台股"], ["oth", "其他"]];
   var CN = { us: "美股", bond: "債市", tw: "台股", oth: "其他" };
-  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, firstLoad: true };
+  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, sha: null, apiBlockedUntil: 0 };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : "#"; }
@@ -184,15 +186,42 @@
       return "<li>" + esc(s.name) + "（" + esc(s.id) + "）" + (s.ok ? " " + s.n + " 則" : ' <span class="bad">失敗</span>') + "</li>";
     }).join("");
   }
+  function applyData(d) {
+    var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
+    if (prevIds) state.seen = prevIds;
+    state.data = d;
+    renderMeta(); render();
+  }
+  function fetchJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
   function load() {
-    fetch(DATA + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (d) {
-        var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
-        if (prevIds) state.seen = prevIds;
-        state.data = d;
-        renderMeta(); render();
-      })
+    var now = Date.now();
+    var p;
+    if (now >= state.apiBlockedUntil) {
+      p = fetch(SHA_API, { cache: "no-store", headers: { Accept: "application/vnd.github.sha" } })
+        .then(function (r) {
+          if (r.status === 403 || r.status === 429) { state.apiBlockedUntil = now + 600000; throw new Error("rate"); }
+          if (!r.ok) throw new Error("api " + r.status);
+          return r.text();
+        })
+        .then(function (sha) {
+          sha = (sha || "").trim();
+          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("bad sha");
+          if (sha === state.sha && state.data) { renderMeta(); return null; }
+          state.sha = sha;
+          return fetchJson("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/news.json");
+        })
+        .catch(function () {
+          return fetchJson(DATA + "?t=" + Math.floor(Date.now() / 60000));
+        });
+    } else {
+      p = fetchJson(DATA + "?t=" + Math.floor(Date.now() / 60000));
+    }
+    p.then(function (d) { if (d) applyData(d); })
       .catch(function (e) {
         if (!state.data) $("list").innerHTML = '<p class="empty bad">讀取失敗：' + esc(e.message) + "，稍後會自動重試</p>";
       });
@@ -215,7 +244,7 @@
     state.impOnly = !state.impOnly; this.setAttribute("aria-pressed", String(state.impOnly)); render();
   });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
-  renderTabs(); load(); setInterval(load, 60000);
+  renderTabs(); load(); setInterval(function () { if (!document.hidden) load(); }, 90000);
 })();
 </script>
 </body>
