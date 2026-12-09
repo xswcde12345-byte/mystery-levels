@@ -1,0 +1,59 @@
+name: News feed
+
+# 快訊頁（news.html）的資料：每 5 分鐘抓一次公開 RSS，整理成 news.json。
+# cron 用 2-59/5（= :02, :07, :12 …），頻率同 */5，但避開整點與半點的 GitHub 排程壅塞。
+# GitHub 排程實際常延遲數分鐘到十幾分鐘，這是平台限制。
+# 資料放在獨立分支 news-data（只有一個 commit、每次強制覆蓋），不污染 main 的歷史，也不會觸發 Pages 重新部署。
+# 只有出現新快訊、有快訊過期、或距上次寫入超過 30 分鐘才推送（避免無意義 commit）。
+# 所有來源失敗時只出警告、保留舊資料，job 仍成功。
+on:
+  schedule:
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Load previous data (news-data branch)
+        run: |
+          mkdir -p out
+          if git fetch --depth=1 origin news-data 2>/dev/null; then
+            git show FETCH_HEAD:news.json > out/prev.json || rm -f out/prev.json
+          else
+            echo "no news-data branch yet"
+          fi
+
+      - name: Install OpenCC
+        run: pip install --quiet opencc-python-reimplemented || echo "::warning::OpenCC install failed; simplified Chinese stays as is"
+
+      - name: Fetch feeds
+        id: fetch
+        run: |
+          ARGS=""
+          [ -s out/prev.json ] && ARGS="--prev out/prev.json"
+          python3 scripts/news_fetch.py $ARGS --out out/news.json || { echo "::warning::news_fetch crashed; keeping old data"; echo "changed=false" >> "$GITHUB_OUTPUT"; }
+
+      - name: Publish to news-data
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          BLOB=$(git hash-object -w out/news.json)
+          TREE=$(printf '100644 blob %s\tnews.json\n' "$BLOB" | git mktree)
+          export GIT_AUTHOR_NAME="news-bot" GIT_AUTHOR_EMAIL="news-bot@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="news-bot" GIT_COMMITTER_EMAIL="news-bot@users.noreply.github.com"
+          COMMIT=$(git commit-tree "$TREE" -m "news $(date -u +%Y-%m-%dT%H:%MZ)")
+          git push --force origin "$COMMIT":refs/heads/news-data

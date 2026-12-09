@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c2422">
+  <meta name="description" content="美股、債市、台股即時快訊時間軸：彙整彭博、CNBC、MarketWatch、經濟日報等公開 RSS 的標題、時間與原文連結，每 5 分鐘由 GitHub Actions 更新，只保留近 24 小時。僅供參考，非投資建議。">
+  <title>快訊｜美股・債市・台股</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #1c2422; --muted: #5c6663; --line: #ddd6c8;
+      --accent: #1f5f54; --accent-soft: #e4efe9; --up: #c62828; --down: #12805a;
+      --pick-bg: #e5f6ec; --warn-bg: #f8efd8; --warn: #9a6b12;
+      --shadow: 0 1px 2px rgba(28,36,34,.05), 0 8px 24px rgba(28,36,34,.06); --radius: 14px;
+      --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121614; --bg-elev: #1c221f; --ink: #eef3ef; --muted: #9aa59f; --line: #2c352f;
+        --accent: #8fd0c1; --accent-soft: #1e332e; --up: #ff7a7a; --down: #5fd6a0;
+        --pick-bg: #153325; --warn-bg: #3a2d12; --warn: #f0c36e;
+        --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.55; font-size: 16px; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 64px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 12px; font-size: .92rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; }
+    .sitenav a:hover { text-decoration: underline; }
+    .sitenav a[aria-current="page"] { color: var(--ink); pointer-events: none; }
+    h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: .02em; margin: 0 0 8px; }
+    .meta { color: var(--muted); font-size: .95rem; margin: 0 0 8px; }
+    .note { color: var(--muted); font-size: .88rem; }
+    a { color: var(--accent); }
+    .bar2 { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 6px; margin-top: 10px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tabs button, .tog { font: inherit; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); border-radius: 999px; padding: 5px 13px; cursor: pointer; font-weight: 650; }
+    .tabs button[aria-pressed="true"], .tog[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
+    .tabs button small { font-weight: 500; opacity: .75; margin-left: 4px; }
+    .tog { margin-left: auto; }
+    .stale { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
+    .day { margin: 18px 0 4px; font-size: .86rem; color: var(--muted); font-weight: 700; letter-spacing: .04em; }
+    ol.tl { list-style: none; margin: 0; padding: 0; }
+    li.it { position: relative; display: grid; grid-template-columns: 3.4rem 1fr; gap: 0 10px; padding: 10px 10px 10px 12px; margin: 0 0 6px; background: var(--bg-elev); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; }
+    li.it.imp { border-left-color: var(--up); }
+    li.it.new { box-shadow: 0 0 0 2px var(--accent-soft) inset; }
+    .tm { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); padding-top: 1px; }
+    li.it.imp .tm { color: var(--up); }
+    .ti { font-weight: 650; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+    li.it.imp .ti { font-weight: 800; }
+    .ti:hover { text-decoration: underline; }
+    .sm { margin: 3px 0 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+    .tags { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; font-size: .76rem; align-items: center; color: var(--muted); }
+    .tag { border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: var(--bg); }
+    .tag.src { font-weight: 700; color: var(--ink); }
+    .tag.bbg { background: var(--ink); color: var(--bg-elev); border-color: var(--ink); }
+    .tag.c-us { color: #1b5fa8; } .tag.c-bond { color: #8a5a00; } .tag.c-tw { color: var(--accent); }
+    .tag.hot { color: var(--up); border-color: var(--up); font-weight: 700; }
+    @media (prefers-color-scheme: dark) { .tag.c-us { color: #7cb7f2; } .tag.c-bond { color: #f0c36e; } }
+    details.src { margin: 20px 0 0; color: var(--muted); font-size: .85rem; }
+    details.src summary { cursor: pointer; font-weight: 650; }
+    details.src ul { columns: 2; padding-left: 18px; margin: 8px 0; }
+    .bad { color: var(--up); }
+    .empty { padding: 28px 0; text-align: center; color: var(--muted); }
+    footer { color: var(--muted); font-size: .82rem; margin-top: 24px; }
+    @media (max-width: 480px) { li.it { grid-template-columns: 2.9rem 1fr; padding: 9px 8px 9px 10px; } details.src ul { columns: 1; } .tog { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <nav class="sitenav" aria-label="網站導覽">
+        <a href="./">點位速查</a>
+        <a href="picks.html">選股回查</a>
+        <a href="fear.html">恐慌指數</a>
+        <a href="news.html" aria-current="page">快訊</a>
+      </nav>
+      <h1>快訊</h1>
+      <p class="meta" id="meta">讀取資料中…</p>
+      <p class="note">只列美股、債市、台股相關，近 24 小時，新的在上面，時間為台北時間。只保留標題、時間、來源與原文連結，內文請點進原網站看。英文標題不翻譯。</p>
+    </header>
+
+    <div class="bar2">
+      <div class="tabs" id="tabs" role="group" aria-label="分類"></div>
+      <button class="tog" id="imp" type="button" aria-pressed="false">只看重點</button>
+    </div>
+    <div id="stale" class="stale" hidden></div>
+    <div id="list"><p class="empty">讀取資料中…</p></div>
+
+    <details class="src" id="srcs"><summary>資料來源狀態</summary><ul id="srcl"></ul></details>
+    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」是用關鍵字（聯準會、CPI、非農、關稅、暴跌…）自動標的，不是編輯判斷，也不構成投資建議。彭博標題來自其公開 RSS，經濟日報轉載的彭博中文標為「彭博（中文）」。資料由 GitHub Actions 約每 5 分鐘更新（排程可能延遲），本頁每分鐘重新讀取一次。</footer>
+  </div>
+<script>
+(function () {
+  "use strict";
+  var DATA = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/news-data/news.json";
+  var CATS = [["main", "主要"], ["us", "美股"], ["bond", "債市"], ["tw", "台股"], ["oth", "其他"]];
+  var CN = { us: "美股", bond: "債市", tw: "台股", oth: "其他" };
+  var state = { cat: "main", impOnly: false, data: null, seen: null, firstLoad: true };
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : "#"; }
+  var fmtT = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false });
+  var fmtD = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", weekday: "short" });
+  var fmtFull = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  function tm(t) { return fmtT.format(new Date(t * 1000)); }
+  function inCat(x, c) {
+    if (c === "main") return x.cats.some(function (k) { return k !== "oth"; });
+    return x.cats.indexOf(c) >= 0;
+  }
+  function counts(items) {
+    var o = {};
+    CATS.forEach(function (c) { o[c[0]] = items.filter(function (x) { return inCat(x, c[0]); }).length; });
+    return o;
+  }
+  function renderTabs() {
+    var n = state.data ? counts(state.data.items) : {};
+    $("tabs").innerHTML = CATS.map(function (c) {
+      return '<button type="button" data-c="' + c[0] + '" aria-pressed="' + (state.cat === c[0]) + '">' + c[1] + (n[c[0]] != null ? "<small>" + n[c[0]] + "</small>" : "") + "</button>";
+    }).join("");
+  }
+  function render() {
+    renderTabs();
+    var d = state.data;
+    if (!d) return;
+    var now = Date.now() / 1000;
+    var items = d.items.filter(function (x) { return inCat(x, state.cat) && (!state.impOnly || x.imp) && x.t >= now - d.window_hours * 3600; });
+    if (!items.length) { $("list").innerHTML = '<p class="empty">這個分類目前沒有快訊</p>'; return; }
+    var html = "", lastDay = "", seen = state.seen;
+    items.forEach(function (x) {
+      var day = fmtD.format(new Date(x.t * 1000));
+      if (day !== lastDay) { html += (lastDay ? "</ol>" : "") + '<div class="day">' + esc(day) + '</div><ol class="tl">'; lastDay = day; }
+      var isNew = seen && !seen[x.id];
+      var bbg = /^彭博/.test(x.src);
+      var cats = x.cats.map(function (k) { return '<span class="tag c-' + k + '">' + CN[k] + "</span>"; }).join("");
+      html += '<li class="it' + (x.imp ? " imp" : "") + (isNew ? " new" : "") + '"><div class="tm">' + tm(x.t) + "</div><div>" +
+        '<a class="ti" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer"' + (x.lang === "en" ? ' lang="en"' : "") + ">" + esc(x.title) + "</a>" +
+        (x.sum ? '<p class="sm"' + (x.lang === "en" ? ' lang="en"' : "") + ">" + esc(x.sum) + "</p>" : "") +
+        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : "") + '">' + esc(x.src) + "</span>" + cats + (isNew ? '<span class="tag hot">新</span>' : "") + "</div></div></li>";
+    });
+    $("list").innerHTML = html + "</ol>";
+  }
+  function renderMeta() {
+    var d = state.data;
+    if (!d) return;
+    var g = new Date(d.generated_at);
+    var ageMin = Math.round((Date.now() - g.getTime()) / 60000);
+    $("meta").textContent = "資料更新於 " + fmtFull.format(g) + "（台北時間，約 " + Math.max(ageMin, 0) + " 分鐘前）・共 " + d.n + " 則・保留近 " + d.window_hours + " 小時";
+    var st = $("stale");
+    if (ageMin > 60) { st.hidden = false; st.textContent = "資料已 " + ageMin + " 分鐘沒更新（GitHub 排程可能延遲，稍後會自動恢復）。"; } else { st.hidden = true; }
+    $("srcl").innerHTML = d.sources.map(function (s) {
+      return "<li>" + esc(s.name) + "（" + esc(s.id) + "）" + (s.ok ? " " + s.n + " 則" : ' <span class="bad">失敗</span>') + "</li>";
+    }).join("");
+  }
+  function load() {
+    fetch(DATA + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
+        if (prevIds) state.seen = prevIds;
+        state.data = d;
+        renderMeta(); render();
+      })
+      .catch(function (e) {
+        if (!state.data) $("list").innerHTML = '<p class="empty bad">讀取失敗：' + esc(e.message) + "，稍後會自動重試</p>";
+      });
+  }
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-c]");
+    if (b) { state.cat = b.getAttribute("data-c"); render(); }
+  });
+  $("imp").addEventListener("click", function () {
+    state.impOnly = !state.impOnly; this.setAttribute("aria-pressed", String(state.impOnly)); render();
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  renderTabs(); load(); setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>
