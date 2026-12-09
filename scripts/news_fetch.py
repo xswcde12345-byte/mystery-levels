@@ -25,6 +25,9 @@ import time
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import news_translate as ntr  # noqa: E402
+
 # ======================= 可調參數 =======================
 WINDOW_HOURS = 24          # 保留多久（依發布時間）；超過就從頁面與資料檔移除。只改這裡。
 MAX_ITEMS = 700            # 保險上限（超過先砍「其他」類最舊的）
@@ -276,14 +279,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--prev", default="")
     ap.add_argument("--out", default="out/news.json")
+    ap.add_argument("--tcache-in", default="", help="上次的 translations.json")
+    ap.add_argument("--tcache-out", default="", help="輸出的 translations.json（未指定就不翻譯）")
     a = ap.parse_args()
     now = time.time()
     cutoff = now - WINDOW_HOURS * 3600
 
-    cc = None
+    cc = cc_t2s = None
     try:
         from opencc import OpenCC
         cc = OpenCC("s2twp")
+        cc_t2s = OpenCC("t2s")
     except Exception as e:
         warn(f"OpenCC not available, simplified Chinese stays as is ({e})")
 
@@ -366,10 +372,24 @@ def main() -> int:
         room = max(0, MAX_ITEMS - len(keep_main))
         kept = sorted(keep_main + oth[:room], key=lambda x: -x["t"])[:MAX_ITEMS]
 
+    tstats = None
+    if a.tcache_out:
+        cache = ntr.load_cache(a.tcache_in) if a.tcache_in else {}
+        t0 = time.time()
+        tstats = ntr.translate_items(kept, cache, now, ntr.Translator(cc, cc_t2s, warn))
+        keep_s = (WINDOW_HOURS + ntr.CACHE_MARGIN_H) * 3600
+        os.makedirs(os.path.dirname(os.path.abspath(a.tcache_out)), exist_ok=True)
+        n_cache = ntr.save_cache(a.tcache_out, cache, now, keep_s)
+        log(f"translate: {tstats['new']} new, {tstats['cached']} from cache, {tstats['failed']} failed, "
+            f"{tstats['deferred']} deferred, cache {n_cache} entries, {time.time() - t0:.1f}s")
+        if tstats["failed"]:
+            warn(f"{tstats['failed']} translations failed; English shown, will retry next run")
     kept_ids = {x["id"] for x in kept}
     removed = sum(1 for x in (prev or {}).get("items", []) if x["id"] not in kept_ids)
     gen = dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(timespec="seconds")
     j = dict(generated_at=gen, window_hours=WINDOW_HOURS, n=len(kept), sources=status, items=kept)
+    if tstats:
+        j['tr'] = tstats
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     stale = True
     if prev and prev.get("generated_at"):
@@ -378,7 +398,7 @@ def main() -> int:
             stale = now - pg >= PUSH_EVERY_MIN * 60
         except Exception:
             stale = True
-    changed = bool(new or removed or stale or not prev)
+    changed = bool(new or removed or stale or not prev or (tstats and tstats['new']))
     json.dump(j, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     log(f"news: {len(kept)} items (+{new} new, -{removed} expired), changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
     gh = os.environ.get("GITHUB_OUTPUT")

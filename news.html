@@ -40,7 +40,11 @@
     .tabs button, .tog { font: inherit; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); border-radius: 999px; padding: 5px 13px; cursor: pointer; font-weight: 650; }
     .tabs button[aria-pressed="true"], .tog[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
     .tabs button small { font-weight: 500; opacity: .75; margin-left: 4px; }
-    .tog { margin-left: auto; }
+    #orig { margin-left: auto; }
+    .ob { font: inherit; font-size: .76rem; border: 1px solid var(--line); background: var(--bg); color: var(--accent); border-radius: 6px; padding: 0 6px; cursor: pointer; }
+    .ob[aria-expanded="true"] { background: var(--accent-soft); }
+    .orig { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 6px; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+    .orig b { color: var(--ink); font-weight: 600; }
     .stale { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
     .day { margin: 18px 0 4px; font-size: .86rem; color: var(--muted); font-weight: 700; letter-spacing: .04em; }
     ol.tl { list-style: none; margin: 0; padding: 0; }
@@ -66,7 +70,7 @@
     .bad { color: var(--up); }
     .empty { padding: 28px 0; text-align: center; color: var(--muted); }
     footer { color: var(--muted); font-size: .82rem; margin-top: 24px; }
-    @media (max-width: 480px) { li.it { grid-template-columns: 2.9rem 1fr; padding: 9px 8px 9px 10px; } details.src ul { columns: 1; } .tog { margin-left: 0; } }
+    @media (max-width: 480px) { #orig { margin-left: 0; } li.it { grid-template-columns: 2.9rem 1fr; padding: 9px 8px 9px 10px; } details.src ul { columns: 1; } }
   </style>
 </head>
 <body>
@@ -80,18 +84,19 @@
       </nav>
       <h1>快訊</h1>
       <p class="meta" id="meta">讀取資料中…</p>
-      <p class="note">只列美股、債市、台股相關，近 24 小時，新的在上面，時間為台北時間。只保留標題、時間、來源與原文連結，內文請點進原網站看。英文標題不翻譯。</p>
+      <p class="note">只列美股、債市、台股相關，近 24 小時，新的在上面，時間為台北時間。只保留標題、時間、來源與原文連結，內文請點進原網站看。英文標題與摘要由機器自動翻成繁體中文（翻譯可能不精準），每則可點「原文」看英文，標題連結一律到原文章。</p>
     </header>
 
     <div class="bar2">
       <div class="tabs" id="tabs" role="group" aria-label="分類"></div>
+      <button class="tog" id="orig" type="button" aria-pressed="false">全部顯示英文原文</button>
       <button class="tog" id="imp" type="button" aria-pressed="false">只看重點</button>
     </div>
     <div id="stale" class="stale" hidden></div>
     <div id="list"><p class="empty">讀取資料中…</p></div>
 
     <details class="src" id="srcs"><summary>資料來源狀態</summary><ul id="srcl"></ul></details>
-    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」是用關鍵字（聯準會、CPI、非農、關稅、暴跌…）自動標的，不是編輯判斷，也不構成投資建議。彭博標題來自其公開 RSS，經濟日報轉載的彭博中文標為「彭博（中文）」。資料由 GitHub Actions 約每 5 分鐘更新（排程可能延遲），本頁每分鐘重新讀取一次。</footer>
+    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」是用關鍵字（聯準會、CPI、非農、關稅、暴跌…）自動標的，不是編輯判斷，也不構成投資建議。英文標題與摘要經 Google 翻譯網頁端點機器翻譯（可能不精準，以原文為準）。彭博標題來自其公開 RSS，經濟日報轉載的彭博中文標為「彭博（中文）」。資料由 GitHub Actions 約每 5 分鐘更新（排程可能延遲），本頁每分鐘重新讀取一次。</footer>
   </div>
 <script>
 (function () {
@@ -99,7 +104,7 @@
   var DATA = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/news-data/news.json";
   var CATS = [["main", "主要"], ["us", "美股"], ["bond", "債市"], ["tw", "台股"], ["oth", "其他"]];
   var CN = { us: "美股", bond: "債市", tw: "台股", oth: "其他" };
-  var state = { cat: "main", impOnly: false, data: null, seen: null, firstLoad: true };
+  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, firstLoad: true };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : "#"; }
@@ -136,10 +141,17 @@
       var isNew = seen && !seen[x.id];
       var bbg = /^彭博/.test(x.src);
       var cats = x.cats.map(function (k) { return '<span class="tag c-' + k + '">' + CN[k] + "</span>"; }).join("");
+      var tr = !!(x.tz || x.sz);                       // 有譯文：預設顯示繁中，原文可展開
+      var title = x.tz || x.title, summ = x.sz || x.sum;
+      var showO = tr && (state.allOrig || state.open[x.id]);
+      var ltag = (x.lang === "en" && !tr) ? ' lang="en"' : "";
       html += '<li class="it' + (x.imp ? " imp" : "") + (isNew ? " new" : "") + '"><div class="tm">' + tm(x.t) + "</div><div>" +
-        '<a class="ti" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer"' + (x.lang === "en" ? ' lang="en"' : "") + ">" + esc(x.title) + "</a>" +
-        (x.sum ? '<p class="sm"' + (x.lang === "en" ? ' lang="en"' : "") + ">" + esc(x.sum) + "</p>" : "") +
-        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : "") + '">' + esc(x.src) + "</span>" + cats + (isNew ? '<span class="tag hot">新</span>' : "") + "</div></div></li>";
+        '<a class="ti" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer"' + ltag + ">" + esc(title) + "</a>" +
+        (summ ? '<p class="sm"' + ltag + ">" + esc(summ) + "</p>" : "") +
+        (showO ? '<div class="orig" lang="en"><b>' + esc(x.title) + "</b>" + (x.sum ? "<br>" + esc(x.sum) : "") + ' <a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer">原文連結 ↗</a></div>' : "") +
+        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : "") + '">' + esc(x.src) + "</span>" + cats +
+        (tr ? '<button type="button" class="ob" data-o="' + esc(x.id) + '" aria-expanded="' + !!showO + '">原文</button><span class="tag">機器翻譯</span>' : (x.lang === "en" ? '<span class="tag">英文・翻譯稍後補上</span>' : "")) +
+        (isNew ? '<span class="tag hot">新</span>' : "") + "</div></div></li>";
     });
     $("list").innerHTML = html + "</ol>";
   }
@@ -171,6 +183,16 @@
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-c]");
     if (b) { state.cat = b.getAttribute("data-c"); render(); }
+  });
+  $("orig").addEventListener("click", function () {
+    state.allOrig = !state.allOrig; this.setAttribute("aria-pressed", String(state.allOrig)); render();
+  });
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-o]");
+    if (!b) return;
+    var id = b.getAttribute("data-o");
+    if (state.open[id]) delete state.open[id]; else state.open[id] = 1;
+    render();
   });
   $("imp").addEventListener("click", function () {
     state.impOnly = !state.impOnly; this.setAttribute("aria-pressed", String(state.impOnly)); render();
