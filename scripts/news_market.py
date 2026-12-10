@@ -1,9 +1,9 @@
 """快訊頁附掛的全球行情（WORLD）與本週美國經濟日曆（ECO），皆免金鑰公開資料。"""
 from __future__ import annotations
 
-import concurrent.futures as cf
 import datetime as dt
 import json
+import time
 import urllib.parse
 import urllib.request
 
@@ -22,7 +22,7 @@ WORLD_SYMBOLS = [
 ]
 
 ECO_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-ECO_REFRESH_SEC = 1200  # 每 20 分鐘更新一次經濟日曆即可
+ECO_REFRESH_SEC = 3600  # 每 60 分鐘更新一次經濟日曆即可
 
 ECO_ZH = [
     ("Federal Funds Rate", "聯準會利率決議"),
@@ -76,7 +76,7 @@ def _one_quote(spec):
     qsym = urllib.parse.quote(sym)
     for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
         try:
-            url = f"https://{host}/v8/finance/chart/{qsym}?interval=1d&range=2d"
+            url = f"https://{host}/v8/finance/chart/{qsym}?interval=1d&range=1d"
             j = _get_json(url, timeout=10)
             m = j["chart"]["result"][0]["meta"]
             p = m.get("regularMarketPrice")
@@ -97,7 +97,6 @@ def _one_quote(spec):
 
 
 def fetch_world(prev_world: list | None = None) -> tuple[list, bool]:
-    import time
     prev_map = {x["s"]: x for x in (prev_world or []) if isinstance(x, dict) and x.get("s")}
     out = []
     for sp in WORLD_SYMBOLS:

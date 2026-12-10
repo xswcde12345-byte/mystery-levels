@@ -153,7 +153,7 @@
   var SHA_API = "https://api.github.com/repos/" + REPO + "/commits/news-data";
   var CATS = [["main", "主要"], ["us", "美股"], ["bond", "債市"], ["tw", "台股"], ["oth", "其他"]];
   var CN = { us: "美股", bond: "債市", tw: "台股", oth: "其他" };
-  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, sha: null, apiBlockedUntil: 0 };
+  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, sha: null, etag: null, apiBlockedUntil: 0, lastVisLoad: 0 };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : "#"; }
@@ -247,12 +247,16 @@
     var ageMin = Math.round((Date.now() - g.getTime()) / 60000);
     $("meta").textContent = "資料更新於 " + fmtFull.format(g) + "（台北時間，約 " + Math.max(ageMin, 0) + " 分鐘前）・共 " + d.n + " 則・保留近 " + d.window_hours + " 小時";
     var st = $("stale");
-    if (ageMin > 60) { st.hidden = false; st.textContent = "資料已 " + ageMin + " 分鐘沒更新（GitHub 排程可能延遲，稍後會自動恢復）。"; } else { st.hidden = true; }
+    if (ageMin > 30) { st.hidden = false; st.textContent = "資料已 " + ageMin + " 分鐘沒更新（GitHub 排程可能延遲，稍後會自動恢復）。"; } else { st.hidden = true; }
     $("srcl").innerHTML = d.sources.map(function (s) {
       return "<li>" + esc(s.name) + "（" + esc(s.id) + "）" + (s.ok ? " " + s.n + " 則" : ' <span class="bad">失敗</span>') + "</li>";
     }).join("");
   }
   function applyData(d) {
+    if (state.data && d.generated_at && state.data.generated_at && new Date(d.generated_at) < new Date(state.data.generated_at)) {
+      renderMeta();
+      return;
+    }
     var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
     if (prevIds) state.seen = prevIds;
     state.data = d;
@@ -268,18 +272,26 @@
     var now = Date.now();
     var p;
     if (now >= state.apiBlockedUntil) {
-      p = fetch(SHA_API, { cache: "no-store", headers: { Accept: "application/vnd.github.sha" } })
+      var hdrs = { Accept: "application/vnd.github.sha" };
+      if (state.etag) hdrs["If-None-Match"] = state.etag;
+      p = fetch(SHA_API, { cache: "no-store", headers: hdrs })
         .then(function (r) {
+          if (r.status === 304) return null;
           if (r.status === 403 || r.status === 429) { state.apiBlockedUntil = now + 600000; throw new Error("rate"); }
           if (!r.ok) throw new Error("api " + r.status);
-          return r.text();
+          var nextEtag = r.headers.get("etag");
+          return r.text().then(function (sha) { return { sha: (sha || "").trim(), etag: nextEtag }; });
         })
-        .then(function (sha) {
-          sha = (sha || "").trim();
+        .then(function (info) {
+          if (!info) { renderMeta(); return null; }
+          var sha = info.sha;
           if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("bad sha");
-          if (sha === state.sha && state.data) { renderMeta(); return null; }
-          state.sha = sha;
-          return fetchJson("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/news.json");
+          if (sha === state.sha && state.data) { if (info.etag) state.etag = info.etag; renderMeta(); return null; }
+          return fetchJson("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/news.json").then(function (d) {
+            state.sha = sha;
+            if (info.etag) state.etag = info.etag;
+            return d;
+          });
         })
         .catch(function () {
           return fetchJson(DATA + "?t=" + Math.floor(Date.now() / 60000));
@@ -309,8 +321,15 @@
   $("imp").addEventListener("click", function () {
     state.impOnly = !state.impOnly; this.setAttribute("aria-pressed", String(state.impOnly)); render();
   });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
-  renderTabs(); load(); setInterval(function () { if (!document.hidden) load(); }, 90000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    var t = Date.now();
+    if (t - state.lastVisLoad >= 15000) { state.lastVisLoad = t; load(); }
+    else renderMeta();
+  });
+  renderTabs(); load();
+  setInterval(function () { if (!document.hidden) load(); }, 90000);
+  setInterval(renderMeta, 60000);
 })();
 </script>
 </body>

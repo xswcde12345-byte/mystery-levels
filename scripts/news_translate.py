@@ -20,8 +20,8 @@ import urllib.request
 
 MAX_TRANSLATE_PER_RUN = 120   # 每次排程最多新翻幾段（標題和摘要各算一段），其餘留給下次，避免跑太久
 BUDGET_SECONDS = 100          # 翻譯總時間上限
-WORKERS = 3
-PER_CALL_DELAY = 0.3         # 每個 worker 每次呼叫後的小停頓（禮貌限速）
+WORKERS = 2
+PER_CALL_DELAY = 0.5         # 每個 worker 每次呼叫後的小停頓（禮貌限速）
 CACHE_MARGIN_H = 3            # 快取多留幾小時（在視窗之外）
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"

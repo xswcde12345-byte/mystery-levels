@@ -64,30 +64,37 @@ jobs:
           START_TS=$(date +%s)
           DEADLINE=$(( START_TS + RUN_MINUTES * 60 ))
           i=0
+          PENDING_PUSH=0
 
           while true; do
             i=$((i + 1))
             echo "=== Pass $i ($(date -u +%H:%M:%SZ)) ==="
             : > out/step_out.txt
+            rm -f out/news.json out/translations.json
             ARGS=""
             [ -s out/prev.json ] && ARGS="--prev out/prev.json"
             [ -s out/prev_tr.json ] && ARGS="$ARGS --tcache-in out/prev_tr.json"
 
-            if GITHUB_OUTPUT=out/step_out.txt python3 scripts/news_fetch.py $ARGS --out out/news.json --tcache-out out/translations.json; then
-              if grep -q '^changed=true$' out/step_out.txt && [ -s out/news.json ] && [ -s out/translations.json ]; then
+            if timeout 240 env GITHUB_OUTPUT=out/step_out.txt python3 scripts/news_fetch.py $ARGS --out out/news.json --tcache-out out/translations.json; then
+              if { [ "$PENDING_PUSH" -eq 1 ] || grep -q '^changed=true$' out/step_out.txt; } && [ -s out/news.json ] && [ -s out/translations.json ]; then
                 BLOB=$(git hash-object -w out/news.json)
                 TBLOB=$(git hash-object -w out/translations.json)
                 TREE=$(printf '100644 blob %s\tnews.json\n100644 blob %s\ttranslations.json\n' "$BLOB" "$TBLOB" | git mktree)
                 COMMIT=$(git commit-tree "$TREE" -m "news $(date -u +%Y-%m-%dT%H:%MZ)")
-                git push --force origin "$COMMIT":refs/heads/news-data
-                echo "Published news-data on pass $i"
+                if git push --force origin "$COMMIT":refs/heads/news-data; then
+                  PENDING_PUSH=0
+                  echo "Published news-data on pass $i"
+                else
+                  PENDING_PUSH=1
+                  echo "::warning::git push failed on pass $i; will retry next pass"
+                fi
               else
                 echo "No changes to publish on pass $i"
               fi
               [ -s out/news.json ] && cp out/news.json out/prev.json
               [ -s out/translations.json ] && cp out/translations.json out/prev_tr.json
             else
-              echo "::warning::news_fetch crashed on pass $i; keeping old data"
+              echo "::warning::news_fetch crashed or timed out on pass $i; keeping old data"
             fi
 
             NOW_TS=$(date +%s)

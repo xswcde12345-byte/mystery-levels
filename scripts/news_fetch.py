@@ -401,6 +401,7 @@ def main() -> int:
             warn(f"{tstats['failed']} translations failed; English shown, will retry next run")
     world, world_changed = nmk.fetch_world((prev or {}).get("world"))
     eco = nmk.fetch_eco((prev or {}).get("eco"), now)
+    eco_changed = ((eco or {}).get("events") != ((prev or {}).get("eco") or {}).get("events"))
     kept_ids = {x["id"] for x in kept}
     added = len(kept_ids - prev_ids)
     removed = sum(1 for x in (prev or {}).get("items", []) if x["id"] not in kept_ids)
@@ -420,7 +421,7 @@ def main() -> int:
             stale = now - pg >= PUSH_EVERY_MIN * 60
         except Exception:
             stale = True
-    changed = bool(added or removed or stale or not prev or (tstats and tstats['new']) or world_changed)
+    changed = bool(added or removed or stale or not prev or (tstats and tstats['new']) or world_changed or eco_changed)
     json.dump(j, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     log(f"news: {len(kept)} items (+{added} new, -{removed} expired), world={len(world)}, eco={len((eco or {}).get('events', []))}, changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
     gh = os.environ.get("GITHUB_OUTPUT")
