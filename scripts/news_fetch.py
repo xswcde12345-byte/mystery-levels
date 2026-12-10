@@ -31,7 +31,8 @@ import news_translate as ntr  # noqa: E402
 
 # ======================= 可調參數 =======================
 WINDOW_HOURS = 24          # 保留多久（依發布時間）；超過就從頁面與資料檔移除。只改這裡。
-MAX_ITEMS = 700            # 保險上限（超過先砍「其他」類最舊的）
+MAX_ITEMS = 1500           # 保險上限（超過時會替「其他」保底並保留最新）
+MAX_OTH = 150              # 「其他」分類最多保留幾則（避免被主要分類擠到歸零）
 PUSH_EVERY_MIN = 30        # 沒有新品項時，最久多少分鐘仍刷新一次檔案（讓頁面知道排程還活著）
 SUMMARY_MAX = 120          # 摘要最長字數
 FETCH_TIMEOUT = 20
@@ -335,10 +336,10 @@ def main() -> int:
     prev = load_prev(a.prev) if a.prev else None
     prev_items = [x for x in (prev or {}).get("items", []) if x.get("t", 0) >= cutoff]
     have_ids = {x["id"] for x in prev_items}
+    prev_ids = set(have_ids)
     kept = list(prev_items)
     gk = [(x["t"], grams(x["title"]), norm_key(x["title"])) for x in kept]
 
-    new = 0
     cand = [x for x in fresh if cutoff <= x["t"] <= now + 600]
     cand.sort(key=lambda x: (pri_of.get(x["sid"], 9), -x["t"]))
     for x in cand:
@@ -377,14 +378,14 @@ def main() -> int:
         kept.append(item)
         have_ids.add(iid)
         gk.append((x["t"], g, key))
-        new += 1
 
     kept.sort(key=lambda x: -x["t"])
     if len(kept) > MAX_ITEMS:
         keep_main = [x for x in kept if x["cats"] != ["oth"]]
         oth = [x for x in kept if x["cats"] == ["oth"]]
-        room = max(0, MAX_ITEMS - len(keep_main))
-        kept = sorted(keep_main + oth[:room], key=lambda x: -x["t"])[:MAX_ITEMS]
+        oth_kept = oth[:MAX_OTH]
+        main_room = MAX_ITEMS - len(oth_kept)
+        kept = sorted(keep_main[:main_room] + oth_kept, key=lambda x: -x["t"])
 
     tstats = None
     if a.tcache_out:
@@ -401,6 +402,7 @@ def main() -> int:
     world, world_changed = nmk.fetch_world((prev or {}).get("world"))
     eco = nmk.fetch_eco((prev or {}).get("eco"), now)
     kept_ids = {x["id"] for x in kept}
+    added = len(kept_ids - prev_ids)
     removed = sum(1 for x in (prev or {}).get("items", []) if x["id"] not in kept_ids)
     gen = dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(timespec="seconds")
     j = dict(generated_at=gen, window_hours=WINDOW_HOURS, n=len(kept), sources=status, items=kept)
@@ -418,9 +420,9 @@ def main() -> int:
             stale = now - pg >= PUSH_EVERY_MIN * 60
         except Exception:
             stale = True
-    changed = bool(new or removed or stale or not prev or (tstats and tstats['new']) or world_changed)
+    changed = bool(added or removed or stale or not prev or (tstats and tstats['new']) or world_changed)
     json.dump(j, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    log(f"news: {len(kept)} items (+{new} new, -{removed} expired), world={len(world)}, eco={len((eco or {}).get('events', []))}, changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
+    log(f"news: {len(kept)} items (+{added} new, -{removed} expired), world={len(world)}, eco={len((eco or {}).get('events', []))}, changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
     gh = os.environ.get("GITHUB_OUTPUT")
     if gh:
         with open(gh, "a") as f:
