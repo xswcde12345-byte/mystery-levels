@@ -73,9 +73,31 @@
     .tag { border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; background: var(--bg); }
     .tag.src { font-weight: 700; color: var(--ink); }
     .tag.bbg { background: var(--ink); color: var(--bg-elev); border-color: var(--ink); }
+    .tag.jin10 { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 700; }
     .tag.c-us { color: #175780; } .tag.c-bond { color: #8c5f0d; } .tag.c-tw { color: var(--accent); }
     .tag.hot { color: var(--up); border-color: var(--up); font-weight: 700; }
     @media (prefers-color-scheme: dark) { .tag.c-us { color: #86cff5; } .tag.c-bond { color: #f4ca76; } }
+    .world { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 14px 0 10px; }
+    .wcard { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-variant-numeric: tabular-nums; line-height: 1.35; }
+    .wcard .wn { font-size: .78rem; color: var(--muted); font-weight: 650; }
+    .wcard .wp { font-size: .98rem; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .wcard .wc { font-size: .8rem; font-weight: 650; margin-top: 1px; }
+    .wcard .wc.up { color: var(--up); } .wcard .wc.dn { color: var(--down); } .wcard .wc.fl { color: var(--muted); }
+    details.eco { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0 6px; }
+    details.eco summary { cursor: pointer; font-weight: 650; font-size: .92rem; color: var(--accent); list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    details.eco summary::-webkit-details-marker { display: none; }
+    details.eco summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+    details.eco[open] summary::before { transform: rotate(90deg); }
+    details.eco .eco-next { color: var(--ink-soft); font-weight: 500; font-size: .86rem; }
+    .eco-list { list-style: none; margin: 10px 0 2px; padding: 0; border-top: 1px dashed var(--line); }
+    .eco-row { display: grid; grid-template-columns: 5.8rem 1fr auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .88rem; align-items: baseline; }
+    .eco-row:last-child { border-bottom: none; }
+    .eco-row.past { opacity: .62; }
+    .eco-tm { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 650; white-space: nowrap; }
+    .eco-nm { color: var(--ink); font-weight: 650; }
+    .eco-nm .eh { display: inline-block; font-size: .74rem; padding: 0 5px; border-radius: 5px; margin-right: 5px; background: var(--up); color: #fff; font-weight: 700; }
+    .eco-nm .em { display: inline-block; font-size: .74rem; padding: 0 5px; border-radius: 5px; margin-right: 5px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-weight: 700; }
+    .eco-fp { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .82rem; white-space: nowrap; }
     details.src { margin: 22px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.65; }
     details.src summary { cursor: pointer; font-weight: 650; color: var(--accent); }
     details.src ul { columns: 2; padding-left: 18px; margin: 10px 0; }
@@ -84,6 +106,11 @@
     footer { color: var(--muted); font-size: .9rem; line-height: 1.7; margin-top: 24px; }
     @media (max-width: 480px) {
       #orig { margin-left: 0; }
+      .world { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .wcard { padding: 7px 8px; }
+      .wcard .wp { font-size: .9rem; }
+      .eco-row { grid-template-columns: 5.2rem 1fr; }
+      .eco-fp { grid-column: 2; }
       .tabs button, .tog { font-size: .9rem; padding: 5px 11px; min-height: 36px; }
       li.it { grid-template-columns: 3.1rem 1fr; gap: 0 8px; padding: 11px 10px 10px 11px; }
       details.src ul { columns: 1; }
@@ -104,6 +131,9 @@
       <p class="note">彙整近 24 小時美股、債市與台股重點快訊（台北時間，最新在上方）。英文標題與摘要自動翻成繁中，每則皆可展開「原文」或點擊標題回原網站閱讀。</p>
     </header>
 
+    <section class="world" id="world" aria-label="全球即時行情" hidden></section>
+    <details class="eco" id="eco" hidden></details>
+
     <div class="bar2">
       <div class="tabs" id="tabs" role="group" aria-label="分類"></div>
       <button class="tog" id="orig" type="button" aria-pressed="false">全部顯示英文原文</button>
@@ -113,7 +143,7 @@
     <div id="list"><p class="empty">讀取資料中…</p></div>
 
     <details class="src" id="srcs"><summary>資料來源狀態</summary><ul id="srcl"></ul></details>
-    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」由關鍵字（聯準會、CPI、非農、關稅、暴跌等）自動標記，非編輯判斷，不構成投資建議。英文內容經 Google 翻譯網頁端點機器翻譯，請以原文為準。彭博標題取自公開 RSS，經濟日報轉載的彭博中文標為「彭博（中文）」。資料由 GitHub Actions 約每 5 分鐘更新（排程可能延遲），本頁每分鐘自動重讀一次。</footer>
+    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」由關鍵字（聯準會、CPI、非農、關稅、暴跌等）自動標記，非編輯判斷，不構成投資建議。英文內容經 Google 翻譯網頁端點機器翻譯，請以原文為準。全球行情來自 Yahoo Finance，美國經濟日曆來自 ForexFactory 公開週曆，彭博與金十數據標題取自公開 RSS（經濟日報轉載的彭博中文標為「彭博（中文）」）。資料由 GitHub Actions 每 2 分鐘接力更新，本頁自動刷新。</footer>
   </div>
 <script>
 (function () {
@@ -159,6 +189,7 @@
       if (day !== lastDay) { html += (lastDay ? "</ol>" : "") + '<div class="day">' + esc(day) + '</div><ol class="tl">'; lastDay = day; }
       var isNew = seen && !seen[x.id];
       var bbg = /^彭博/.test(x.src);
+      var j10 = /^金十/.test(x.src);
       var cats = x.cats.map(function (k) { return '<span class="tag c-' + k + '">' + CN[k] + "</span>"; }).join("");
       var tr = !!(x.tz || x.sz);                       // 有譯文：預設顯示繁中，原文可展開
       var title = x.tz || x.title, summ = x.sz || x.sum;
@@ -168,11 +199,46 @@
         '<a class="ti" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer"' + ltag + ">" + esc(title) + "</a>" +
         (summ ? '<p class="sm"' + ltag + ">" + esc(summ) + "</p>" : "") +
         (showO ? '<div class="orig" lang="en"><b>' + esc(x.title) + "</b>" + (x.sum ? "<br>" + esc(x.sum) : "") + ' <a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer">原文連結 ↗</a></div>' : "") +
-        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : "") + '">' + esc(x.src) + "</span>" + cats +
+        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : (j10 ? " jin10" : "")) + '">' + esc(x.src) + "</span>" + cats +
         (tr ? '<button type="button" class="ob" data-o="' + esc(x.id) + '" aria-expanded="' + !!showO + '">原文</button><span class="tag">機器翻譯</span>' : (x.lang === "en" ? '<span class="tag">英文・翻譯稍後補上</span>' : "")) +
         (isNew ? '<span class="tag hot">新</span>' : "") + "</div></div></li>";
     });
     $("list").innerHTML = html + "</ol>";
+  }
+  function renderWorld() {
+    var w = state.data && state.data.world;
+    var el = $("world");
+    if (!w || !w.length) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = w.map(function (q) {
+      var dec = q.d != null ? q.d : 2;
+      var pv = Number(q.p).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (q.k === "bp" ? "%" : "");
+      var c = q.c, cls = "fl", ctxt = "—";
+      if (c != null) {
+        cls = c > 0 ? "up" : (c < 0 ? "dn" : "fl");
+        ctxt = (c > 0 ? "+" : "") + (q.k === "bp" ? c.toFixed(1) + " bp" : c.toFixed(2) + "%");
+      }
+      return '<div class="wcard"><div class="wn">' + esc(q.n) + '</div><div class="wp">' + pv + '</div><div class="wc ' + cls + '">' + ctxt + "</div></div>";
+    }).join("");
+  }
+  function renderEco() {
+    var eco = state.data && state.data.eco;
+    var evs = eco && eco.events;
+    var el = $("eco");
+    if (!evs || !evs.length) { el.hidden = true; return; }
+    var now = Date.now() / 1000;
+    var nextEv = evs.find(function (e) { return e.t >= now && e.i === "H"; }) || evs.find(function (e) { return e.t >= now; });
+    var nextTxt = nextEv ? "下一場：" + fmtFull.format(new Date(nextEv.t * 1000)) + " " + nextEv.n : "本週重要美國數據皆已公布";
+    el.hidden = false;
+    el.innerHTML = "<summary><span>本週美國經濟日曆（" + evs.length + ' 場）</span><span class="eco-next">' + esc(nextTxt) + '</span></summary><ul class="eco-list">' +
+      evs.map(function (e) {
+        var past = e.t < now - 1800;
+        var fp = [];
+        if (e.f) fp.push("預 " + e.f);
+        if (e.p) fp.push("前 " + e.p);
+        return '<li class="eco-row' + (past ? " past" : "") + '"><div class="eco-tm">' + esc(fmtFull.format(new Date(e.t * 1000))) + '</div><div class="eco-nm"><span class="' +
+          (e.i === "H" ? "eh" : "em") + '">' + (e.i === "H" ? "高" : "中") + "</span>" + esc(e.n) + '</div><div class="eco-fp">' + esc(fp.join(" · ") || "—") + "</div></li>";
+      }).join("") + "</ul>";
   }
   function renderMeta() {
     var d = state.data;
@@ -190,7 +256,7 @@
     var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
     if (prevIds) state.seen = prevIds;
     state.data = d;
-    renderMeta(); render();
+    renderMeta(); renderWorld(); renderEco(); render();
   }
   function fetchJson(url) {
     return fetch(url, { cache: "no-store" }).then(function (r) {

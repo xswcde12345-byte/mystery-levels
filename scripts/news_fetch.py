@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import news_market as nmk  # noqa: E402
 import news_translate as ntr  # noqa: E402
 
 # ======================= 可調參數 =======================
@@ -397,10 +398,16 @@ def main() -> int:
             f"{tstats['deferred']} deferred, cache {n_cache} entries, {time.time() - t0:.1f}s")
         if tstats["failed"]:
             warn(f"{tstats['failed']} translations failed; English shown, will retry next run")
+    world, world_changed = nmk.fetch_world((prev or {}).get("world"))
+    eco = nmk.fetch_eco((prev or {}).get("eco"), now)
     kept_ids = {x["id"] for x in kept}
     removed = sum(1 for x in (prev or {}).get("items", []) if x["id"] not in kept_ids)
     gen = dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(timespec="seconds")
     j = dict(generated_at=gen, window_hours=WINDOW_HOURS, n=len(kept), sources=status, items=kept)
+    if world:
+        j["world"] = world
+    if eco:
+        j["eco"] = eco
     if tstats:
         j['tr'] = tstats
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
@@ -411,9 +418,9 @@ def main() -> int:
             stale = now - pg >= PUSH_EVERY_MIN * 60
         except Exception:
             stale = True
-    changed = bool(new or removed or stale or not prev or (tstats and tstats['new']))
+    changed = bool(new or removed or stale or not prev or (tstats and tstats['new']) or world_changed)
     json.dump(j, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    log(f"news: {len(kept)} items (+{new} new, -{removed} expired), changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
+    log(f"news: {len(kept)} items (+{new} new, -{removed} expired), world={len(world)}, eco={len((eco or {}).get('events', []))}, changed={changed}, ok feeds {sum(1 for s in status if s['ok'])}/{len(status)}")
     gh = os.environ.get("GITHUB_OUTPUT")
     if gh:
         with open(gh, "a") as f:

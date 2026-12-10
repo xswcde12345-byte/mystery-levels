@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       passes:
-        description: "連跑幾輪（每輪間隔 120 秒，預設 13 輪約 26 分鐘接力）"
+        description: "連跑幾輪（每輪間隔 120 秒，預設 11 輪約 25 分鐘接力）"
         required: false
-        default: "13"
+        default: "11"
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   news:
     runs-on: ubuntu-latest
-    timeout-minutes: 34
+    timeout-minutes: 42
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
           export GIT_AUTHOR_NAME="news-bot" GIT_AUTHOR_EMAIL="news-bot@users.noreply.github.com"
           export GIT_COMMITTER_NAME="news-bot" GIT_COMMITTER_EMAIL="news-bot@users.noreply.github.com"
 
-          PASSES="${{ github.event.inputs.passes || '13' }}"
+          PASSES="${{ github.event.inputs.passes || '11' }}"
           INTERVAL=120
 
           for i in $(seq 1 "$PASSES"); do
