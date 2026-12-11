@@ -182,14 +182,18 @@ def find_gamma_flip(contracts: list[dict], spot: float, mult: float, r: float, q
     for i in range(steps):
         v0, v1 = vals[i], vals[i + 1]
         if v0 == 0.0:
-            crossings.append(grid[i])
+            if (i > 0 and vals[i - 1] != 0.0) or v1 != 0.0:
+                crossings.append(grid[i])
         elif (v0 < 0.0 < v1) or (v0 > 0.0 > v1):
             # 二分法精修跨零點
             a, b, va = grid[i], grid[i + 1], v0
             for _ in range(18):
                 m = 0.5 * (a + b)
                 vm = net_gex_at(m)
-                if (va <= 0 and vm <= 0) or (va >= 0 and vm >= 0):
+                if vm == 0.0:
+                    a = b = m
+                    break
+                if (va < 0.0 and vm < 0.0) or (va > 0.0 and vm > 0.0):
                     a, va = m, vm
                 else:
                     b = m
@@ -730,20 +734,68 @@ def fetch_tw_live_gamma() -> dict | None:
 
 # -------------------------- US SPX / NDX (CBOE) --------------------------
 
-def fetch_us_futures_quote(fut_sym: str) -> tuple[float, float, int] | None:
-    """抓取 Yahoo Finance 美股期貨即時報價（ES=F / NQ=F），回傳 (price, prev_close, unix_ts)。"""
+def _us_close_hm(d: dt.date) -> int:
+    """回傳美股當日表定收盤時間（HHMM）：常見半日市（7/3、感恩節翌日、12/24）為 1300，其餘 1600。"""
+    if d.month == 7 and d.day == 3 and d.weekday() < 5:
+        return 1300
+    if d.month == 12 and d.day == 24 and d.weekday() < 5:
+        return 1300
+    if d.month == 11 and d.weekday() == 4:
+        # 感恩節（11 月第 4 個週四）的隔天週五
+        first = dt.date(d.year, 11, 1)
+        first_thu = 1 + (3 - first.weekday()) % 7
+        thanksgiving = dt.date(d.year, 11, first_thu + 21)
+        if d == thanksgiving + dt.timedelta(days=1):
+            return 1300
+    return 1600
+
+
+def fetch_us_futures_quote(fut_sym: str, base_unix: int = 0) -> tuple[float, float, int] | None:
+    """抓取 Yahoo Finance 美股期貨即時報價（ES=F / NQ=F），回傳 (price, base_price, unix_ts)。
+
+    base_price 會從 5 分鐘 K 線中對齊 CBOE 最後成交時刻（base_unix）對應的期貨價，
+    避免直接用 Yahoo chartPreviousClose 在美東 16:15–23:59 重複疊加當日漲跌幅或產生 CME 結算基差。
+    """
     try:
         body = curl_fetch(
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{fut_sym}?interval=1m&range=1d",
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{fut_sym}?interval=5m&range=5d",
             timeout=15,
         )
         j = json.loads(body.decode("utf-8", "replace"))
-        meta = j["chart"]["result"][0]["meta"]
+        res = j["chart"]["result"][0]
+        meta = res["meta"]
         px = float(meta.get("regularMarketPrice") or 0)
-        prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or 0)
         ts = int(meta.get("regularMarketTime") or 0)
-        if px > 0 and prev > 0 and ts > 0:
-            return px, prev, ts
+        if px <= 0 or ts <= 0:
+            return None
+
+        base_px = 0.0
+        if base_unix > 0:
+            stamps = res.get("timestamp") or []
+            closes = ((res.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+            best_diff = 10**9
+            for t, c in zip(stamps, closes):
+                if c is None or c <= 0:
+                    continue
+                # 優先找 [base_unix - 1800, base_unix + 300] 內最接近 CBOE ltt 時刻的期貨 bar
+                if base_unix - 1800 <= t <= base_unix + 300:
+                    diff = abs(t - base_unix)
+                    if diff < best_diff:
+                        best_diff = diff
+                        base_px = float(c)
+            if base_px <= 0:
+                # 放寬到 +600 秒以內
+                for t, c in zip(stamps, closes):
+                    if c is None or c <= 0:
+                        continue
+                    if base_unix - 1800 <= t <= base_unix + 600:
+                        diff = abs(t - base_unix)
+                        if diff < best_diff:
+                            best_diff = diff
+                            base_px = float(c)
+        if base_px <= 0:
+            return None
+        return px, base_px, ts
     except Exception as e:
         warn(f"US futures quote {fut_sym} failed: {e}")
     return None
@@ -763,7 +815,6 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     ts_raw = (j.get("timestamp") or "").strip()  # CBOE 報價檔產生時間（UTC，例如 "2026-12-11 08:12:10"）
     ltt = (data.get("last_trade_time") or "").strip()  # 指數最後成交時間（美東，例如 "2026-12-10T16:14:59"）
     now_et = dt.datetime.now(ZoneInfo("America/New_York"))
-    now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
     asof_date = now_et.date()
     asof_note = "延遲報價"
     ltt_dt_et = None
@@ -780,13 +831,20 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         except ValueError:
             pass
 
-    # 判斷是否盤中：資料日期就是今天且美東尚未 16:00 → 盤中；否則視為收盤資料（當日到期的合約已結算）
+    # 判斷該份 CBOE 快照是否已收盤：
+    # 考量 15 分鐘延遲與半日市（13:00 ET），須以 ltt 時刻已達收盤（或距表定收盤已過 30 分鐘）才視為收盤資料。
+    close_hm = _us_close_hm(asof_date)
+    now_hm = now_et.hour * 100 + now_et.minute
+    ltt_hm = (ltt_dt_et.hour * 100 + ltt_dt_et.minute) if ltt_dt_et else -1
     is_live = False
     session = "eod"
-    if now_et.date() == asof_date and now_et.hour >= 16:
+    if now_et.date() > asof_date:
         after_close = True
         asof_note = "美東收盤"
-    elif now_et.date() > asof_date:
+    elif now_et.date() == asof_date and (
+        (ltt_hm >= close_hm)
+        or (now_hm >= close_hm + 30)
+    ):
         after_close = True
         asof_note = "美東收盤"
     else:
@@ -798,15 +856,16 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     fut_name = None
     fut_price = None
-    # 非美股正盤時段，若啟用期貨模式且 ES=F / NQ=F 近 30 分鐘內有實際成交且晚於 CBOE 最後成交時間，則以期貨漲跌幅推算即時現價
-    if use_futures and after_close:
+    # 非美股正盤時段，若啟用期貨模式且 ES=F / NQ=F 近 30 分鐘內有實際成交且晚於 CBOE 最後成交時間，
+    # 則以「期貨現價 / CBOE 最後成交時刻對應的期貨價」推算即時現價（消除跨日雙倍計價與 CME 結算基差）。
+    if use_futures and after_close and ltt_dt_et is not None:
         fut_sym = "ES=F" if key == "spx" else "NQ=F"
-        fq = fetch_us_futures_quote(fut_sym)
+        ltt_unix = int(ltt_dt_et.timestamp())
+        fq = fetch_us_futures_quote(fut_sym, base_unix=ltt_unix)
         if fq:
-            f_px, f_prev, f_ts = fq
+            f_px, f_base, f_ts = fq
             now_unix = int(dt.datetime.now(dt.timezone.utc).timestamp())
-            ltt_unix = int(ltt_dt_et.timestamp()) if ltt_dt_et else 0
-            ratio = f_px / f_prev
+            ratio = f_px / f_base
             if (now_unix - f_ts) <= 1800 and f_ts > ltt_unix + 300 and 0.85 <= ratio <= 1.15:
                 spot = spot * ratio
                 is_live = True
@@ -819,55 +878,62 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     r_rate = 0.042
     q_rate = 0.008 if cboe_sym == "_NDX" else 0.013     # 指數股息率：NDX 約 0.8%、SPX 約 1.3%
-    # 距到期的時間：收盤資料以「資料日 16:00」為起點（每個到期日 16:00 結算）；盤中／期貨以現在為起點
-    clock0 = now_et.replace(tzinfo=None) if is_live else dt.datetime.combine(asof_date, dt.time(16, 0))
+    # 距到期的時間：收盤資料以「資料日表定收盤」為起點；盤中／期貨以現在為起點
+    close_t = dt.time(close_hm // 100, close_hm % 100)
+    clock0 = now_et.replace(tzinfo=None) if is_live else dt.datetime.combine(asof_date, close_t)
 
     # CBOE 揭露的 Gamma 只有 4 位小數（遠月、NDX 的 Gamma 常被四捨五入成 0.0001 或 0），直接加總會失真，
-    # 所以只取 OI 與 IV，Gamma 一律用 Black-Scholes 重算；沒有報價（IV=0）的合約用同到期日最近履約價的 IV 補。
+    # 所以只取 OI 與 IV，Gamma 一律用 Black-Scholes 重算；缺 IV 的合約優先用同到期日、同側（Call/Put）最近履約價的 IV 補。
     raw = []
+    iv_by_exp_cp: dict[tuple[dt.date, str], dict[float, float]] = {}
     iv_by_exp: dict[dt.date, dict[float, float]] = {}
     for o in data.get("options") or []:
         sym = (o.get("option") or "").strip()
         m = OCC_RE.match(sym)
         if not m:
             continue
-        yymmdd, cp, k_raw = m.group(2), m.group(3), m.group(4)
+        root_sym, yymmdd, cp, k_raw = m.group(1), m.group(2), m.group(3), m.group(4)
         exp_d = dt.date(2000 + int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:6]))
+        # 標準月選（SPX / NDX）為第三週五 09:30 ET 開盤結算（AM-settled）；週選（SPXW / NDXP）為 16:00 ET 收盤結算
+        exp_time = dt.time(9, 30) if root_sym in ("SPX", "NDX") else dt.time(16, 0)
         k = int(k_raw) / 1000.0
         if abs(k - spot) / spot > 0.35:
             continue
         iv = float(o.get("iv") or 0.0)
         oi = float(o.get("open_interest") or 0.0)
         if iv > 0.005:
+            iv_by_exp_cp.setdefault((exp_d, cp), {})[k] = iv
             iv_by_exp.setdefault(exp_d, {})[k] = iv
-        raw.append((exp_d, k, cp, oi, iv, float(o.get("gamma") or 0.0)))
+        raw.append((exp_d, exp_time, k, cp, oi, iv))
 
     contracts = []
     expired_oi = 0.0   # 資料日當天已到期、卻仍帶有 OI 的口數：>0 代表 OCC 還沒把 OI 更新到資料日收盤
     cboe_close_d = ltt_dt_et.date() if ltt_dt_et else asof_date
-    for exp_d, k, cp, oi, iv, g_cboe in raw:
+    for exp_d, exp_time, k, cp, oi, iv in raw:
         if exp_d == cboe_close_d and after_close and oi > 0:
             expired_oi += oi
         if oi <= 0:
             continue
-        exp_clock = dt.datetime.combine(exp_d, dt.time(16, 0))
+        exp_clock = dt.datetime.combine(exp_d, exp_time)
         rem_sec = (exp_clock - clock0).total_seconds()
         if rem_sec <= 0:
             continue
         dte = max(0, (exp_d - clock0.date()).days)
         T = max(rem_sec / 86400.0, 0.25 / 24.0) / 365.0
         if iv <= 0.005:
-            smap = iv_by_exp.get(exp_d)
+            smap = iv_by_exp_cp.get((exp_d, cp))
             if smap:
                 nk = min(smap, key=lambda x: abs(x - k))
                 iv = smap[nk]
             else:
-                iv = 0.0
-        if iv > 0.005:
-            g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
-        else:
-            g = g_cboe
-            iv = 0.20
+                smap_all = iv_by_exp.get(exp_d)
+                if smap_all:
+                    nk = min(smap_all, key=lambda x: abs(x - k))
+                    iv = smap_all[nk]
+                else:
+                    iv = 0.20
+        # 一律用 BS 重算 Gamma，確保 summarize_profile 與 find_gamma_flip 口徑完全一致
+        g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
         contracts.append({
             "k": k, "T": T, "dte": dte, "oi": int(oi), "iv": iv, "gamma": g,
             "sign": 1.0 if cp == "C" else -1.0,
@@ -1012,6 +1078,10 @@ def main() -> int:
                     use_futures=do_us_live,
                 )
                 old = markets.get(key) or {}
+                if do_us and not do_us_live and obj and obj.get("is_live"):
+                    # 收盤模式（--us）在美股盤中觸發時不覆寫 main，避免鎖死當日 EOD 與歷史紀錄
+                    log(f"gamma {key.upper()} ({obj['date']}): market still open (live), skip EOD write")
+                    continue
                 if (obj and not obj.get("is_live") and obj.get("oi_rolled") is False
                         and old.get("date") == obj["date"] and not old.get("is_live") and old.get("oi_rolled") is False):
                     log(f"gamma {key.upper()} ({obj['date']}): OI not rolled by OCC yet, keep existing data")

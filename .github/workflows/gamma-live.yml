@@ -38,7 +38,7 @@ jobs:
               if et_w == 6:
                   us_run = et_hm >= 1805
               elif et_w == 4:
-                  us_run = et_hm <= 1705
+                  us_run = et_hm <= 1650
               elif et_w < 4:
                   us_run = not (1705 < et_hm < 1805)
               else:
@@ -96,6 +96,8 @@ jobs:
               mt = mm.get("updated_at") or t_main_doc
               ls = lm.get("session") or ("day" if lm.get("is_live") else "eod")
               ms = mm.get("session") or ("day" if mm.get("is_live") else "eod")
+              if ms == "eod" and mm.get("oi_rolled") is True and lm.get("oi_rolled") is False and mt > lt:
+                  continue
               if ld > md:
                   merged["markets"][k] = lm
               elif ld == md:

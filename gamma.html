@@ -311,8 +311,11 @@
     } catch { return ""; }
   };
 
+  const LIVE_STALE_MS = 45 * 60 * 1000;
+
   function renderCards() {
     const ms = DATA.markets || {};
+    const nowMs = Date.now();
     const html = ORDER.map(k => {
       const m = ms[k];
       if (!m) return `<div class="card"><div class="c-name">${k.toUpperCase()}</div><p class="meta">暫無資料</p></div>`;
@@ -321,7 +324,9 @@
       const nearCls = m.near.net_gex >= 0 ? "pos" : "neg";
       const modeLbl = isPos ? "易走區間震盪" : "易走大單邊";
       const sessLbl = m.session === "night" ? "夜盤" : m.session === "futures" ? "期貨" : "盤中";
-      const liveTag = m.is_live ? `<span class="live-pill"><i class="live-dot"></i>${sessLbl}</span>` : "";
+      const updMs = Date.parse(m.updated_at || DATA.generated_at || 0) || 0;
+      const freshLive = m.is_live && updMs > 0 && (nowMs - updMs) < LIVE_STALE_MS;
+      const liveTag = freshLive ? `<span class="live-pill"><i class="live-dot"></i>${sessLbl}</span>` : "";
       const spotLbl = m.fut_name && m.fut_price != null ? `現價（${esc(m.fut_name)} ${fmtPx(m.fut_price)}）` : "現價";
       return `<button type="button" class="card" data-k="${k}" aria-pressed="${k === cur}">
         <div class="c-top">
@@ -404,8 +409,8 @@
 
     const isMob = (box.clientWidth || window.innerWidth) < 520;
     const W = isMob ? 430 : 760;
-    const H = isMob ? 240 : 295;
-    const padL = isMob ? 46 : 56, padR = 12, padT = isMob ? 30 : 32, padB = isMob ? 32 : 38;
+    const H = isMob ? 244 : 295;
+    const padL = isMob ? 52 : 58, padR = 12, padT = 34, padB = isMob ? 32 : 38;
     const cw = W - padL - padR;
     const ch = H - padT - padB;
     const fs = isMob ? 12 : 11.5;
@@ -470,7 +475,7 @@
     let markersSvg = "";
     const flipTooClose = xSpot != null && xFlip != null && Math.abs(xSpot - xFlip) < (isMob ? 115 : 92);
     if (xFlip != null) {
-      const ly = flipTooClose ? 24 : 13;
+      const ly = flipTooClose ? 26 : 13;
       const anchor = xFlip > W - 85 ? "end" : xFlip < padL + 65 ? "start" : "middle";
       markersSvg += `<line x1="${xFlip.toFixed(1)}" y1="${padT}" x2="${xFlip.toFixed(1)}" y2="${padT + ch}" stroke="var(--flip)" stroke-width="1.8" stroke-dasharray="5 3"/>
         <text x="${xFlip.toFixed(1)}" y="${ly}" text-anchor="${anchor}" font-size="${fs}" font-weight="700" fill="var(--flip)">翻轉 ${fmtInt(m.gamma_flip)}</text>`;
@@ -481,7 +486,10 @@
         <text x="${xSpot.toFixed(1)}" y="13" text-anchor="${anchor}" font-size="${fs}" font-weight="700" fill="var(--spot)">現價 ${fmtInt(m.spot)}</text>`;
     }
 
-    const unitLbl = `<text x="${padL}" y="${padT - 9}" font-size="11" fill="var(--muted)">${esc(m.unit)}</text>`;
+    const unitRight = xFlip != null && flipTooClose && xFlip < padL + 95;
+    const unitLbl = unitRight
+      ? `<text x="${W - padR}" y="${padT - 8}" text-anchor="end" font-size="11" fill="var(--muted)">${esc(m.unit)}</text>`
+      : `<text x="${padL}" y="${padT - 8}" font-size="11" fill="var(--muted)">${esc(m.unit)}</text>`;
 
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.short)} Gamma 分布圖">
       ${unitLbl}${gridSvg}${barsSvg}${markersSvg}${xTicksSvg}
@@ -562,6 +570,7 @@
       history: Object.assign({}, mainDoc.history),
       generated_at: mainDoc.generated_at || liveDoc.generated_at
     };
+    const nowMs = Date.now();
     const tMain = Date.parse(mainDoc.generated_at || 0) || 0;
     const tLive = Date.parse(liveDoc.generated_at || 0) || 0;
     if (tLive > tMain) out.generated_at = liveDoc.generated_at;
@@ -574,6 +583,12 @@
       const mt = Date.parse(mm.updated_at || mainDoc.generated_at || 0) || 0;
       const ls = lm.session || (lm.is_live ? "day" : "eod");
       const ms = mm.session || (mm.is_live ? "day" : "eod");
+      if (ms === "eod" && mm.oi_rolled === true && lm.oi_rolled === false && mt > lt) {
+        continue;
+      }
+      if (ls === "futures" && ms === "eod" && lt > 0 && (nowMs - lt) > LIVE_STALE_MS && md2 >= ld) {
+        continue;
+      }
       if (ld > md2) {
         out.markets[k] = lm;
       } else if (ld === md2) {
@@ -612,8 +627,9 @@
     const avail = ORDER.filter(k => (DATA.markets || {})[k]);
     if (!avail.includes(cur) && avail.length) cur = avail[0];
     const st = $("stale");
-    const newest = Math.max(Date.parse(mainDoc && mainDoc.generated_at || 0) || 0, Date.parse(liveDoc && liveDoc.generated_at || 0) || 0);
-    const ageH = newest ? (Date.now() - newest) / 3600000 : 0;
+    const mTimes = avail.map(k => Date.parse(DATA.markets[k].updated_at || DATA.generated_at || 0) || 0).filter(Boolean);
+    const oldest = mTimes.length ? Math.min(...mTimes) : (Date.parse(DATA.generated_at || 0) || 0);
+    const ageH = oldest ? (Date.now() - oldest) / 3600000 : 0;
     if (ageH > 80) {
       st.hidden = false;
       st.textContent = `資料已約 ${Math.round(ageH)} 小時未更新，請留意各卡片日期。`;

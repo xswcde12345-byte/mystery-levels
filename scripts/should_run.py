@@ -133,6 +133,13 @@ def decide_gamma_us() -> tuple[bool, str]:
         return True, f"no gamma us data ({e})"
     if have < want:
         return True, f"gamma us date {have or '-'}, want {want}"
+    not_eod = any(
+        ((m.get(k) or {}).get("is_live") is True)
+        or ((m.get(k) or {}).get("session") not in (None, "eod"))
+        for k in ("spx", "ndx")
+    )
+    if not_eod:
+        return True, f"gamma us date {have} is not EOD yet"
     # 已是最新交易日，但 OCC 還沒把 OI 更新到該日收盤（資料標記 oi_rolled=false）→ 收盤後 36 小時內繼續補抓，
     # 直到 OI 更新為止（OI 沒變時 gamma_fetch 不會改檔，不會產生多餘的 commit）
     try:
