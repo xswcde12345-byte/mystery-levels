@@ -1,12 +1,19 @@
 name: Gamma live (US futures & RTH)
 
-# 美股標普500（SPX／ES）與納指100（NDX／NQ）24 小時盤中自動更新（每 15 分鐘）：
-# - 週日美東 18:05 至週五 17:05（扣除每日 17:05–18:00 CME 維護休市）：正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨即時價推算。
+# 美股標普500（SPX／ES）與納指100（NDX／NQ）24 小時盤中自動更新（純 GitHub 接力模式）：
+# - 每次排程啟動後連續接力 75 分鐘、每 10 分鐘抓一次（正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨推算），
+#   搭配每 30 分鐘 cron 與 concurrency 排隊接棒，徹底避開 GitHub 排程延遲與掉單，且不需任何外部 Token。
+# - 開盤時段：週日美東 18:05 至週五 16:50（扣除每日 17:05–18:05 CME 維護休市）；遇到休市立即收班。
 # - 推送至輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "接力執行幾分鐘（每 10 分鐘抓一次；手動觸發預設 0 只跑 1 輪，排程預設 75 分鐘）"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
@@ -18,9 +25,9 @@ concurrency:
 jobs:
   gamma-live:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 95
     steps:
-      - name: Gate (US futures / RTH)
+      - name: Initial Gate (US futures / RTH)
         id: gate
         run: |
           python3 - <<'PY'
@@ -58,17 +65,67 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Merge baseline (main EOD + gamma-live)
-        id: baseline
+      - name: Relay fetch and publish loop (SPX / NDX)
         if: steps.gate.outputs.us == 'true'
         run: |
-          mkdir -p out
-          cp data/gamma/latest.json out/main.json 2>/dev/null || echo '{"markets":{},"history":{}}' > out/main.json
-          if git fetch --depth=1 origin gamma-live 2>/dev/null; then
-            git show FETCH_HEAD:latest.json > out/live.json 2>/dev/null || true
+          set -euo pipefail
+          export GIT_AUTHOR_NAME="gamma-bot" GIT_AUTHOR_EMAIL="gamma-bot@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="gamma-bot" GIT_COMMITTER_EMAIL="gamma-bot@users.noreply.github.com"
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            RUN_MINUTES="${{ github.event.inputs.minutes || '0' }}"
+          else
+            RUN_MINUTES="75"
           fi
-          python3 - <<'PY'
-          import datetime as dt, json, os
+          INTERVAL=600
+          START_TS=$(date +%s)
+          DEADLINE=$(( START_TS + RUN_MINUTES * 60 ))
+          PASS=0
+          mkdir -p out
+
+          while true; do
+            PASS=$((PASS + 1))
+            PASS_START=$(date +%s)
+            echo "=== Pass $PASS ($(date -u +%Y-%m-%dT%H:%M:%SZ)) ==="
+
+            # 每輪重新檢查是否仍在開盤時段（手動觸發第 1 輪例外），進入休市立即收班
+            if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] || [ "$PASS" -gt 1 ]; then
+              if ! python3 - <<'PY'
+          import datetime as dt, sys
+          from zoneinfo import ZoneInfo
+          now_et = dt.datetime.now(ZoneInfo("America/New_York"))
+          et_w = now_et.weekday()
+          et_hm = now_et.hour * 100 + now_et.minute
+          if et_w == 6:
+              ok = et_hm >= 1805
+          elif et_w == 4:
+              ok = et_hm <= 1650
+          elif et_w < 4:
+              ok = not (1705 < et_hm < 1805)
+          else:
+              ok = False
+          if not ok:
+              print(f"Market closed (ET={now_et:%a %H:%M}), ending relay.")
+          sys.exit(0 if ok else 1)
+          PY
+              then
+                break
+              fi
+            fi
+
+            # 每輪同步最新 main（吸收清晨剛滾動的 OCC OI）與 gamma-live 分支作為合併基準
+            if git fetch --depth=1 origin main 2>/dev/null; then
+              git show FETCH_HEAD:data/gamma/latest.json > out/main.json 2>/dev/null || cp data/gamma/latest.json out/main.json 2>/dev/null || echo '{"markets":{},"history":{}}' > out/main.json
+            else
+              cp data/gamma/latest.json out/main.json 2>/dev/null || echo '{"markets":{},"history":{}}' > out/main.json
+            fi
+            rm -f out/live.json out/latest.json
+            if git fetch --depth=1 origin gamma-live 2>/dev/null; then
+              git show FETCH_HEAD:latest.json > out/live.json 2>/dev/null || true
+            fi
+
+            python3 - <<'PY'
+          import json
           from pathlib import Path
 
           main_doc = json.loads(Path("out/main.json").read_text(encoding="utf-8"))
@@ -78,31 +135,12 @@ jobs:
           except Exception:
               live_doc = {}
 
-          # 每 5 分鐘排程抗掉單，但距上次成功更新未滿 12 分鐘即略過（手動觸發不略過）
-          evt = os.environ.get("GITHUB_EVENT_NAME", "")
-          skip = False
-          t_live_doc = live_doc.get("generated_at") or ""
-          if evt != "workflow_dispatch" and t_live_doc:
-              try:
-                  last_dt = dt.datetime.fromisoformat(t_live_doc.replace("Z", "+00:00"))
-                  age_sec = (dt.datetime.now(dt.timezone.utc) - last_dt).total_seconds()
-                  if 0 <= age_sec < 720:
-                      skip = True
-                      print(f"cooldown: last live update was {int(age_sec)}s ago (<720s), skip")
-              except Exception:
-                  pass
-          out = os.environ.get("GITHUB_OUTPUT")
-          if out:
-              with open(out, "a") as f:
-                  f.write(f"skip={str(skip).lower()}\n")
-          if skip:
-              raise SystemExit(0)
-
           merged = {
               "markets": {k: v for k, v in (main_doc.get("markets") or {}).items() if k in ("spx", "ndx")},
               "history": {k: v for k, v in (main_doc.get("history") or {}).items() if k in ("spx", "ndx")},
           }
           t_main_doc = main_doc.get("generated_at") or ""
+          t_live_doc = live_doc.get("generated_at") or ""
           for k in ("spx", "ndx"):
               lm = (live_doc.get("markets") or {}).get(k)
               if not lm:
@@ -130,19 +168,33 @@ jobs:
           Path("out/prev.json").write_text(json.dumps(merged, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           PY
 
-      - name: Compute live Gamma (SPX / NDX)
-        if: steps.gate.outputs.us == 'true' && steps.baseline.outputs.skip != 'true'
-        run: python3 scripts/gamma_fetch.py --us-live --in out/prev.json --out out/latest.json
+            if timeout 120 python3 scripts/gamma_fetch.py --us-live --in out/prev.json --out out/latest.json; then
+              if [ -s out/latest.json ]; then
+                BLOB=$(git hash-object -w out/latest.json)
+                TREE=$(printf '100644 blob %s\tlatest.json\n' "$BLOB" | git mktree)
+                COMMIT=$(git commit-tree "$TREE" -m "gamma-live $(date -u +%Y-%m-%dT%H:%MZ)")
+                if git push --force origin "$COMMIT":refs/heads/gamma-live; then
+                  echo "Published gamma-live on pass $PASS"
+                else
+                  echo "::warning::git push failed on pass $PASS; will retry next pass"
+                fi
+              fi
+            else
+              echo "::warning::gamma_fetch crashed or timed out on pass $PASS; keeping old data"
+            fi
 
-      - name: Publish to gamma-live branch
-        if: steps.gate.outputs.us == 'true' && steps.baseline.outputs.skip != 'true'
-        run: |
-          set -euo pipefail
-          [ -s out/latest.json ] || exit 0
-          export GIT_AUTHOR_NAME="gamma-bot" GIT_AUTHOR_EMAIL="gamma-bot@users.noreply.github.com"
-          export GIT_COMMITTER_NAME="gamma-bot" GIT_COMMITTER_EMAIL="gamma-bot@users.noreply.github.com"
-          BLOB=$(git hash-object -w out/latest.json)
-          TREE=$(printf '100644 blob %s\tlatest.json\n' "$BLOB" | git mktree)
-          COMMIT=$(git commit-tree "$TREE" -m "gamma-live $(date -u +%Y-%m-%dT%H:%MZ)")
-          git push --force origin "$COMMIT":refs/heads/gamma-live
-          echo "Published gamma-live"
+            NOW_TS=$(date +%s)
+            if [ "$RUN_MINUTES" -le 0 ] || [ "$NOW_TS" -ge "$DEADLINE" ]; then
+              echo "Relay finished after $PASS pass(es)."
+              break
+            fi
+            ELAPSED=$(( NOW_TS - PASS_START ))
+            SLEEP_SEC=$(( INTERVAL - ELAPSED ))
+            REM=$(( DEADLINE - NOW_TS ))
+            if [ "$SLEEP_SEC" -gt "$REM" ]; then
+              SLEEP_SEC=$REM
+            fi
+            if [ "$SLEEP_SEC" -gt 0 ]; then
+              sleep "$SLEEP_SEC"
+            fi
+          done
