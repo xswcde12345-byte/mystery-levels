@@ -100,6 +100,17 @@
     .badge.neg { background: var(--neg-bg); color: var(--neg); border-color: var(--neg-bd); }
     .badge.sm { font-size: .84rem; padding: 2px 9px; font-weight: 700; }
     .c-hint { font-size: .88rem; color: var(--muted); font-weight: 600; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: .78rem; font-weight: 700; color: var(--pos);
+      background: var(--pos-bg); border: 1px solid var(--pos-bd);
+      border-radius: 999px; padding: 1px 8px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--pos);
+      display: inline-block; animation: gblink 1.6s infinite;
+    }
+    @keyframes gblink { 50% { opacity: .25; } }
 
     .c-gex {
       display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
@@ -301,17 +312,19 @@
     </section>
 
     <div class="callout">非投資建議。Gamma 曝險為基於公開選擇權未平倉與標準造市商假設的估算值，僅供個人觀察盤勢結構參考。</div>
-    <footer>本頁由 GitHub Actions 於台股收盤後與美股收盤後自動更新。<a href="./">回點位速查</a></footer>
+    <footer>本頁由 GitHub Actions 自動更新：台股盤中（09:00–13:35）與美股盤中（美東 09:30–16:15）每 15 分鐘即時重算，收盤後依交易所最新未平倉結算，頁面每 2 分鐘自動刷新。<a href="./">回點位速查</a></footer>
   </div>
 
 <script>
 (function () {
   "use strict";
+  const LIVE_URL = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/gamma-live/latest.json";
   const ORDER = ["tw", "spx", "ndx"];
   let DATA = null;
   let cur = (location.hash || "").replace("#", "");
   if (!ORDER.includes(cur)) cur = "tw";
   let scope = "all"; // "all" | "near"
+  let lastFetchMs = 0;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -394,9 +407,10 @@
       const cls = isPos ? "pos" : "neg";
       const nearCls = m.near.net_gex >= 0 ? "pos" : "neg";
       const hint = isPos ? "壓抑波動・偏震盪" : "放大波動・易急動";
+      const liveTag = m.is_live ? '<span class="live-pill"><i class="live-dot"></i>盤中</span>' : "";
       return `<button type="button" class="card" data-k="${k}" aria-pressed="${k === cur}">
         <div class="c-top">
-          <span class="c-name">${esc(m.short)}</span>
+          <span class="c-name">${esc(m.short)} ${liveTag}</span>
           <span class="c-date">${esc(m.date)} ${esc(m.asof_note || "")}</span>
         </div>
         <div class="c-regime">
@@ -563,7 +577,7 @@
         <text x="${xSpot.toFixed(1)}" y="13" text-anchor="${anchor}" font-size="${fs}" font-weight="700" fill="var(--spot)">現價 ${fmtInt(m.spot)}</text>`;
     }
 
-    const unitLbl = `<text x="${padL}" y="${padT - 10}" font-size="${isMob ? 11 : 11}" fill="var(--muted)">${esc(m.unit)} / 1%</text>`;
+    const unitLbl = `<text x="${padL}" y="${padT - 10}" font-size="11" fill="var(--muted)">${esc(m.unit)} / 1%</text>`;
 
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.short)} 各履約價 Gamma 分布圖">
       ${unitLbl}${gridSvg}${barsSvg}${markersSvg}${xTicksSvg}
@@ -636,29 +650,80 @@
     renderDetail();
   }
 
-  async function init() {
+  function mergeDocs(mainDoc, liveDoc) {
+    if (!liveDoc || !liveDoc.markets) return mainDoc;
+    if (!mainDoc || !mainDoc.markets) return liveDoc;
+    const out = {
+      markets: Object.assign({}, mainDoc.markets),
+      history: Object.assign({}, mainDoc.history),
+      generated_at: mainDoc.generated_at || liveDoc.generated_at
+    };
+    const tMain = Date.parse(mainDoc.generated_at || 0) || 0;
+    const tLive = Date.parse(liveDoc.generated_at || 0) || 0;
+    if (tLive > tMain) out.generated_at = liveDoc.generated_at;
+    for (const k of Object.keys(liveDoc.markets)) {
+      const lm = liveDoc.markets[k];
+      const mm = out.markets[k];
+      if (!mm) { out.markets[k] = lm; continue; }
+      const ld = lm.date || "", md2 = mm.date || "";
+      // 規則：日期較新者勝；同日期時收盤版（is_live=false）勝過盤中估算版；同為盤中或同為收盤則較晚更新者勝
+      if (ld > md2) {
+        out.markets[k] = lm;
+      } else if (ld === md2) {
+        if (!mm.is_live && lm.is_live) continue;
+        if (mm.is_live && !lm.is_live) { out.markets[k] = lm; }
+        else if (tLive >= tMain) { out.markets[k] = lm; }
+      }
+    }
+    return out;
+  }
+
+  async function fetchJsonSafe(url) {
     try {
-      const res = await fetch("data/gamma/latest.json?v=" + Math.floor(Date.now() / 60000));
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      DATA = await res.json();
-      const avail = ORDER.filter(k => (DATA.markets || {})[k]);
-      if (!avail.includes(cur) && avail.length) cur = avail[0];
-      const tStr = fmtTaipei(DATA.generated_at);
-      $("meta").textContent = `涵蓋台股臺指選擇權（TXO）與美股標普500（SPX）、納指100（NDX）。最近更新：${tStr ? tStr + "（台北時間）" : "–"}。點選下方市場卡片可切換詳情。`;
-      renderCards();
-      renderTabs();
-      renderDetail();
-    } catch (err) {
-      $("cards").innerHTML = `<p class="err">讀取 Gamma 資料失敗：${esc(err.message)}</p>`;
-      $("meta").textContent = "資料載入失敗，請稍後重新整理。";
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
     }
   }
+
+  async function load(silent = false) {
+    lastFetchMs = Date.now();
+    const bust = "?v=" + Math.floor(lastFetchMs / 30000);
+    const [mainDoc, liveDoc] = await Promise.all([
+      fetchJsonSafe("data/gamma/latest.json" + bust),
+      fetchJsonSafe(LIVE_URL + bust)
+    ]);
+    const merged = mergeDocs(mainDoc, liveDoc);
+    if (!merged || !merged.markets) {
+      if (!silent) {
+        $("cards").innerHTML = '<p class="err">讀取 Gamma 資料失敗，請稍後重新整理。</p>';
+        $("meta").textContent = "資料載入失敗，請稍後重新整理。";
+      }
+      return;
+    }
+    DATA = merged;
+    const avail = ORDER.filter(k => (DATA.markets || {})[k]);
+    if (!avail.includes(cur) && avail.length) cur = avail[0];
+    const tStr = fmtTaipei(DATA.generated_at);
+    const anyLive = avail.some(k => DATA.markets[k].is_live);
+    $("meta").textContent = `涵蓋台股臺指選擇權（TXO）與美股標普500（SPX）、納指100（NDX）。最近更新：${tStr ? tStr + "（台北時間）" : "–"}${anyLive ? "・盤中每 15 分鐘自動更新" : "・收盤版（開盤時自動切換盤中即時更新）"}。`;
+    renderCards();
+    renderTabs();
+    renderDetail();
+  }
+
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (DATA) renderDetail(); }, 150);
   });
-  init();
+  setInterval(() => { if (!document.hidden) load(true); }, 120000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - lastFetchMs > 60000) load(true);
+  });
+  load(false);
 })();
 </script>
 </body>

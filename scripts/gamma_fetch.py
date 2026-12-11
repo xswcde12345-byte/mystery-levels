@@ -14,9 +14,11 @@
 - 淨 GEX > 0 為「正 Gamma」（造市商高賣低買，壓抑波動）；淨 GEX < 0 為「負 Gamma」（追漲殺跌，放大波動）。
 
 用法：
-  python3 scripts/gamma_fetch.py           # 同時更新台股與美股
-  python3 scripts/gamma_fetch.py --tw      # 只更新台股
-  python3 scripts/gamma_fetch.py --us      # 只更新美股
+  python3 scripts/gamma_fetch.py           # 同時更新台股與美股（收盤版）
+  python3 scripts/gamma_fetch.py --tw      # 只更新台股（收盤版，同時儲存 TXO 未平倉結構）
+  python3 scripts/gamma_fetch.py --us      # 只更新美股（收盤版）
+  python3 scripts/gamma_fetch.py --tw-live # 台股盤中即時估算（前日 OI ＋ 盤中加權指數）
+  python3 scripts/gamma_fetch.py --us-live # 美股盤中延遲更新（CBOE 即時延遲報價）
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = ROOT / "data" / "gamma" / "latest.json"
+TW_CHAIN_PATH = ROOT / "data" / "gamma" / "tw_chain.json"
 HIST_LIMIT = 60
 
 CHROME_UA = (
@@ -402,6 +405,7 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
                 exp_atm_iv[exp_d] = sum(ivs) / len(ivs)
 
     contracts = []
+    chain_rows = []
     for exp_d, dte, k, price, oi, is_call in parsed:
         T = dte / 365.0
         df = math.exp(-r_rate * T)
@@ -410,17 +414,25 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
         if iv is None:
             iv = exp_atm_iv.get(exp_d, 0.22)
         g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        sgn = 1 if is_call else -1
         contracts.append({
             "k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "gamma": g,
-            "sign": 1.0 if is_call else -1.0,
+            "sign": float(sgn),
         })
+        chain_rows.append([
+            int(k) if float(k).is_integer() else round(k, 2),
+            exp_d.isoformat(),
+            int(oi),
+            round(iv, 4),
+            sgn,
+        ])
 
     all_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.07)
     near_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.07)
     flip = find_gamma_flip(contracts, spot, mult=50.0, r=r_rate, q=q_rate)
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
-    return {
+    obj = {
         "key": "tw",
         "name": "台股（臺指選擇權 TXO）",
         "short": "台股 TXO",
@@ -429,6 +441,7 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
         "currency": "TWD",
         "date": date_iso,
         "asof_note": "收盤",
+        "is_live": False,
         "spot": round(spot, 2),
         "gamma_flip": flip,
         "flip_dist_pct": flip_pct,
@@ -438,6 +451,7 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
         "n_expiries": len({c["dte"] for c in contracts}),
         "source": "臺灣期貨交易所（TAIFEX）TXO 每日行情",
     }
+    return obj, {"oi_date": date_iso, "spot": round(spot, 2), "contracts": chain_rows}
 
 
 def fetch_tw_gamma(prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
@@ -474,10 +488,13 @@ def fetch_tw_gamma(prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
 
     hist_map = {h["date"]: h for h in (prev_hist or []) if isinstance(h, dict) and h.get("date")}
     latest_obj = None
+    latest_chain = None
     for iso in sorted(by_date.keys()):
-        obj = compute_txo_day(iso, by_date[iso])
-        if obj:
+        res = compute_txo_day(iso, by_date[iso])
+        if res:
+            obj, chain = res
             latest_obj = obj
+            latest_chain = chain
             hist_map[iso] = {
                 "date": iso,
                 "spot": obj["spot"],
@@ -486,8 +503,102 @@ def fetch_tw_gamma(prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
                 "flip": obj["gamma_flip"],
                 "regime": obj["all"]["regime"],
             }
+    if latest_chain:
+        TW_CHAIN_PATH.parent.mkdir(parents=True, exist_ok=True)
+        TW_CHAIN_PATH.write_text(json.dumps(latest_chain, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     hist = [hist_map[d] for d in sorted(hist_map.keys())[-HIST_LIMIT:]]
     return latest_obj, hist
+
+
+def fetch_tw_live_spot() -> tuple[float, str, str]:
+    """取得台股加權指數盤中即時報價，回傳 (spot, date_iso, hhmm)。"""
+    try:
+        body = curl_fetch(
+            "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0",
+            ["-H", "Referer: https://mis.twse.com.tw/stock/index.jsp"],
+            timeout=15,
+        )
+        j = json.loads(body.decode("utf-8", "replace"))
+        row = (j.get("msgArray") or [None])[0]
+        if row:
+            z = (row.get("z") or "").strip()
+            d = (row.get("d") or "").strip()
+            t = (row.get("t") or "").strip()
+            if z and z != "-" and len(d) == 8:
+                iso = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+                return float(z), iso, t[:5] if len(t) >= 5 else ""
+    except Exception as e:
+        warn(f"TWSE MIS live spot failed ({e}), trying Yahoo ^TWII")
+
+    body = curl_fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1m&range=1d", timeout=15)
+    j = json.loads(body.decode("utf-8", "replace"))
+    meta = j["chart"]["result"][0]["meta"]
+    px = float(meta["regularMarketPrice"])
+    ts = int(meta["regularMarketTime"])
+    dt_tw = dt.datetime.fromtimestamp(ts, tz=ZoneInfo("Asia/Taipei"))
+    return px, dt_tw.date().isoformat(), dt_tw.strftime("%H:%M")
+
+
+def fetch_tw_live_gamma() -> dict | None:
+    """台股盤中即時 Gamma 估算：以最近一次收盤 TXO 未平倉結構搭配即時加權指數重算。"""
+    if not TW_CHAIN_PATH.exists():
+        raise RuntimeError(f"missing {TW_CHAIN_PATH}; run --tw once first")
+    chain = json.loads(TW_CHAIN_PATH.read_text(encoding="utf-8"))
+    oi_date = chain.get("oi_date") or ""
+    raw_contracts = chain.get("contracts") or []
+    if not raw_contracts:
+        raise RuntimeError("tw_chain.json has no contracts")
+
+    spot, live_date, hhmm = fetch_tw_live_spot()
+    now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
+    asof = dt.date.fromisoformat(live_date)
+    r_rate, q_rate = 0.015, 0.015
+    # 距當日 13:30 收盤剩餘小時（週選 0DTE 使用）
+    rem_hrs = max(0.25, 13.5 - (now_tw.hour + now_tw.minute / 60.0))
+
+    contracts = []
+    for item in raw_contracts:
+        k, exp_iso, oi, iv, sgn = float(item[0]), item[1], int(item[2]), float(item[3]), float(item[4])
+        exp_d = dt.date.fromisoformat(exp_iso)
+        dte = (exp_d - asof).days
+        if dte < 0:
+            continue
+        if dte == 0 and (now_tw.hour > 13 or (now_tw.hour == 13 and now_tw.minute >= 30)):
+            continue
+        T = (dte / 365.0) if dte > 0 else max(rem_hrs / 8760.0, 0.25 / 8760.0)
+        g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        contracts.append({"k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "gamma": g, "sign": sgn})
+
+    if not contracts:
+        raise RuntimeError("tw live gamma produced 0 active contracts")
+
+    all_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.07)
+    near_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.07)
+    flip = find_gamma_flip(contracts, spot, mult=50.0, r=r_rate, q=q_rate)
+    flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
+
+    oi_md = f"{int(oi_date[5:7])}/{int(oi_date[8:10])}" if len(oi_date) == 10 else oi_date
+    note = f"盤中即時 {hhmm}（{oi_md} OI）" if hhmm else f"盤中即時（{oi_md} OI）"
+    return {
+        "key": "tw",
+        "name": "台股（臺指選擇權 TXO）",
+        "short": "台股 TXO",
+        "spot_name": "加權指數",
+        "unit": "億元",
+        "currency": "TWD",
+        "date": live_date,
+        "asof_note": note,
+        "is_live": True,
+        "oi_date": oi_date,
+        "spot": round(spot, 2),
+        "gamma_flip": flip,
+        "flip_dist_pct": flip_pct,
+        "all": all_p,
+        "near": near_p,
+        "n_contracts": len(contracts),
+        "n_expiries": len({c["dte"] for c in contracts}),
+        "source": f"證交所盤中即時指數 ＋ 期交所 {oi_date} TXO 未平倉結構",
+    }
 
 
 # -------------------------- US SPX / NDX (CBOE) --------------------------
@@ -520,6 +631,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
             pass
 
     # 判斷是否為盤後（美東 16:00 後當日到期 0DTE 視為已結算）
+    is_live = False
     if now_et.date() == asof_date and now_et.hour >= 16:
         after_close = True
         asof_note = "美東收盤"
@@ -528,7 +640,9 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         asof_note = "美東收盤"
     else:
         after_close = False
-        asof_note = "美東盤前／盤中延遲"
+        is_live = True
+        t_part = ltt[11:16] if len(ltt) >= 16 else now_et.strftime("%H:%M")
+        asof_note = f"美東盤中延遲 {t_part}"
 
     r_rate, q_rate = 0.042, 0.013
     contracts = []
@@ -577,6 +691,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         "currency": "USD",
         "date": asof_date.isoformat(),
         "asof_note": asof_note,
+        "is_live": is_live,
         "quote_ts": ts_raw,
         "spot": round(spot, 2),
         "gamma_flip": flip,
@@ -589,22 +704,23 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     }
 
     hist_map = {h["date"]: h for h in (prev_hist or []) if isinstance(h, dict) and h.get("date")}
-    hist_map[asof_date.isoformat()] = {
-        "date": asof_date.isoformat(),
-        "spot": obj["spot"],
-        "net_gex": obj["all"]["net_gex"],
-        "near_gex": obj["near"]["net_gex"],
-        "flip": obj["gamma_flip"],
-        "regime": obj["all"]["regime"],
-    }
+    if not is_live:
+        hist_map[asof_date.isoformat()] = {
+            "date": asof_date.isoformat(),
+            "spot": obj["spot"],
+            "net_gex": obj["all"]["net_gex"],
+            "near_gex": obj["near"]["net_gex"],
+            "flip": obj["gamma_flip"],
+            "regime": obj["all"]["regime"],
+        }
     hist = [hist_map[d] for d in sorted(hist_map.keys())[-HIST_LIMIT:]]
     return obj, hist
 
 
-def load_existing() -> dict:
-    if OUT_PATH.exists():
+def load_existing(path: Path) -> dict:
+    if path.exists():
         try:
-            j = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+            j = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(j, dict):
                 return j
         except Exception:
@@ -614,13 +730,23 @@ def load_existing() -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tw", action="store_true", help="只更新台股 TXO")
-    ap.add_argument("--us", action="store_true", help="只更新美股 SPX / NDX")
+    ap.add_argument("--tw", action="store_true", help="只更新台股 TXO（收盤版）")
+    ap.add_argument("--us", action="store_true", help="只更新美股 SPX / NDX（收盤版）")
+    ap.add_argument("--tw-live", action="store_true", help="台股盤中即時估算")
+    ap.add_argument("--us-live", action="store_true", help="美股盤中延遲更新")
+    ap.add_argument("--in", dest="in_path", default="", help="讀取既有 JSON 路徑（預設 data/gamma/latest.json）")
+    ap.add_argument("--out", dest="out_path", default="", help="輸出 JSON 路徑（預設 data/gamma/latest.json）")
     args = ap.parse_args()
-    do_tw = args.tw or (not args.tw and not args.us)
-    do_us = args.us or (not args.tw and not args.us)
 
-    doc = load_existing()
+    any_flag = args.tw or args.us or args.tw_live or args.us_live
+    do_tw = args.tw or (not any_flag)
+    do_us = args.us or (not any_flag)
+    do_tw_live = args.tw_live
+    do_us_live = args.us_live
+
+    in_file = Path(args.in_path) if args.in_path else OUT_PATH
+    out_file = Path(args.out_path) if args.out_path else OUT_PATH
+    doc = load_existing(in_file)
     markets = doc.setdefault("markets", {})
     history = doc.setdefault("history", {})
     updated_any = False
@@ -642,7 +768,21 @@ def main() -> int:
         except Exception as e:
             warn(f"gamma TW failed (keeping previous data): {e}")
 
-    if do_us:
+    if do_tw_live:
+        try:
+            tw_obj = fetch_tw_live_gamma()
+            if tw_obj:
+                markets["tw"] = tw_obj
+                updated_any = True
+                log(
+                    f"gamma TW LIVE ({tw_obj['date']} {tw_obj['asof_note']}): spot={tw_obj['spot']} "
+                    f"{tw_obj['all']['regime_label']} net={tw_obj['all']['net_gex']:+.2f}億元 "
+                    f"(near7d={tw_obj['near']['net_gex']:+.2f}) flip={tw_obj['gamma_flip']}"
+                )
+        except Exception as e:
+            warn(f"gamma TW live failed (keeping previous data): {e}")
+
+    if do_us or do_us_live:
         for sym, key, name, short, spot_name in [
             ("_SPX", "spx", "美股標普500（SPX 選擇權）", "標普500 SPX", "標普500"),
             ("_NDX", "ndx", "美股納指100（NDX 選擇權）", "納指100 NDX", "納指100"),
@@ -653,8 +793,9 @@ def main() -> int:
                     markets[key] = obj
                     history[key] = hist
                     updated_any = True
+                    tag = "LIVE" if obj.get("is_live") else "EOD"
                     log(
-                        f"gamma {key.upper()} ({obj['date']}): spot={obj['spot']} "
+                        f"gamma {key.upper()} {tag} ({obj['date']}): spot={obj['spot']} "
                         f"{obj['all']['regime_label']} net={obj['all']['net_gex']:+.2f}億美元 "
                         f"(near7d={obj['near']['net_gex']:+.2f}) flip={obj['gamma_flip']} "
                         f"call_wall={obj['all']['call_wall']} put_wall={obj['all']['put_wall']}"
@@ -667,9 +808,9 @@ def main() -> int:
         return 0
 
     doc["generated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    log(f"wrote {OUT_PATH} ({OUT_PATH.stat().st_size:,} bytes)")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    log(f"wrote {out_file} ({out_file.stat().st_size:,} bytes)")
     return 0
 
 
