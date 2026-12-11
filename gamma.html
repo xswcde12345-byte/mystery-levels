@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c2422">
-  <meta name="description" content="台股（TXO）與美股（SPX、NDX）正負 Gamma 狀態：一眼看懂哪個市場易走區間震盪、哪個市場易走大單邊。僅供個人參考，非投資建議。">
-  <title>Gamma｜台股 TXO・標普500・納指100</title>
+  <meta name="description" content="美股標普500（SPX／ES）與納指100（NDX／NQ）正負 Gamma 狀態：一眼看懂易走區間震盪還是易走大單邊。僅供個人參考，非投資建議。">
+  <title>Gamma｜標普500・納指100</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -262,22 +262,21 @@
       <summary>計算口徑與資料來源</summary>
       <ul>
         <li><strong>正／負 Gamma</strong>：正 Gamma（Net GEX ＞ 0）易走區間震盪；負 Gamma（Net GEX ＜ 0）易走大單邊（急漲或急殺）。採 SpotGamma 標準假設（造市商買權淨多、賣權淨空）。</li>
-        <li><strong>台股 TXO</strong>：期交所每日一般時段收盤行情（週選＋月選），以遠期基差 Black-Scholes 計算（每點 NT$50）；盤中改用前日 OI 與 IV 搭配證交所即時指數每 15 分鐘重算。</li>
-        <li><strong>美股 SPX／NDX</strong>：CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；盤中每 15 分鐘更新，OCC 清晨滾動 OI 後自動補算。</li>
+        <li><strong>標普500（SPX）／納指100（NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；正盤與 ES／NQ 期貨時段每 15 分鐘自動更新，OCC 清晨滾動 OI 後自動補算。</li>
       </ul>
     </details>
 
-    <footer>非投資建議，僅供個人參考。盤中每 15 分鐘自動更新，收盤後依交易所最新未平倉結算。<a href="./">回點位速查</a></footer>
+    <footer>非投資建議，僅供個人參考。美股正盤與 ES／NQ 期貨時段每 15 分鐘自動更新。<a href="./">回點位速查</a></footer>
   </div>
 
 <script>
 (function () {
   "use strict";
   const LIVE_URL = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/gamma-live/latest.json";
-  const ORDER = ["tw", "spx", "ndx"];
+  const ORDER = ["spx", "ndx"];
   let DATA = null;
   let cur = (location.hash || "").replace("#", "");
-  if (!ORDER.includes(cur)) cur = "tw";
+  if (!ORDER.includes(cur)) cur = "spx";
   let scope = "all";
   let lastFetchMs = 0;
 

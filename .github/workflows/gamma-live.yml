@@ -1,19 +1,12 @@
-name: Gamma live (intraday & futures)
+name: Gamma live (US futures & RTH)
 
-# 台股日盤＋夜盤、美股正盤＋ES/NQ 期貨 24 小時自動更新（每 15 分鐘）：
-# - 台股日盤（週一–週五 台北 09:00–13:40）：前日 TXO OI ＋ 證交所即時指數。
-# - 台股夜盤（週一–週五 台北 15:05–23:59、週二–週六 00:00–05:05）：TXO OI ＋ 期交所台指期夜盤即時價。
-# - 美股期貨＋正盤（週日美東 18:05 至週五 17:05，扣除每日 17:05–18:00 維護休市）：正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨即時價推算。
+# 美股標普500（SPX／ES）與納指100（NDX／NQ）24 小時盤中自動更新（每 15 分鐘）：
+# - 週日美東 18:05 至週五 17:05（扣除每日 17:05–18:00 CME 維護休市）：正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨即時價推算。
 # - 推送至輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
-    inputs:
-      target:
-        description: "更新對象（auto / both / tw / us）"
-        required: false
-        default: "both"
 
 permissions:
   contents: write
@@ -27,47 +20,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Gate (TW day/night & US futures/RTH)
+      - name: Gate (US futures / RTH)
         id: gate
         run: |
           python3 - <<'PY'
-          import datetime as dt, json, os, subprocess
+          import datetime as dt, os
           from zoneinfo import ZoneInfo
 
           evt = os.environ.get("GITHUB_EVENT_NAME", "")
-          inp = os.environ.get("INPUT_TARGET", "auto")
-          now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
           now_et = dt.datetime.now(ZoneInfo("America/New_York"))
-
-          tw_run = False
-          us_run = False
-
-          if evt == "workflow_dispatch" and inp in ("both", "tw", "us"):
-              tw_run = inp in ("both", "tw")
-              us_run = inp in ("both", "us")
-              reason = f"manual dispatch ({inp})"
+          if evt == "workflow_dispatch":
+              us_run = True
+              reason = "manual dispatch"
           else:
-              tw_w = now_tw.weekday()  # Mon=0 .. Sun=6
-              tw_hm = now_tw.hour * 100 + now_tw.minute
-              # 台股日盤：週一–週五 09:00–13:40
-              if tw_w < 5 and 900 <= tw_hm <= 1340:
-                  today_tw = now_tw.strftime("%Y%m%d")
-                  try:
-                      r = subprocess.run(
-                          ["curl", "-sS", "-m", "15", "-A", "Mozilla/5.0",
-                           "-H", "Referer: https://mis.twse.com.tw/stock/index.jsp",
-                           "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0"],
-                          capture_output=True, text=True, timeout=20,
-                      )
-                      d = (json.loads(r.stdout).get("msgArray") or [{}])[0].get("d", "")
-                      tw_run = (d == today_tw)
-                  except Exception:
-                      tw_run = False
-              # 台股夜盤：週一–週五 15:05–23:59，或週二–週六 00:00–05:05
-              elif (tw_w < 5 and tw_hm >= 1505) or (1 <= tw_w <= 5 and tw_hm <= 505):
-                  tw_run = True
-
-              # 美股期貨＋正盤：週日美東 18:05 至週五 17:05（每日 17:05–18:00 為 CME 維護休市）
               et_w = now_et.weekday()  # Mon=0 .. Sun=6
               et_hm = now_et.hour * 100 + now_et.minute
               if et_w == 6:
@@ -76,28 +41,25 @@ jobs:
                   us_run = et_hm <= 1705
               elif et_w < 4:
                   us_run = not (1705 < et_hm < 1805)
+              else:
+                  us_run = False
+              reason = f"ET={now_et:%a %H:%M}"
 
-              reason = f"TW={now_tw:%a %H:%M} ET={now_et:%a %H:%M}"
-
-          print(f"gate: tw={tw_run} us={us_run} ({reason})")
+          print(f"gate: us={us_run} ({reason})")
           out = os.environ.get("GITHUB_OUTPUT")
           if out:
               with open(out, "a") as f:
-                  f.write(f"tw={str(tw_run).lower()}\n")
                   f.write(f"us={str(us_run).lower()}\n")
-                  f.write(f"any={str(tw_run or us_run).lower()}\n")
           PY
-        env:
-          INPUT_TARGET: ${{ github.event.inputs.target || 'auto' }}
 
       - name: Checkout
-        if: steps.gate.outputs.any == 'true'
+        if: steps.gate.outputs.us == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
       - name: Merge baseline (main EOD + gamma-live)
-        if: steps.gate.outputs.any == 'true'
+        if: steps.gate.outputs.us == 'true'
         run: |
           mkdir -p out
           cp data/gamma/latest.json out/main.json 2>/dev/null || echo '{"markets":{},"history":{}}' > out/main.json
@@ -116,12 +78,15 @@ jobs:
               live_doc = {}
 
           merged = {
-              "markets": dict(main_doc.get("markets") or {}),
-              "history": dict(main_doc.get("history") or {}),
+              "markets": {k: v for k, v in (main_doc.get("markets") or {}).items() if k in ("spx", "ndx")},
+              "history": {k: v for k, v in (main_doc.get("history") or {}).items() if k in ("spx", "ndx")},
           }
           t_main_doc = main_doc.get("generated_at") or ""
           t_live_doc = live_doc.get("generated_at") or ""
-          for k, lm in (live_doc.get("markets") or {}).items():
+          for k in ("spx", "ndx"):
+              lm = (live_doc.get("markets") or {}).get(k)
+              if not lm:
+                  continue
               mm = merged["markets"].get(k)
               if not mm:
                   merged["markets"][k] = lm
@@ -134,7 +99,7 @@ jobs:
               if ld > md:
                   merged["markets"][k] = lm
               elif ld == md:
-                  if ls in ("night", "futures") and lt >= mt:
+                  if ls == "futures" and lt >= mt:
                       merged["markets"][k] = lm
                   elif ms == "eod" and ls == "day":
                       pass
@@ -143,16 +108,12 @@ jobs:
           Path("out/prev.json").write_text(json.dumps(merged, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           PY
 
-      - name: Compute live Gamma
-        if: steps.gate.outputs.any == 'true'
-        run: |
-          ARGS="--in out/prev.json --out out/latest.json"
-          [ "${{ steps.gate.outputs.tw }}" = "true" ] && ARGS="$ARGS --tw-live"
-          [ "${{ steps.gate.outputs.us }}" = "true" ] && ARGS="$ARGS --us-live"
-          python3 scripts/gamma_fetch.py $ARGS
+      - name: Compute live Gamma (SPX / NDX)
+        if: steps.gate.outputs.us == 'true'
+        run: python3 scripts/gamma_fetch.py --us-live --in out/prev.json --out out/latest.json
 
       - name: Publish to gamma-live branch
-        if: steps.gate.outputs.any == 'true'
+        if: steps.gate.outputs.us == 'true'
         run: |
           set -euo pipefail
           [ -s out/latest.json ] || exit 0
