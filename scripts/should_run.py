@@ -120,13 +120,48 @@ def decide_fear_btc() -> tuple[bool, str]:
     return True, f"btc.json asof {have}, want {want}"
 
 
+def decide_gamma_tw() -> tuple[bool, str]:
+    """台股 TXO Gamma：期交所收盤未平倉約台北 15:00 後公布，當日尚未寫入 data/gamma/latest.json 就跑。"""
+    from datetime import timedelta
+    now = datetime.now(ZoneInfo("Asia/Taipei"))
+    d = now.date() if now.hour >= 15 else now.date() - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    try:
+        j = json.load(open("data/gamma/latest.json", encoding="utf-8"))
+        have = ((j.get("markets") or {}).get("tw") or {}).get("date") or ""
+    except Exception as e:
+        return True, f"no gamma latest.json ({e})"
+    if have >= d.isoformat():
+        return False, f"gamma tw already has {have}"
+    return True, f"gamma tw date {have or '-'}, want {d}"
+
+
+def decide_gamma_us() -> tuple[bool, str]:
+    """美股 SPX / NDX Gamma：美股收盤後若尚未更新至最新美股交易日就跑。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import us_calendar as uc
+    want = uc.last_completed_session().isoformat()
+    try:
+        j = json.load(open("data/gamma/latest.json", encoding="utf-8"))
+        m = j.get("markets") or {}
+        have = min(((m.get(k) or {}).get("date") or "") for k in ("spx", "ndx"))
+    except Exception as e:
+        return True, f"no gamma us data ({e})"
+    return (have < want), f"gamma us date {have or '-'}, want {want}"
+
+
 run, why = decide()
 run_fear, why_fear = decide_fear()
 run_fear_us, why_fear_us = decide_fear_us()
 run_fear_btc, why_fear_btc = decide_fear_btc()
+run_gamma_tw, why_gamma_tw = decide_gamma_tw()
+run_gamma_us, why_gamma_us = decide_gamma_us()
 print(f"gate: run_fear={str(run_fear).lower()} ({why_fear})")
 print(f"gate: run_fear_us={str(run_fear_us).lower()} ({why_fear_us})")
 print(f"gate: run_fear_btc={str(run_fear_btc).lower()} ({why_fear_btc})")
+print(f"gate: run_gamma_tw={str(run_gamma_tw).lower()} ({why_gamma_tw})")
+print(f"gate: run_gamma_us={str(run_gamma_us).lower()} ({why_gamma_us})")
 run_us, why_us = decide_us()
 print(f"gate: run={str(run).lower()} ({why})")
 print(f"gate: run_us={str(run_us).lower()} ({why_us})")
@@ -138,4 +173,6 @@ if out:
         f.write(f"run_fear={str(run_fear).lower()}\n")
         f.write(f"run_fear_us={str(run_fear_us).lower()}\n")
         f.write(f"run_fear_btc={str(run_fear_btc).lower()}\n")
+        f.write(f"run_gamma_tw={str(run_gamma_tw).lower()}\n")
+        f.write(f"run_gamma_us={str(run_gamma_us).lower()}\n")
 sys.exit(0)

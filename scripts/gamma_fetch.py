@@ -1,0 +1,677 @@
+#!/usr/bin/env python3
+"""計算台股（TXO 臺指選擇權）與美股（SPX 標普500、NDX 納指100）的造市商 Gamma 曝險（GEX）。
+
+資料來源（皆公開免金鑰）：
+- 台股 TXO：期交所每日選擇權行情 CSV（https://www.taifex.com.tw/cht/3/optDataDown）
+  使用收盤結算價以 Black-Scholes 反推隱含波動率（IV）並計算每檔履約價 Gamma。
+- 美股 SPX / NDX：CBOE 公開延遲選擇權報價 JSON（https://cdn.cboe.com/api/global/delayed_quotes/options/）
+  使用官方揭露的 Open Interest、IV 與 Gamma 計算。
+
+口徑（業界標準 SpotGamma / SqueezeMetrics 慣例）：
+- 假設造市商為買權淨多頭（+Gamma）、賣權淨空頭（-Gamma）。
+- 淨 GEX（每 1% 漲跌金額曝險）= Σ (+Γ × OI_call × M × S² × 0.01) + Σ (-Γ × OI_put × M × S² × 0.01)
+  台股乘數 M = 50（單位：新台幣億元）；美股乘數 M = 100（單位：億美元）。
+- 淨 GEX > 0 為「正 Gamma」（造市商高賣低買，壓抑波動）；淨 GEX < 0 為「負 Gamma」（追漲殺跌，放大波動）。
+
+用法：
+  python3 scripts/gamma_fetch.py           # 同時更新台股與美股
+  python3 scripts/gamma_fetch.py --tw      # 只更新台股
+  python3 scripts/gamma_fetch.py --us      # 只更新美股
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import io
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_PATH = ROOT / "data" / "gamma" / "latest.json"
+HIST_LIMIT = 60
+
+CHROME_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+SQRT2 = math.sqrt(2.0)
+INV_SQRT2PI = 1.0 / math.sqrt(2.0 * math.pi)
+OCC_RE = re.compile(r"^([A-Z]+)(\d{6})([CP])(\d{8})$")
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def warn(msg: str) -> None:
+    print(f"::warning::{msg}", flush=True)
+
+
+def curl_fetch(url: str, extra: list[str] | None = None, timeout: int = 25) -> bytes:
+    cmd = ["curl", "-sSL", "-m", str(timeout), "-A", CHROME_UA, "-w", "\n%{http_code}"]
+    if extra:
+        cmd.extend(extra)
+    cmd.append(url)
+    r = subprocess.run(cmd, capture_output=True, timeout=timeout + 10)
+    out = r.stdout
+    code = out.rsplit(b"\n", 1)[-1].decode("ascii", "ignore").strip()
+    body = out.rsplit(b"\n", 1)[0]
+    if r.returncode != 0 or code != "200" or not body:
+        raise RuntimeError(f"HTTP {code} rc={r.returncode} for {url}")
+    return body
+
+
+# -------------------------- Black-Scholes helpers --------------------------
+
+def norm_cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / SQRT2))
+
+
+def norm_pdf(x: float) -> float:
+    return INV_SQRT2PI * math.exp(-0.5 * x * x)
+
+
+def bs_price(F: float, K: float, T: float, sigma: float, df: float, is_call: bool) -> float:
+    if T <= 0.0 or sigma <= 0.0 or F <= 0.0 or K <= 0.0:
+        return df * max(0.0, (F - K) if is_call else (K - F))
+    s_rt = sigma * math.sqrt(T)
+    d1 = (math.log(F / K) + 0.5 * sigma * sigma * T) / s_rt
+    d2 = d1 - s_rt
+    if is_call:
+        return df * (F * norm_cdf(d1) - K * norm_cdf(d2))
+    return df * (K * norm_cdf(-d2) - F * norm_cdf(-d1))
+
+
+def bs_gamma(S: float, K: float, T: float, sigma: float, r: float = 0.0, q: float = 0.0) -> float:
+    if S <= 0.0 or K <= 0.0 or T <= 0.0 or sigma <= 0.0:
+        return 0.0
+    s_rt = sigma * math.sqrt(T)
+    if s_rt < 1e-6:
+        return 0.0
+    d1 = (math.log(S / K) + (r - q + 0.5 * sigma * sigma) * T) / s_rt
+    if abs(d1) > 10.0:
+        return 0.0
+    return math.exp(-q * T) * norm_pdf(d1) / (S * s_rt)
+
+
+def implied_vol(price: float, F: float, K: float, T: float, df: float, is_call: bool) -> float | None:
+    if price <= 0.0 or F <= 0.0 or K <= 0.0 or T <= 0.0:
+        return None
+    intrinsic = df * max(0.0, (F - K) if is_call else (K - F))
+    if price <= intrinsic + 1e-6:
+        return None
+    lo, hi = 0.02, 3.0
+    if bs_price(F, K, T, lo, df, is_call) > price:
+        return lo
+    if bs_price(F, K, T, hi, df, is_call) < price:
+        return None
+    for _ in range(36):
+        mid = 0.5 * (lo + hi)
+        val = bs_price(F, K, T, mid, df, is_call)
+        if abs(val - price) < 1e-4:
+            return mid
+        if val > price:
+            hi = mid
+        else:
+            lo = mid
+    return 0.5 * (lo + hi)
+
+
+# -------------------------- GEX core computation --------------------------
+
+def find_gamma_flip(contracts: list[dict], spot: float, mult: float, r: float, q: float) -> float | None:
+    """掃描現價 ±18% 區間，找出總淨 GEX 跨零的翻轉價位（優先取離現價最近的跨零點）。"""
+    if not contracts or spot <= 0:
+        return None
+    # 只用較有影響力的合約加速掃描
+    active = [c for c in contracts if c["oi"] > 0 and c["iv"] > 0.01 and c["T"] > 0]
+    if not active:
+        return None
+
+    def net_gex_at(s: float) -> float:
+        tot = 0.0
+        scale = mult * s * s * 0.01 / 1e8
+        for c in active:
+            g = bs_gamma(s, c["k"], c["T"], c["iv"], r=r, q=q)
+            if g == 0.0:
+                continue
+            tot += c["sign"] * g * c["oi"] * scale
+        return tot
+
+    lo_s, hi_s = spot * 0.82, spot * 1.18
+    steps = 72
+    grid = [lo_s + (hi_s - lo_s) * i / steps for i in range(steps + 1)]
+    vals = [net_gex_at(s) for s in grid]
+    crossings = []
+    for i in range(steps):
+        v0, v1 = vals[i], vals[i + 1]
+        if v0 == 0.0:
+            crossings.append(grid[i])
+        elif (v0 < 0.0 < v1) or (v0 > 0.0 > v1):
+            # 二分法精修跨零點
+            a, b, va = grid[i], grid[i + 1], v0
+            for _ in range(18):
+                m = 0.5 * (a + b)
+                vm = net_gex_at(m)
+                if (va <= 0 and vm <= 0) or (va >= 0 and vm >= 0):
+                    a, va = m, vm
+                else:
+                    b = m
+            crossings.append(0.5 * (a + b))
+    if not crossings:
+        return None
+    best = min(crossings, key=lambda x: abs(x - spot))
+    return round(best, 2)
+
+
+def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float, q: float,
+                      max_days: int | None = None, strike_band_pct: float = 0.08) -> dict:
+    sub = contracts if max_days is None else [c for c in contracts if c["dte"] <= max_days]
+    scale = mult * spot * spot * 0.01 / 1e8  # 億元 (TW) / 億美元 (US) per 1% move
+
+    by_k: dict[float, dict] = {}
+    call_gex = 0.0
+    put_gex = 0.0
+    oi_call_tot = 0
+    oi_put_tot = 0
+
+    for c in sub:
+        oi = c["oi"]
+        if oi <= 0:
+            continue
+        g = c.get("gamma")
+        if not g or g <= 0.0:
+            g = bs_gamma(spot, c["k"], c["T"], c["iv"], r=r, q=q)
+        gex = c["sign"] * g * oi * scale
+        if c["sign"] > 0:
+            call_gex += gex
+            oi_call_tot += oi
+        else:
+            put_gex += gex
+            oi_put_tot += oi
+
+        k = c["k"]
+        row = by_k.get(k)
+        if row is None:
+            row = {"k": k, "call": 0.0, "put": 0.0, "net": 0.0, "oi_c": 0, "oi_p": 0}
+            by_k[k] = row
+        if c["sign"] > 0:
+            row["call"] += gex
+            row["oi_c"] += oi
+        else:
+            row["put"] += gex
+            row["oi_p"] += oi
+        row["net"] = row["call"] + row["put"]
+
+    net_gex = call_gex + put_gex
+    # 找出 Call Wall（正 Gamma 最大履約價）、Put Wall（負 Gamma 最深履約價）、最大絕對 Gamma 履約價
+    near_rows = [row for k, row in by_k.items() if abs(k - spot) / spot <= 0.20]
+    pos_rows = [row for row in near_rows if row["net"] > 0]
+    neg_rows = [row for row in near_rows if row["net"] < 0]
+    call_wall = max(pos_rows, key=lambda x: x["net"])["k"] if pos_rows else (
+        max(near_rows, key=lambda x: x["call"])["k"] if near_rows else None
+    )
+    put_wall = min(neg_rows, key=lambda x: x["net"])["k"] if neg_rows else (
+        min(near_rows, key=lambda x: x["put"])["k"] if near_rows else None
+    )
+    abs_wall = max(near_rows, key=lambda x: abs(x["net"]))["k"] if near_rows else None
+
+    # 取現價附近 ±strike_band_pct 的履約價供前端繪製雙向柱狀圖；若檔位過密則自動按整數間距彙整
+    band_rows = [
+        row for k, row in sorted(by_k.items())
+        if abs(k - spot) / spot <= strike_band_pct and (abs(row["net"]) > 1e-4 or row["oi_c"] + row["oi_p"] > 0)
+    ]
+    bin_step = 0
+    if len(band_rows) > 38:
+        lo_k, hi_k = band_rows[0]["k"], band_rows[-1]["k"]
+        span = max(hi_k - lo_k, 1.0)
+        for cand in (10, 25, 50, 100, 200, 250, 500, 1000):
+            if span / cand <= 36:
+                bin_step = cand
+                break
+        if bin_step == 0:
+            bin_step = 1000
+        grouped: dict[float, dict] = {}
+        for row in band_rows:
+            bk = round(row["k"] / bin_step) * bin_step
+            g = grouped.get(bk)
+            if g is None:
+                g = {"k": bk, "call": 0.0, "put": 0.0, "net": 0.0, "oi_c": 0, "oi_p": 0}
+                grouped[bk] = g
+            g["call"] += row["call"]
+            g["put"] += row["put"]
+            g["net"] += row["net"]
+            g["oi_c"] += row["oi_c"]
+            g["oi_p"] += row["oi_p"]
+        band = [grouped[k] for k in sorted(grouped.keys())]
+    else:
+        band = band_rows
+
+    strikes = [
+        {
+            "k": int(row["k"]) if float(row["k"]).is_integer() else round(row["k"], 2),
+            "net": round(row["net"], 3),
+            "call": round(row["call"], 3),
+            "put": round(row["put"], 3),
+            "oi_c": int(row["oi_c"]),
+            "oi_p": int(row["oi_p"]),
+        }
+        for row in band
+    ]
+
+    return {
+        "net_gex": round(net_gex, 2),
+        "call_gex": round(call_gex, 2),
+        "put_gex": round(put_gex, 2),
+        "regime": "positive" if net_gex >= 0 else "negative",
+        "regime_label": "正 Gamma" if net_gex >= 0 else "負 Gamma",
+        "call_wall": int(call_wall) if call_wall is not None and float(call_wall).is_integer() else (round(call_wall, 2) if call_wall is not None else None),
+        "put_wall": int(put_wall) if put_wall is not None and float(put_wall).is_integer() else (round(put_wall, 2) if put_wall is not None else None),
+        "abs_wall": int(abs_wall) if abs_wall is not None and float(abs_wall).is_integer() else (round(abs_wall, 2) if abs_wall is not None else None),
+        "oi_call": int(oi_call_tot),
+        "oi_put": int(oi_put_tot),
+        "pcr_oi": round(oi_put_tot / oi_call_tot, 2) if oi_call_tot > 0 else None,
+        "bin_step": bin_step,
+        "strikes": strikes,
+    }
+
+
+# -------------------------- Taiwan TXO --------------------------
+
+def load_tw_spot(date_iso: str) -> float | None:
+    day_file = ROOT / "data" / "days" / f"{date_iso}.json"
+    if day_file.exists():
+        try:
+            j = json.loads(day_file.read_text(encoding="utf-8"))
+            taiex = (j.get("i") or {}).get("TAIEX")
+            if isinstance(taiex, list) and len(taiex) >= 4 and taiex[3]:
+                return float(taiex[3])
+        except Exception:
+            pass
+    latest_file = ROOT / "data" / "latest.json"
+    if latest_file.exists():
+        try:
+            j = json.loads(latest_file.read_text(encoding="utf-8"))
+            if j.get("date") == date_iso:
+                for r in j.get("indices") or []:
+                    if r.get("symbol") == "TAIEX" and r.get("close"):
+                        return float(r["close"])
+        except Exception:
+            pass
+    return None
+
+
+def infer_txo_spot(rows: list[dict], asof: dt.date) -> float | None:
+    """若本地尚無當天加權指數，用最近期尚未到期的選擇權 Put-Call Parity 推估現價。"""
+    by_exp: dict[str, dict[float, dict[str, float]]] = {}
+    for r in rows:
+        exp_s = (r.get("契約到期日") or "").strip()
+        if len(exp_s) != 8 or not exp_s.isdigit():
+            continue
+        exp_d = dt.date(int(exp_s[:4]), int(exp_s[4:6]), int(exp_s[6:8]))
+        if exp_d <= asof:
+            continue
+        k_s = (r.get("履約價") or "").strip()
+        p_s = (r.get("結算價") or "").strip()
+        cp = (r.get("買賣權") or "").strip()
+        try:
+            k, p = float(k_s), float(p_s)
+        except ValueError:
+            continue
+        if p <= 0:
+            continue
+        by_exp.setdefault(exp_s, {}).setdefault(k, {})[cp] = p
+    if not by_exp:
+        return None
+    near_exp = sorted(by_exp.keys())[0]
+    pairs = [(k, d["買權"], d["賣權"]) for k, d in by_exp[near_exp].items() if "買權" in d and "賣權" in d]
+    if not pairs:
+        return None
+    k, c, p = min(pairs, key=lambda x: abs(x[1] - x[2]))
+    return round(k + (c - p), 2)
+
+
+def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
+    asof = dt.date.fromisoformat(date_iso)
+    spot = load_tw_spot(date_iso) or infer_txo_spot(rows, asof)
+    if not spot or spot <= 0:
+        return None
+
+    r_rate, q_rate = 0.015, 0.015
+    # 先依到期日推算各到期日的隱含遠期價（Put-Call Parity），避免除權息／期現價差造成 IV 失真
+    exp_quotes: dict[dt.date, dict[float, dict[str, float]]] = {}
+    parsed = []
+    for row in rows:
+        exp_s = (row.get("契約到期日") or "").strip()
+        if len(exp_s) != 8 or not exp_s.isdigit():
+            continue
+        exp_d = dt.date(int(exp_s[:4]), int(exp_s[4:6]), int(exp_s[6:8]))
+        dte = (exp_d - asof).days
+        if dte <= 0:
+            continue  # 當日到期合約收盤已結算，無後續 Gamma
+        oi_s = (row.get("未沖銷契約數") or "").strip()
+        k_s = (row.get("履約價") or "").strip()
+        p_s = (row.get("結算價") or "").strip()
+        cp = (row.get("買賣權") or "").strip()
+        if cp not in ("買權", "賣權"):
+            continue
+        try:
+            k = float(k_s)
+            price = float(p_s)
+            oi = int(oi_s) if oi_s.isdigit() else 0
+        except ValueError:
+            continue
+        if price > 0:
+            exp_quotes.setdefault(exp_d, {}).setdefault(k, {})[cp] = price
+        if oi <= 0 or abs(k - spot) / spot > 0.35:
+            continue
+        parsed.append((exp_d, dte, k, price, oi, cp == "買權"))
+
+    if not parsed:
+        return None
+
+    exp_fwd: dict[dt.date, float] = {}
+    exp_atm_iv: dict[dt.date, float] = {}
+    for exp_d, kmap in exp_quotes.items():
+        T = max((exp_d - asof).days, 1) / 365.0
+        df = math.exp(-r_rate * T)
+        pairs = [(k, d["買權"], d["賣權"]) for k, d in kmap.items() if "買權" in d and "賣權" in d]
+        if pairs:
+            k_atm, c_atm, p_atm = min(pairs, key=lambda x: abs(x[0] - spot))
+            F = k_atm + (c_atm - p_atm) / df
+            if abs(F - spot) / spot > 0.08:
+                F = spot
+        else:
+            F = spot
+        exp_fwd[exp_d] = F
+        # 計算該到期日 ATM 基準 IV 作為極價內/極價外反推失敗時的備援
+        if pairs:
+            k_atm, c_atm, p_atm = min(pairs, key=lambda x: abs(x[0] - F))
+            iv_c = implied_vol(c_atm, F, k_atm, T, df, True)
+            iv_p = implied_vol(p_atm, F, k_atm, T, df, False)
+            ivs = [v for v in (iv_c, iv_p) if v is not None]
+            if ivs:
+                exp_atm_iv[exp_d] = sum(ivs) / len(ivs)
+
+    contracts = []
+    for exp_d, dte, k, price, oi, is_call in parsed:
+        T = dte / 365.0
+        df = math.exp(-r_rate * T)
+        F = exp_fwd.get(exp_d, spot)
+        iv = implied_vol(price, F, k, T, df, is_call)
+        if iv is None:
+            iv = exp_atm_iv.get(exp_d, 0.22)
+        g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        contracts.append({
+            "k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "gamma": g,
+            "sign": 1.0 if is_call else -1.0,
+        })
+
+    all_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.07)
+    near_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.07)
+    flip = find_gamma_flip(contracts, spot, mult=50.0, r=r_rate, q=q_rate)
+    flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
+
+    return {
+        "key": "tw",
+        "name": "台股（臺指選擇權 TXO）",
+        "short": "台股 TXO",
+        "spot_name": "加權指數",
+        "unit": "億元",
+        "currency": "TWD",
+        "date": date_iso,
+        "asof_note": "收盤",
+        "spot": round(spot, 2),
+        "gamma_flip": flip,
+        "flip_dist_pct": flip_pct,
+        "all": all_p,
+        "near": near_p,
+        "n_contracts": len(contracts),
+        "n_expiries": len({c["dte"] for c in contracts}),
+        "source": "臺灣期貨交易所（TAIFEX）TXO 每日行情",
+    }
+
+
+def fetch_tw_gamma(prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
+    now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
+    end_d = now_tw.date()
+    # 單次查詢 5 個日曆日（約 3–5 個交易日），避免期交所大範圍查詢逾時
+    start_d = end_d - dt.timedelta(days=4)
+    body = curl_fetch(
+        "https://www.taifex.com.tw/cht/3/optDataDown",
+        [
+            "-X", "POST",
+            "-d", f"down_type=1&commodity_id=TXO&queryStartDate={start_d:%Y/%m/%d}&queryEndDate={end_d:%Y/%m/%d}",
+            "-H", "Referer: https://www.taifex.com.tw/cht/3/optDailyMarketView",
+        ],
+        timeout=50,
+    )
+    txt = body.decode("cp950", "replace")
+    reader = csv.DictReader(io.StringIO(txt))
+    by_date: dict[str, list[dict]] = {}
+    for row in reader:
+        ds = (row.get("交易日期") or "").strip()
+        if not ds or "/" not in ds:
+            continue
+        if (row.get("交易時段") or "").strip() != "一般":
+            continue
+        parts = ds.split("/")
+        if len(parts) != 3:
+            continue
+        iso = f"{int(parts[0]):04d}-{int(parts[1]):02d}-{int(parts[2]):02d}"
+        by_date.setdefault(iso, []).append(row)
+
+    if not by_date:
+        raise RuntimeError("TAIFEX TXO CSV returned no regular-session rows")
+
+    hist_map = {h["date"]: h for h in (prev_hist or []) if isinstance(h, dict) and h.get("date")}
+    latest_obj = None
+    for iso in sorted(by_date.keys()):
+        obj = compute_txo_day(iso, by_date[iso])
+        if obj:
+            latest_obj = obj
+            hist_map[iso] = {
+                "date": iso,
+                "spot": obj["spot"],
+                "net_gex": obj["all"]["net_gex"],
+                "near_gex": obj["near"]["net_gex"],
+                "flip": obj["gamma_flip"],
+                "regime": obj["all"]["regime"],
+            }
+    hist = [hist_map[d] for d in sorted(hist_map.keys())[-HIST_LIMIT:]]
+    return latest_obj, hist
+
+
+# -------------------------- US SPX / NDX (CBOE) --------------------------
+
+def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: str,
+                     prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
+    url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{cboe_sym}.json"
+    body = curl_fetch(url, ["-H", "Referer: https://www.cboe.com/", "-H", "Origin: https://www.cboe.com"], timeout=30)
+    j = json.loads(body.decode("utf-8", "replace"))
+    data = j.get("data") or {}
+    spot = data.get("current_price") or data.get("close")
+    if not spot or float(spot) <= 0:
+        raise RuntimeError(f"CBOE {cboe_sym} missing spot price")
+    spot = float(spot)
+
+    ts_raw = (j.get("timestamp") or "").strip()  # e.g. "2026-12-11 08:12:10" (US/Eastern or UTC; check last_trade_time)
+    ltt = (data.get("last_trade_time") or "").strip()
+    now_et = dt.datetime.now(ZoneInfo("America/New_York"))
+    asof_date = now_et.date()
+    asof_note = "延遲報價"
+    if ltt and len(ltt) >= 10:
+        try:
+            asof_date = dt.date.fromisoformat(ltt[:10])
+        except ValueError:
+            pass
+    elif ts_raw and len(ts_raw) >= 10:
+        try:
+            asof_date = dt.date.fromisoformat(ts_raw[:10])
+        except ValueError:
+            pass
+
+    # 判斷是否為盤後（美東 16:00 後當日到期 0DTE 視為已結算）
+    if now_et.date() == asof_date and now_et.hour >= 16:
+        after_close = True
+        asof_note = "美東收盤"
+    elif now_et.date() > asof_date:
+        after_close = True
+        asof_note = "美東收盤"
+    else:
+        after_close = False
+        asof_note = "美東盤前／盤中延遲"
+
+    r_rate, q_rate = 0.042, 0.013
+    contracts = []
+    for o in data.get("options") or []:
+        oi = o.get("open_interest")
+        if not oi or float(oi) <= 0:
+            continue
+        sym = (o.get("option") or "").strip()
+        m = OCC_RE.match(sym)
+        if not m:
+            continue
+        yymmdd, cp, k_raw = m.group(2), m.group(3), m.group(4)
+        exp_d = dt.date(2000 + int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:6]))
+        k = int(k_raw) / 1000.0
+        if abs(k - spot) / spot > 0.35:
+            continue
+        dte = (exp_d - asof_date).days
+        if dte < 0 or (dte == 0 and after_close):
+            continue
+        T = (dte / 365.0) if dte > 0 else max(0.5 / 365.0, (16.0 - max(9.5, now_et.hour + now_et.minute / 60.0)) / 8760.0)
+        iv = float(o.get("iv") or 0.0)
+        g = float(o.get("gamma") or 0.0)
+        if iv <= 0.005:
+            iv = 0.20
+        if g <= 0.0:
+            g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        contracts.append({
+            "k": k, "T": T, "dte": dte, "oi": int(float(oi)), "iv": iv, "gamma": g,
+            "sign": 1.0 if cp == "C" else -1.0,
+        })
+
+    if not contracts:
+        raise RuntimeError(f"CBOE {cboe_sym} parsed 0 active contracts")
+
+    all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06)
+    near_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.06)
+    flip = find_gamma_flip(contracts, spot, mult=100.0, r=r_rate, q=q_rate)
+    flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
+
+    obj = {
+        "key": key,
+        "name": name,
+        "short": short,
+        "spot_name": spot_name,
+        "unit": "億美元",
+        "currency": "USD",
+        "date": asof_date.isoformat(),
+        "asof_note": asof_note,
+        "quote_ts": ts_raw,
+        "spot": round(spot, 2),
+        "gamma_flip": flip,
+        "flip_dist_pct": flip_pct,
+        "all": all_p,
+        "near": near_p,
+        "n_contracts": len(contracts),
+        "n_expiries": len({c["dte"] for c in contracts}),
+        "source": f"CBOE 官方延遲選擇權報價（{cboe_sym}）",
+    }
+
+    hist_map = {h["date"]: h for h in (prev_hist or []) if isinstance(h, dict) and h.get("date")}
+    hist_map[asof_date.isoformat()] = {
+        "date": asof_date.isoformat(),
+        "spot": obj["spot"],
+        "net_gex": obj["all"]["net_gex"],
+        "near_gex": obj["near"]["net_gex"],
+        "flip": obj["gamma_flip"],
+        "regime": obj["all"]["regime"],
+    }
+    hist = [hist_map[d] for d in sorted(hist_map.keys())[-HIST_LIMIT:]]
+    return obj, hist
+
+
+def load_existing() -> dict:
+    if OUT_PATH.exists():
+        try:
+            j = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+            if isinstance(j, dict):
+                return j
+        except Exception:
+            pass
+    return {"markets": {}, "history": {}}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tw", action="store_true", help="只更新台股 TXO")
+    ap.add_argument("--us", action="store_true", help="只更新美股 SPX / NDX")
+    args = ap.parse_args()
+    do_tw = args.tw or (not args.tw and not args.us)
+    do_us = args.us or (not args.tw and not args.us)
+
+    doc = load_existing()
+    markets = doc.setdefault("markets", {})
+    history = doc.setdefault("history", {})
+    updated_any = False
+
+    if do_tw:
+        try:
+            tw_obj, tw_hist = fetch_tw_gamma(history.get("tw") or [])
+            if tw_obj:
+                markets["tw"] = tw_obj
+                history["tw"] = tw_hist
+                updated_any = True
+                log(
+                    f"gamma TW ({tw_obj['date']}): spot={tw_obj['spot']} "
+                    f"{tw_obj['all']['regime_label']} net={tw_obj['all']['net_gex']:+.2f}億元 "
+                    f"(near7d={tw_obj['near']['net_gex']:+.2f}) flip={tw_obj['gamma_flip']} "
+                    f"call_wall={tw_obj['all']['call_wall']} put_wall={tw_obj['all']['put_wall']} "
+                    f"hist={len(tw_hist)}d"
+                )
+        except Exception as e:
+            warn(f"gamma TW failed (keeping previous data): {e}")
+
+    if do_us:
+        for sym, key, name, short, spot_name in [
+            ("_SPX", "spx", "美股標普500（SPX 選擇權）", "標普500 SPX", "標普500"),
+            ("_NDX", "ndx", "美股納指100（NDX 選擇權）", "納指100 NDX", "納指100"),
+        ]:
+            try:
+                obj, hist = fetch_cboe_gamma(sym, key, name, short, spot_name, history.get(key) or [])
+                if obj:
+                    markets[key] = obj
+                    history[key] = hist
+                    updated_any = True
+                    log(
+                        f"gamma {key.upper()} ({obj['date']}): spot={obj['spot']} "
+                        f"{obj['all']['regime_label']} net={obj['all']['net_gex']:+.2f}億美元 "
+                        f"(near7d={obj['near']['net_gex']:+.2f}) flip={obj['gamma_flip']} "
+                        f"call_wall={obj['all']['call_wall']} put_wall={obj['all']['put_wall']}"
+                    )
+            except Exception as e:
+                warn(f"gamma {key.upper()} failed (keeping previous data): {e}")
+
+    if not updated_any and not markets:
+        warn("gamma_fetch: no market updated and no cached data")
+        return 0
+
+    doc["generated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    log(f"wrote {OUT_PATH} ({OUT_PATH.stat().st_size:,} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
