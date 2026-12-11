@@ -270,6 +270,7 @@
       </div>
     </header>
 
+    <div class="callout" id="stale" hidden></div>
     <div class="cards" id="cards"><p class="meta">讀取台股與美股 Gamma 資料中…</p></div>
 
     <section class="block" id="detail">
@@ -289,7 +290,7 @@
         <ul>
           <li><strong>柱狀高度</strong>：代表指數每變動 1% 時，該履約價（或該價位區間）造市商需調整的避險金額（台股為新台幣億元、美股為億美元）。點選或滑過柱子可看買權／賣權細項與未平倉口數。</li>
           <li><strong>翻轉點（Gamma Flip）</strong>：全部選擇權總淨 Gamma 由正轉負的臨界價位。現價在翻轉點上方偏向正 Gamma，跌破翻轉點下方容易轉入負 Gamma 波動放大區。</li>
-          <li><strong>Call Wall ／ Put Wall</strong>：正 Gamma 最厚與負 Gamma 最深的履約價位置，常形成短線壓力、支撐或結算前的磁吸區；「近 7 天到期」對短線盤面拉扯最敏感。</li>
+          <li><strong>Call Wall ／ Put Wall</strong>：買權 Gamma 最大與賣權 Gamma 最大的履約價位置（現價上下 20% 內），常形成短線壓力、支撐或結算前的磁吸區；「近 7 天到期」對短線盤面拉扯最敏感。</li>
         </ul>
       </div>
     </section>
@@ -426,8 +427,8 @@
         <div class="lv-grid">
           <div class="lv spot"><small>現價（${esc(m.spot_name)}）</small><strong>${fmtPx(m.spot)}</strong></div>
           <div class="lv flip"><small>翻轉點（Flip）</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
-          <div class="lv cw"><small>Call Wall（最大正牆）</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
-          <div class="lv pw"><small>Put Wall（最大負牆）</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
+          <div class="lv cw"><small>Call Wall（買權 Gamma 最大）</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
+          <div class="lv pw"><small>Put Wall（賣權 Gamma 最大）</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
         </div>
         ${renderRangeBar(m)}
       </button>`;
@@ -706,6 +707,13 @@
     DATA = merged;
     const avail = ORDER.filter(k => (DATA.markets || {})[k]);
     if (!avail.includes(cur) && avail.length) cur = avail[0];
+    const st = $("stale");
+    const newest = Math.max(Date.parse(mainDoc && mainDoc.generated_at || 0) || 0, Date.parse(liveDoc && liveDoc.generated_at || 0) || 0);
+    const ageH = newest ? (Date.now() - newest) / 3600000 : 0;
+    if (ageH > 80) {
+      st.hidden = false;
+      st.textContent = `資料已約 ${Math.round(ageH)} 小時沒有更新，以下數字可能不是最新，請留意各卡片上的日期。`;
+    } else { st.hidden = true; }
     const tStr = fmtTaipei(DATA.generated_at);
     const anyLive = avail.some(k => DATA.markets[k].is_live);
     $("meta").textContent = `涵蓋台股臺指選擇權（TXO）與美股標普500（SPX）、納指100（NDX）。最近更新：${tStr ? tStr + "（台北時間）" : "–"}${anyLive ? "・盤中每 15 分鐘自動更新" : "・收盤版（開盤時自動切換盤中即時更新）"}。`;

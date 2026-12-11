@@ -215,16 +215,13 @@ def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float,
         row["net"] = row["call"] + row["put"]
 
     net_gex = call_gex + put_gex
-    # 找出 Call Wall（正 Gamma 最大履約價）、Put Wall（負 Gamma 最深履約價）、最大絕對 Gamma 履約價
+    # Call Wall＝買權 Gamma 最大的履約價、Put Wall＝賣權 Gamma 最大（最負）的履約價（SpotGamma 慣用口徑），
+    # 在現價 ±20% 內找。不用「淨 Gamma 最大／最小」：淨值會被另一邊抵消，SPX 曾因此把 Call Wall 標到 7600（買權最大其實在 7000）。
     near_rows = [row for k, row in by_k.items() if abs(k - spot) / spot <= 0.20]
-    pos_rows = [row for row in near_rows if row["net"] > 0]
-    neg_rows = [row for row in near_rows if row["net"] < 0]
-    call_wall = max(pos_rows, key=lambda x: x["net"])["k"] if pos_rows else (
-        max(near_rows, key=lambda x: x["call"])["k"] if near_rows else None
-    )
-    put_wall = min(neg_rows, key=lambda x: x["net"])["k"] if neg_rows else (
-        min(near_rows, key=lambda x: x["put"])["k"] if near_rows else None
-    )
+    call_rows = [row for row in near_rows if row["call"] > 0]
+    put_rows = [row for row in near_rows if row["put"] < 0]
+    call_wall = max(call_rows, key=lambda x: x["call"])["k"] if call_rows else None
+    put_wall = min(put_rows, key=lambda x: x["put"])["k"] if put_rows else None
     abs_wall = max(near_rows, key=lambda x: abs(x["net"]))["k"] if near_rows else None
 
     # 取現價附近 ±strike_band_pct 的履約價供前端繪製雙向柱狀圖；若檔位過密則自動按整數間距彙整
@@ -578,7 +575,12 @@ def fetch_tw_live_gamma() -> dict | None:
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
     oi_md = f"{int(oi_date[5:7])}/{int(oi_date[8:10])}" if len(oi_date) == 10 else oi_date
-    note = f"盤中即時 {hhmm}（{oi_md} OI）" if hhmm else f"盤中即時（{oi_md} OI）"
+    # 收盤後（或資料日期不是今天）手動觸發時，不可標成「盤中即時」
+    closed = live_date != now_tw.date().isoformat() or (now_tw.hour > 13 or (now_tw.hour == 13 and now_tw.minute >= 40))
+    if closed:
+        note = "收盤"
+    else:
+        note = f"盤中即時 {hhmm}（{oi_md} OI）" if hhmm else f"盤中即時（{oi_md} OI）"
     return {
         "key": "tw",
         "name": "台股（臺指選擇權 TXO）",
@@ -588,7 +590,7 @@ def fetch_tw_live_gamma() -> dict | None:
         "currency": "TWD",
         "date": live_date,
         "asof_note": note,
-        "is_live": True,
+        "is_live": not closed,
         "oi_date": oi_date,
         "spot": round(spot, 2),
         "gamma_flip": flip,
