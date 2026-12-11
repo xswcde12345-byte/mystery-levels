@@ -262,23 +262,29 @@
       <summary>計算口徑與資料來源</summary>
       <ul>
         <li><strong>正／負 Gamma</strong>：正 Gamma（Net GEX ＞ 0）易走區間震盪；負 Gamma（Net GEX ＜ 0）易走大單邊（急漲或急殺）。採 SpotGamma 標準假設（造市商買權淨多、賣權淨空）。</li>
-        <li><strong>標普500（SPX）／納指100（NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；正盤與 ES／NQ 期貨時段每 15 分鐘自動更新，OCC 清晨滾動 OI 後自動補算。</li>
+        <li><strong>標普500（SPX）／納指100（NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；正盤與 ES／NQ 期貨時段每 10 分鐘自動更新，OCC 清晨滾動 OI 後自動補算。</li>
       </ul>
     </details>
 
-    <footer>非投資建議，僅供個人參考。美股正盤與 ES／NQ 期貨時段每 15 分鐘自動更新。<a href="./">回點位速查</a></footer>
+    <footer>非投資建議，僅供個人參考。美股正盤與 ES／NQ 期貨時段每 10 分鐘自動更新。<a href="./">回點位速查</a></footer>
   </div>
 
 <script>
 (function () {
   "use strict";
-  const LIVE_URL = "https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/gamma-live/latest.json";
+  const REPO = "xswcde12345-byte/mystery-levels";
+  const LIVE_URL = `https://raw.githubusercontent.com/${REPO}/gamma-live/latest.json`;
+  const LIVE_SHA_API = `https://api.github.com/repos/${REPO}/commits/gamma-live`;
   const ORDER = ["spx", "ndx"];
   let DATA = null;
   let cur = (location.hash || "").replace("#", "");
   if (!ORDER.includes(cur)) cur = "spx";
   let scope = "all";
   let lastFetchMs = 0;
+  let liveSha = "";
+  let liveEtag = "";
+  let liveCached = null;
+  let apiBlockedUntil = 0;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -592,7 +598,7 @@
       if (ld > md2) {
         out.markets[k] = lm;
       } else if (ld === md2) {
-        if ((ls === "night" || ls === "futures") && lt >= mt) { out.markets[k] = lm; }
+        if (ls === "futures" && lt >= mt) { out.markets[k] = lm; }
         else if (ms === "eod" && ls === "day") { continue; }
         else if (lt > mt) { out.markets[k] = lm; }
       }
@@ -608,12 +614,46 @@
     } catch { return null; }
   }
 
+  async function fetchLiveBypassCache(bust) {
+    const now = Date.now();
+    if (now >= apiBlockedUntil) {
+      try {
+        const hdrs = { Accept: "application/vnd.github.sha" };
+        if (liveEtag) hdrs["If-None-Match"] = liveEtag;
+        const r = await fetch(LIVE_SHA_API, { cache: "no-store", headers: hdrs });
+        if (r.status === 304 && liveCached) return liveCached;
+        if (r.status === 403 || r.status === 429) {
+          apiBlockedUntil = now + 600000;
+        } else if (r.ok) {
+          const nextEtag = r.headers.get("etag");
+          const sha = (await r.text() || "").trim();
+          if (/^[0-9a-f]{40}$/i.test(sha)) {
+            if (sha === liveSha && liveCached) {
+              if (nextEtag) liveEtag = nextEtag;
+              return liveCached;
+            }
+            const doc = await fetchJsonSafe(`https://raw.githubusercontent.com/${REPO}/${sha}/latest.json`);
+            if (doc) {
+              liveSha = sha;
+              if (nextEtag) liveEtag = nextEtag;
+              liveCached = doc;
+              return doc;
+            }
+          }
+        }
+      } catch { /* fallback to branch URL */ }
+    }
+    const doc = await fetchJsonSafe(LIVE_URL + bust);
+    if (doc) liveCached = doc;
+    return doc || liveCached;
+  }
+
   async function load(silent = false) {
     lastFetchMs = Date.now();
     const bust = "?v=" + Math.floor(lastFetchMs / 30000);
     const [mainDoc, liveDoc] = await Promise.all([
       fetchJsonSafe("data/gamma/latest.json" + bust),
-      fetchJsonSafe(LIVE_URL + bust)
+      fetchLiveBypassCache(bust)
     ]);
     const merged = mergeDocs(mainDoc, liveDoc);
     if (!merged || !merged.markets) {
@@ -645,6 +685,12 @@
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (DATA) renderDetail(); }, 150);
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#chart")) {
+      const t = $("tip");
+      if (t) t.style.display = "none";
+    }
   });
   setInterval(() => { if (!document.hidden) load(true); }, 120000);
   document.addEventListener("visibilitychange", () => {

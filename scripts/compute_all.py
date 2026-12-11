@@ -905,11 +905,6 @@ def center_bands(h, l, c):
     return r2(ctr), r2(upper), r2(lower)
 
 
-def q_value(h, l, c) -> float:
-    H, L, C = D(h), D(l), D(c)
-    return r2((13 * H + 13 * L + 10 * C) / 36)
-
-
 def middle_value(h, l, c, amount, volume, has_vwap: bool) -> float:
     q = (13 * D(h) + 13 * D(l) + 10 * D(c)) / 36
     if has_vwap and amount and volume and volume != 0:
@@ -1482,8 +1477,20 @@ def _run(args, use_cache: bool, out: Path) -> int:
         except Exception:
             existing = None
     if payload_equal(existing, payload):
-        log(f"unchanged vs {out} (date {payload['date']}); not rewritten")
-        return 0
+        # 若既有檔是在 19:00 前產生、而現在已過 19:00 覆核確認無異動，仍更新一次 generated_at，
+        # 避免 should_run.py 因小時 < 19 在 19:07–22:37 反覆空轉。
+        need_stamp = False
+        try:
+            now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
+            prev_gen = dt.datetime.fromisoformat((existing or {}).get("generated_at") or "")
+            if now_tw.hour >= 19 and prev_gen.astimezone(ZoneInfo("Asia/Taipei")).hour < 19:
+                need_stamp = True
+        except Exception:
+            pass
+        if not need_stamp:
+            log(f"unchanged vs {out} (date {payload['date']}); not rewritten")
+            return 0
+        log(f"unchanged vs {out} (date {payload['date']}); updating post-19:00 timestamp")
     out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"wrote {out} ({out.stat().st_size} bytes, {payload['counts']['stocks']} stocks)")
     return 0 if (ver.get("all_zero_error") or ver.get("skipped") or ver.get("checked") == 0) else 1

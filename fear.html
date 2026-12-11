@@ -387,17 +387,31 @@ function chart() {
     `<span class="sum">${ymd(d[0]).slice(0,7)} 起：${esc(j.index_name)} ${sgn(chg,1,'%')} · ${fng?'極度恐懼':'極度恐慌'} ${nEp} 次 · 現在 ${j.score} ${j.band}</span>`;
   document.querySelectorAll('#rng button').forEach(b => b.onclick = () => { range = b.dataset.r; chart(); });
   const svg = $('chart').querySelector('svg'), tip = $('tip'), cx = $('cx');
+  const histMs = j.hist.d.map(s => Date.parse(s));
+  const hideTip = () => { tip.style.display = 'none'; cx.setAttribute('visibility', 'hidden'); };
   const move = ev => {
     const r = svg.getBoundingClientRect(); const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
     const xs = px / r.width * W; let i = Math.round((xs - PL) / ((W - PL - PR) / Math.max(1, m - 1))); i = Math.max(0, Math.min(m - 1, i));
     cx.setAttribute('x1', X(i)); cx.setAttribute('x2', X(i)); cx.setAttribute('visibility', 'visible');
-    const full = j.hist.d.indexOf(d[i]); const f = (k) => { const t = full + k; return t < j.hist.d.length && cl[i] > 0 && j.hist.close[t] > 0 ? sgn((j.hist.close[t]/cl[i]-1)*100,1,'%') : '–'; };
+    const full = j.hist.d.indexOf(d[i]);
+    const fCal = (calDays) => {
+      if (full < 0 || !(cl[i] > 0)) return '–';
+      const target = histMs[full] + calDays * 86400000;
+      let t = full + 1;
+      while (t < histMs.length && histMs[t] < target) t++;
+      if (t >= histMs.length || (histMs[t] - target) > 21 * 86400000 || !(j.hist.close[t] > 0)) return '–';
+      return sgn((j.hist.close[t] / cl[i] - 1) * 100, 1, '%');
+    };
     const bd = bOf(sc[i]);
-    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i] > 0 ? cl[i].toLocaleString() : '–'}<br>${fng?'指數':'恐慌度'} <b class="b-${bd}">${Math.round(sc[i])}</b> ${bd}<br>之後 60 天 ${f(60)}`;
-    tip.style.display = 'block'; const tx = X(i) / W * r.width; tip.style.left = Math.min(r.width - 170, Math.max(0, tx + 10)) + 'px'; tip.style.top = '10px';
+    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i] > 0 ? cl[i].toLocaleString() : '–'}<br>${fng?'指數':'恐慌度'} <b class="b-${bd}">${Math.round(sc[i])}</b> ${bd}<br>之後 60 天 ${fCal(84)}`;
+    tip.style.display = 'block';
+    const tw = tip.offsetWidth || 170;
+    const tx = X(i) / W * r.width;
+    tip.style.left = Math.max(0, Math.min(r.width - tw - 4, tx + 10 > r.width - tw ? tx - tw - 10 : tx + 10)) + 'px';
+    tip.style.top = '10px';
   };
   svg.addEventListener('mousemove', move); svg.addEventListener('touchmove', move, {passive: true});
-  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; cx.setAttribute('visibility', 'hidden'); });
+  svg.addEventListener('mouseleave', hideTip); svg.addEventListener('touchend', hideTip); svg.addEventListener('touchcancel', hideTip);
 }
 (async () => {
   await Promise.all(MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = await r.json(); } catch (e) {} }));

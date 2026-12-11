@@ -100,24 +100,24 @@ def fetch_fng():
 
 
 def fetch_btc_usd():
-    """Yahoo Finance BTC-USD 日線（時區為 UTC，與 Alternative.me 日期對齊）。失敗回傳 {}。"""
+    """Yahoo Finance BTC-USD 完整日線（時區為 UTC，與 Alternative.me 日期對齊）。失敗回傳 {}。"""
     end = int(time.time()) + 86400
-    out = {}
-    for q in (urlencode({"period1": 0, "period2": end, "interval": "1d", "events": "div|split"}), "range=1mo"):
-        for host in ("query1", "query2"):
-            t = http(f"https://{host}.finance.yahoo.com/v8/finance/chart/BTC-USD?{q}")
-            try:
-                j = json.loads(t)["chart"]["result"][0]
-            except Exception:
-                continue
-            off = j["meta"].get("gmtoffset", 0)
-            cl = j["indicators"]["quote"][0]["close"]
-            for ts, c in zip(j["timestamp"], cl):
-                if c is not None:
-                    out[dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).date().isoformat()] = float(c)
-            if out:
-                return out
-    return out
+    q = urlencode({"period1": 0, "period2": end, "interval": "1d", "events": "div|split"})
+    for host in ("query1", "query2"):
+        out = {}
+        t = http(f"https://{host}.finance.yahoo.com/v8/finance/chart/BTC-USD?{q}")
+        try:
+            j = json.loads(t)["chart"]["result"][0]
+        except Exception:
+            continue
+        off = j["meta"].get("gmtoffset", 0)
+        cl = j["indicators"]["quote"][0]["close"]
+        for ts, c in zip(j["timestamp"], cl):
+            if c is not None:
+                out[dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).date().isoformat()] = float(c)
+        if len(out) >= 365:
+            return out
+    return {}
 
 
 def at(dates, scores, i, k):

@@ -32,7 +32,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     environment:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
@@ -217,10 +217,19 @@ jobs:
             US=$(python3 -c "import json; print(json.load(open('data/us.json'))['date'])" 2>/dev/null || echo -)
             BTC=$(python3 -c "import json; print(json.load(open('data/fear/btc.json'))['asof'])" 2>/dev/null || echo -)
             git commit -m "chore: update levels for ${DATE} (US ${US}, BTC ${BTC})"
+            PUSHED=0
             for i in 1 2 3; do
-              git pull --rebase -X theirs origin main && git push && break
+              if git pull --rebase origin main && git push; then
+                PUSHED=1
+                break
+              fi
+              git rebase --abort 2>/dev/null || true
               sleep 5
             done
+            if [ "$PUSHED" -ne 1 ]; then
+              echo "::error::git push failed after 3 attempts"
+              exit 1
+            fi
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 

@@ -236,13 +236,6 @@ def grams(s: str):
     return set(re.findall(r"[a-z0-9]{3,}", re.sub(r"[^\w\s]", " ", s)) or [s])
 
 
-def toks(s: str):
-    s = s.lower()
-    if CJK.search(s):
-        return grams(s)
-    return set(re.findall(r"[a-z0-9]{3,}", s))
-
-
 def similar(a: set, b: set) -> float:
     if not a or not b:
         return 0.0
@@ -264,8 +257,6 @@ def classify(it: dict) -> tuple[list, int]:
     # 台股詞和美股詞同時出現（例如台積電 ADR）→ 兩個都標
     if not cats:
         cats = ["oth"] if CAT_OTH.search(text) else []
-    elif CAT_OTH.search(text) and len(cats) == 0:
-        cats = ["oth"]
     return cats, 1 if (IMPORTANT.search(it["title"]) or it["opts"].get("imp")) else 0
 
 

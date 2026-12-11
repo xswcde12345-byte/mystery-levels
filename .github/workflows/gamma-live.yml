@@ -81,6 +81,7 @@ jobs:
           START_TS=$(date +%s)
           DEADLINE=$(( START_TS + RUN_MINUTES * 60 ))
           PASS=0
+          NO_LIVE=0
           mkdir -p out
 
           while true; do
@@ -170,6 +171,7 @@ jobs:
 
             if timeout 120 python3 scripts/gamma_fetch.py --us-live --in out/prev.json --out out/latest.json; then
               if [ -s out/latest.json ]; then
+                NO_LIVE=0
                 BLOB=$(git hash-object -w out/latest.json)
                 TREE=$(printf '100644 blob %s\tlatest.json\n' "$BLOB" | git mktree)
                 COMMIT=$(git commit-tree "$TREE" -m "gamma-live $(date -u +%Y-%m-%dT%H:%MZ)")
@@ -177,6 +179,12 @@ jobs:
                   echo "Published gamma-live on pass $PASS"
                 else
                   echo "::warning::git push failed on pass $PASS; will retry next pass"
+                fi
+              else
+                NO_LIVE=$((NO_LIVE + 1))
+                if [ "$NO_LIVE" -ge 2 ]; then
+                  echo "No active market/futures for $NO_LIVE consecutive passes (holiday/early close), ending relay."
+                  break
                 fi
               fi
             else
