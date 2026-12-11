@@ -478,6 +478,8 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
         "date": date_iso,
         "asof_note": "收盤",
         "is_live": False,
+        "session": "eod",
+        "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "spot": round(spot, 2),
         "gamma_flip": flip,
         "flip_dist_pct": flip_pct,
@@ -575,8 +577,62 @@ def fetch_tw_live_spot() -> tuple[float, str, str]:
     return px, dt_tw.date().isoformat(), dt_tw.strftime("%H:%M")
 
 
+def fetch_tw_night_quote() -> tuple[float, float, float | None, str] | None:
+    """取得期交所台指期近月夜盤即時報價，回傳 (fut_last, fut_ref, spot_ref, hhmm)；未開盤或非近期成交回傳 None。"""
+    payload = json.dumps({
+        "MarketType": "1", "SymbolType": "F", "KindID": "1", "CID": "TXF",
+        "ExpireMonth": "", "RowSize": "全部", "PageNo": "", "SortColumn": "", "AscDesc": "A",
+    })
+    body = curl_fetch(
+        "https://mis.taifex.com.tw/futures/api/getQuoteList",
+        [
+            "-X", "POST",
+            "-H", "Content-Type: application/json",
+            "-H", "Referer: https://mis.taifex.com.tw/futures/RegularSession/EquityIndices/FuturesDomestic/",
+            "-d", payload,
+        ],
+        timeout=15,
+    )
+    j = json.loads(body.decode("utf-8", "replace"))
+    qlist = (j.get("RtData") or {}).get("QuoteList") or []
+    spot_ref = None
+    fut_row = None
+    for r in qlist:
+        sid = (r.get("SymbolID") or "").strip()
+        if sid == "TXF-P":
+            try:
+                v = float(r.get("CRefPrice") or 0)
+                if v > 0:
+                    spot_ref = v
+            except ValueError:
+                pass
+        elif sid.startswith("TXF") and sid.endswith("-M") and fut_row is None:
+            lp = (r.get("CLastPrice") or "").strip()
+            rp = (r.get("CRefPrice") or "").strip()
+            if lp and rp:
+                fut_row = r
+    if not fut_row:
+        return None
+    if (fut_row.get("Status") or "").strip() == "TC":
+        return None
+    ct = (fut_row.get("CTime") or "").strip()
+    if len(ct) < 6 or not ct[:6].isdigit():
+        return None
+    now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
+    q_min = int(ct[:2]) * 60 + int(ct[2:4])
+    now_min = now_tw.hour * 60 + now_tw.minute
+    diff_min = (now_min - q_min) % 1440
+    if diff_min > 30 and (1440 - diff_min) > 10:
+        return None
+    f_last = float(fut_row["CLastPrice"])
+    f_ref = float(fut_row["CRefPrice"])
+    if f_last <= 0 or f_ref <= 0:
+        return None
+    return f_last, f_ref, spot_ref, f"{ct[:2]}:{ct[2:4]}"
+
+
 def fetch_tw_live_gamma() -> dict | None:
-    """台股盤中即時 Gamma 估算：以最近一次收盤 TXO 未平倉結構搭配即時加權指數重算。"""
+    """台股盤中／夜盤即時 Gamma 估算：日盤用加權指數，夜盤（15:00–05:00）用台指期夜盤即時價重算。"""
     if not TW_CHAIN_PATH.exists():
         raise RuntimeError(f"missing {TW_CHAIN_PATH}; run --tw once first")
     chain = json.loads(TW_CHAIN_PATH.read_text(encoding="utf-8"))
@@ -585,25 +641,53 @@ def fetch_tw_live_gamma() -> dict | None:
     if not raw_contracts:
         raise RuntimeError("tw_chain.json has no contracts")
 
-    spot, live_date, hhmm = fetch_tw_live_spot()
     now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
-    asof = dt.date.fromisoformat(live_date)
-    r_rate, q_rate = 0.015, 0.015
-    # 距當日 13:30 收盤剩餘小時（週選 0DTE 使用）
-    rem_hrs = max(0.25, 13.5 - (now_tw.hour + now_tw.minute / 60.0))
+    hhmm_int = now_tw.hour * 100 + now_tw.minute
+    in_night = (hhmm_int >= 1500) or (hhmm_int <= 505)
 
+    fut_name = None
+    fut_price = None
+    session = "day"
+
+    if in_night:
+        nq = fetch_tw_night_quote()
+        if not nq:
+            log("gamma TW live: night session not active, skip")
+            return None
+        f_last, f_ref, spot_ref, hhmm = nq
+        base_spot = spot_ref or float(chain.get("spot") or 0)
+        if base_spot <= 0:
+            return None
+        spot = base_spot + (f_last - f_ref)
+        live_date = now_tw.date().isoformat()
+        fut_name = "夜盤"
+        fut_price = round(f_last, 1)
+        session = "night"
+        is_live = True
+        note = f"夜盤 {hhmm}"
+        src = f"期交所台指期夜盤 ＋ {oi_date} TXO 未平倉結構"
+    else:
+        spot, live_date, hhmm = fetch_tw_live_spot()
+        closed = live_date != now_tw.date().isoformat() or hhmm_int >= 1340
+        is_live = not closed
+        session = "eod" if closed else "day"
+        oi_md = f"{int(oi_date[5:7])}/{int(oi_date[8:10])}" if len(oi_date) == 10 else oi_date
+        note = "收盤" if closed else (f"盤中 {hhmm}" if hhmm else f"盤中（{oi_md} OI）")
+        src = f"證交所盤中即時指數 ＋ 期交所 {oi_date} TXO 未平倉結構"
+
+    r_rate, q_rate = 0.015, 0.015
+    now_naive = now_tw.replace(tzinfo=None)
     contracts = []
     for item in raw_contracts:
         k, exp_iso, oi, iv, sgn = float(item[0]), item[1], int(item[2]), float(item[3]), float(item[4])
         basis = float(item[5]) if len(item) > 5 else None
         exp_d = dt.date.fromisoformat(exp_iso)
-        dte = (exp_d - asof).days
-        if dte < 0:
+        exp_clock = dt.datetime.combine(exp_d, dt.time(13, 30))
+        rem_sec = (exp_clock - now_naive).total_seconds()
+        if rem_sec <= 0:
             continue
-        if dte == 0 and (now_tw.hour > 13 or (now_tw.hour == 13 and now_tw.minute >= 30)):
-            continue
-        # 到期日 13:30 結算；現在距離到期 = dte 天 + 今天剩餘的小時（dte=0 時只剩今天剩餘小時）
-        T = max(dte * 24.0 + rem_hrs, 0.25) / 8760.0
+        dte = max(0, (exp_d - now_tw.date()).days)
+        T = max(rem_sec / 3600.0, 0.25) / 8760.0
         c = {"k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "sign": sgn, "b": basis}
         c["gamma"] = contract_gamma(c, spot, r_rate, q_rate)
         contracts.append(c)
@@ -616,14 +700,7 @@ def fetch_tw_live_gamma() -> dict | None:
     flip = find_gamma_flip(contracts, spot, mult=50.0, r=r_rate, q=q_rate)
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
-    oi_md = f"{int(oi_date[5:7])}/{int(oi_date[8:10])}" if len(oi_date) == 10 else oi_date
-    # 收盤後（或資料日期不是今天）手動觸發時，不可標成「盤中即時」
-    closed = live_date != now_tw.date().isoformat() or (now_tw.hour > 13 or (now_tw.hour == 13 and now_tw.minute >= 40))
-    if closed:
-        note = "收盤"
-    else:
-        note = f"盤中即時 {hhmm}（{oi_md} OI）" if hhmm else f"盤中即時（{oi_md} OI）"
-    return {
+    obj = {
         "key": "tw",
         "name": "台股（臺指選擇權 TXO）",
         "short": "台股 TXO",
@@ -632,7 +709,9 @@ def fetch_tw_live_gamma() -> dict | None:
         "currency": "TWD",
         "date": live_date,
         "asof_note": note,
-        "is_live": not closed,
+        "is_live": is_live,
+        "session": session,
+        "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "oi_date": oi_date,
         "spot": round(spot, 2),
         "gamma_flip": flip,
@@ -641,14 +720,37 @@ def fetch_tw_live_gamma() -> dict | None:
         "near": near_p,
         "n_contracts": len(contracts),
         "n_expiries": len({c["dte"] for c in contracts}),
-        "source": f"證交所盤中即時指數 ＋ 期交所 {oi_date} TXO 未平倉結構",
+        "source": src,
     }
+    if fut_name and fut_price is not None:
+        obj["fut_name"] = fut_name
+        obj["fut_price"] = fut_price
+    return obj
 
 
 # -------------------------- US SPX / NDX (CBOE) --------------------------
 
+def fetch_us_futures_quote(fut_sym: str) -> tuple[float, float, int] | None:
+    """抓取 Yahoo Finance 美股期貨即時報價（ES=F / NQ=F），回傳 (price, prev_close, unix_ts)。"""
+    try:
+        body = curl_fetch(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{fut_sym}?interval=1m&range=1d",
+            timeout=15,
+        )
+        j = json.loads(body.decode("utf-8", "replace"))
+        meta = j["chart"]["result"][0]["meta"]
+        px = float(meta.get("regularMarketPrice") or 0)
+        prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or 0)
+        ts = int(meta.get("regularMarketTime") or 0)
+        if px > 0 and prev > 0 and ts > 0:
+            return px, prev, ts
+    except Exception as e:
+        warn(f"US futures quote {fut_sym} failed: {e}")
+    return None
+
+
 def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: str,
-                     prev_hist: list[dict]) -> tuple[dict | None, list[dict]]:
+                     prev_hist: list[dict], use_futures: bool = False) -> tuple[dict | None, list[dict]]:
     url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{cboe_sym}.json"
     body = curl_fetch(url, ["-H", "Referer: https://www.cboe.com/", "-H", "Origin: https://www.cboe.com"], timeout=30)
     j = json.loads(body.decode("utf-8", "replace"))
@@ -661,11 +763,15 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     ts_raw = (j.get("timestamp") or "").strip()  # CBOE 報價檔產生時間（UTC，例如 "2026-12-11 08:12:10"）
     ltt = (data.get("last_trade_time") or "").strip()  # 指數最後成交時間（美東，例如 "2026-12-10T16:14:59"）
     now_et = dt.datetime.now(ZoneInfo("America/New_York"))
+    now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
     asof_date = now_et.date()
     asof_note = "延遲報價"
+    ltt_dt_et = None
     if ltt and len(ltt) >= 10:
         try:
             asof_date = dt.date.fromisoformat(ltt[:10])
+            if len(ltt) >= 19:
+                ltt_dt_et = dt.datetime.fromisoformat(ltt[:19]).replace(tzinfo=ZoneInfo("America/New_York"))
         except ValueError:
             pass
     elif ts_raw and len(ts_raw) >= 10:
@@ -676,6 +782,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     # 判斷是否盤中：資料日期就是今天且美東尚未 16:00 → 盤中；否則視為收盤資料（當日到期的合約已結算）
     is_live = False
+    session = "eod"
     if now_et.date() == asof_date and now_et.hour >= 16:
         after_close = True
         asof_note = "美東收盤"
@@ -685,13 +792,35 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     else:
         after_close = False
         is_live = True
+        session = "day"
         t_part = ltt[11:16] if len(ltt) >= 16 else now_et.strftime("%H:%M")
-        asof_note = f"美東盤中延遲 {t_part}"
+        asof_note = f"美東盤中 {t_part}"
+
+    fut_name = None
+    fut_price = None
+    # 非美股正盤時段，若啟用期貨模式且 ES=F / NQ=F 近 30 分鐘內有實際成交且晚於 CBOE 最後成交時間，則以期貨漲跌幅推算即時現價
+    if use_futures and after_close:
+        fut_sym = "ES=F" if key == "spx" else "NQ=F"
+        fq = fetch_us_futures_quote(fut_sym)
+        if fq:
+            f_px, f_prev, f_ts = fq
+            now_unix = int(dt.datetime.now(dt.timezone.utc).timestamp())
+            ltt_unix = int(ltt_dt_et.timestamp()) if ltt_dt_et else 0
+            ratio = f_px / f_prev
+            if (now_unix - f_ts) <= 1800 and f_ts > ltt_unix + 300 and 0.85 <= ratio <= 1.15:
+                spot = spot * ratio
+                is_live = True
+                session = "futures"
+                fut_name = "ES" if key == "spx" else "NQ"
+                fut_price = round(f_px, 2)
+                f_dt_tw = dt.datetime.fromtimestamp(f_ts, tz=ZoneInfo("Asia/Taipei"))
+                asof_note = f"期貨 {f_dt_tw:%H:%M}"
+                asof_date = dt.datetime.fromtimestamp(f_ts, tz=ZoneInfo("America/New_York")).date()
 
     r_rate = 0.042
     q_rate = 0.008 if cboe_sym == "_NDX" else 0.013     # 指數股息率：NDX 約 0.8%、SPX 約 1.3%
-    # 距到期的時間：收盤資料以「資料日 16:00」為起點（每個到期日 16:00 結算）；盤中以現在為起點
-    clock0 = dt.datetime.combine(asof_date, dt.time(16, 0)) if after_close else now_et.replace(tzinfo=None)
+    # 距到期的時間：收盤資料以「資料日 16:00」為起點（每個到期日 16:00 結算）；盤中／期貨以現在為起點
+    clock0 = now_et.replace(tzinfo=None) if is_live else dt.datetime.combine(asof_date, dt.time(16, 0))
 
     # CBOE 揭露的 Gamma 只有 4 位小數（遠月、NDX 的 Gamma 常被四捨五入成 0.0001 或 0），直接加總會失真，
     # 所以只取 OI 與 IV，Gamma 一律用 Black-Scholes 重算；沒有報價（IV=0）的合約用同到期日最近履約價的 IV 補。
@@ -715,16 +844,18 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     contracts = []
     expired_oi = 0.0   # 資料日當天已到期、卻仍帶有 OI 的口數：>0 代表 OCC 還沒把 OI 更新到資料日收盤
+    cboe_close_d = ltt_dt_et.date() if ltt_dt_et else asof_date
     for exp_d, k, cp, oi, iv, g_cboe in raw:
-        if exp_d == asof_date and after_close and oi > 0:
+        if exp_d == cboe_close_d and after_close and oi > 0:
             expired_oi += oi
         if oi <= 0:
             continue
-        dte = (exp_d - asof_date).days
-        if dte < 0 or (dte == 0 and after_close):
-            continue
         exp_clock = dt.datetime.combine(exp_d, dt.time(16, 0))
-        T = max((exp_clock - clock0).total_seconds() / 86400.0, 0.25 / 24.0) / 365.0
+        rem_sec = (exp_clock - clock0).total_seconds()
+        if rem_sec <= 0:
+            continue
+        dte = max(0, (exp_d - clock0.date()).days)
+        T = max(rem_sec / 86400.0, 0.25 / 24.0) / 365.0
         if iv <= 0.005:
             smap = iv_by_exp.get(exp_d)
             if smap:
@@ -747,7 +878,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     # OI 還沒更新：已到期合約仍有 OI（OCC 通常隔天美東清晨才公布前一日 OI）
     oi_rolled = not (after_close and expired_oi > 0)
-    if after_close and not oi_rolled:
+    if session == "eod" and not oi_rolled:
         asof_note = "美東收盤（OI 為前一日）"
 
     all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06)
@@ -765,6 +896,8 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         "date": asof_date.isoformat(),
         "asof_note": asof_note,
         "is_live": is_live,
+        "session": session,
+        "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "oi_rolled": oi_rolled,
         "quote_ts": ts_raw,
         "spot": round(spot, 2),
@@ -774,11 +907,14 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         "near": near_p,
         "n_contracts": len(contracts),
         "n_expiries": len({c["dte"] for c in contracts}),
-        "source": f"CBOE 官方延遲選擇權報價（{cboe_sym}）",
+        "source": f"CBOE 官方延遲選擇權報價（{cboe_sym}）" + (f" ＋ {fut_name} 期貨即時報價" if fut_name else ""),
     }
+    if fut_name and fut_price is not None:
+        obj["fut_name"] = fut_name
+        obj["fut_price"] = fut_price
 
     hist_map = {h["date"]: h for h in (prev_hist or []) if isinstance(h, dict) and h.get("date")}
-    if not is_live:
+    if session == "eod":
         hist_map[asof_date.isoformat()] = {
             "date": asof_date.isoformat(),
             "spot": obj["spot"],
@@ -870,26 +1006,29 @@ def main() -> int:
             ("_SPX", "spx", "美股標普500（SPX 選擇權）", "標普500 SPX", "標普500"),
             ("_NDX", "ndx", "美股納指100（NDX 選擇權）", "納指100 NDX", "納指100"),
         ]:
-            if do_us_live and not do_us and not us_trading_today():
-                log(f"gamma {key.upper()}: US market closed today (holiday), skip live update")
-                continue
             try:
-                obj, hist = fetch_cboe_gamma(sym, key, name, short, spot_name, history.get(key) or [])
+                obj, hist = fetch_cboe_gamma(
+                    sym, key, name, short, spot_name, history.get(key) or [],
+                    use_futures=do_us_live,
+                )
                 old = markets.get(key) or {}
                 if (obj and not obj.get("is_live") and obj.get("oi_rolled") is False
                         and old.get("date") == obj["date"] and not old.get("is_live") and old.get("oi_rolled") is False):
                     log(f"gamma {key.upper()} ({obj['date']}): OI not rolled by OCC yet, keep existing data")
                     continue
+                if do_us_live and not do_us and obj and not obj.get("is_live"):
+                    # 期貨盤與正盤皆未開盤時不覆寫舊資料
+                    log(f"gamma {key.upper()} live: market/futures not active, skip")
+                    continue
                 if obj:
                     markets[key] = obj
                     history[key] = hist
                     updated_any = True
-                    tag = "LIVE" if obj.get("is_live") else "EOD"
+                    tag = obj.get("session", "eod").upper()
                     log(
-                        f"gamma {key.upper()} {tag} ({obj['date']}): spot={obj['spot']} "
+                        f"gamma {key.upper()} {tag} ({obj['date']} {obj['asof_note']}): spot={obj['spot']} "
                         f"{obj['all']['regime_label']} net={obj['all']['net_gex']:+.2f}億美元 "
-                        f"(near7d={obj['near']['net_gex']:+.2f}) flip={obj['gamma_flip']} "
-                        f"call_wall={obj['all']['call_wall']} put_wall={obj['all']['put_wall']}"
+                        f"(near7d={obj['near']['net_gex']:+.2f}) flip={obj['gamma_flip']}"
                     )
             except Exception as e:
                 warn(f"gamma {key.upper()} failed (keeping previous data): {e}")

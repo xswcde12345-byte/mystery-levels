@@ -321,7 +321,9 @@
       const cls = isPos ? "pos" : "neg";
       const nearCls = m.near.net_gex >= 0 ? "pos" : "neg";
       const modeLbl = isPos ? "易走區間震盪" : "易走大單邊";
-      const liveTag = m.is_live ? '<span class="live-pill"><i class="live-dot"></i>盤中</span>' : "";
+      const sessLbl = m.session === "night" ? "夜盤" : m.session === "futures" ? "期貨" : "盤中";
+      const liveTag = m.is_live ? `<span class="live-pill"><i class="live-dot"></i>${sessLbl}</span>` : "";
+      const spotLbl = m.fut_name && m.fut_price != null ? `現價（${esc(m.fut_name)} ${fmtPx(m.fut_price)}）` : "現價";
       return `<button type="button" class="card" data-k="${k}" aria-pressed="${k === cur}">
         <div class="c-top">
           <span class="c-name">${esc(m.short)}${liveTag}</span>
@@ -337,7 +339,7 @@
           <span class="c-near">近7天 <b class="${nearCls}">${fmtShort(m.near.net_gex)}</b></span>
         </div>
         <div class="lv-grid">
-          <div class="lv spot"><small>現價</small><strong>${fmtPx(m.spot)}</strong></div>
+          <div class="lv spot"><small>${spotLbl}</small><strong>${fmtPx(m.spot)}</strong></div>
           <div class="lv flip"><small>翻轉點</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
           <div class="lv cw"><small>Call Wall</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
           <div class="lv pw"><small>Put Wall</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
@@ -569,12 +571,16 @@
       const mm = out.markets[k];
       if (!mm) { out.markets[k] = lm; continue; }
       const ld = lm.date || "", md2 = mm.date || "";
+      const lt = Date.parse(lm.updated_at || liveDoc.generated_at || 0) || 0;
+      const mt = Date.parse(mm.updated_at || mainDoc.generated_at || 0) || 0;
+      const ls = lm.session || (lm.is_live ? "day" : "eod");
+      const ms = mm.session || (mm.is_live ? "day" : "eod");
       if (ld > md2) {
         out.markets[k] = lm;
       } else if (ld === md2) {
-        if (!mm.is_live && lm.is_live) continue;
-        if (mm.is_live && !lm.is_live) { out.markets[k] = lm; }
-        else if (tLive >= tMain) { out.markets[k] = lm; }
+        if ((ls === "night" || ls === "futures") && lt >= mt) { out.markets[k] = lm; }
+        else if (ms === "eod" && ls === "day") { continue; }
+        else if (lt > mt) { out.markets[k] = lm; }
       }
     }
     return out;

@@ -1,13 +1,13 @@
-name: Gamma live (intraday)
+name: Gamma live (intraday & futures)
 
-# 台股與美股盤中 Gamma 自動更新（每 15 分鐘一次）：
-# - 台股盤中（週一–週五 台北 09:00–13:40）：以最近收盤 TXO 未平倉結構 ＋ 證交所即時加權指數重算。
-# - 美股盤中（週一–週五 美東 09:30–16:20）：以 CBOE 官方延遲選擇權報價重算 SPX / NDX。
-# - 輸出至獨立輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
-# - gamma.html 會自動讀取 gamma-live 與主站最新一份資料，並每 2 分鐘自動刷新。
+# 台股日盤＋夜盤、美股正盤＋ES/NQ 期貨 24 小時自動更新（每 15 分鐘）：
+# - 台股日盤（週一–週五 台北 09:00–13:40）：前日 TXO OI ＋ 證交所即時指數。
+# - 台股夜盤（週一–週五 台北 15:05–23:59、週二–週六 00:00–05:05）：TXO OI ＋ 期交所台指期夜盤即時價。
+# - 美股期貨＋正盤（週日美東 18:05 至週五 17:05，扣除每日 17:05–18:00 維護休市）：正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨即時價推算。
+# - 推送至輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
 on:
   schedule:
-    - cron: "7,22,37,52 * * * 1-6"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       target:
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Gate (TW / US trading hours)
+      - name: Gate (TW day/night & US futures/RTH)
         id: gate
         run: |
           python3 - <<'PY'
@@ -47,9 +47,10 @@ jobs:
               us_run = inp in ("both", "us")
               reason = f"manual dispatch ({inp})"
           else:
-              tw_hhmm = now_tw.hour * 100 + now_tw.minute
-              if now_tw.weekday() < 5 and 900 <= tw_hhmm <= 1340:
-                  # 確認今日為台股開盤日（證交所 MIS 當日日期相符）
+              tw_w = now_tw.weekday()  # Mon=0 .. Sun=6
+              tw_hm = now_tw.hour * 100 + now_tw.minute
+              # 台股日盤：週一–週五 09:00–13:40
+              if tw_w < 5 and 900 <= tw_hm <= 1340:
                   today_tw = now_tw.strftime("%Y%m%d")
                   try:
                       r = subprocess.run(
@@ -62,10 +63,19 @@ jobs:
                       tw_run = (d == today_tw)
                   except Exception:
                       tw_run = False
+              # 台股夜盤：週一–週五 15:05–23:59，或週二–週六 00:00–05:05
+              elif (tw_w < 5 and tw_hm >= 1505) or (1 <= tw_w <= 5 and tw_hm <= 505):
+                  tw_run = True
 
-              et_hhmm = now_et.hour * 100 + now_et.minute
-              if now_et.weekday() < 5 and 930 <= et_hhmm <= 1620:
-                  us_run = True
+              # 美股期貨＋正盤：週日美東 18:05 至週五 17:05（每日 17:05–18:00 為 CME 維護休市）
+              et_w = now_et.weekday()  # Mon=0 .. Sun=6
+              et_hm = now_et.hour * 100 + now_et.minute
+              if et_w == 6:
+                  us_run = et_hm >= 1805
+              elif et_w == 4:
+                  us_run = et_hm <= 1705
+              elif et_w < 4:
+                  us_run = not (1705 < et_hm < 1805)
 
               reason = f"TW={now_tw:%a %H:%M} ET={now_et:%a %H:%M}"
 
@@ -100,31 +110,40 @@ jobs:
 
           main_doc = json.loads(Path("out/main.json").read_text(encoding="utf-8"))
           live_p = Path("out/live.json")
-          if live_p.exists():
-              try:
-                  live_doc = json.loads(live_p.read_text(encoding="utf-8"))
-              except Exception:
-                  live_doc = {}
-          else:
+          try:
+              live_doc = json.loads(live_p.read_text(encoding="utf-8")) if live_p.exists() else {}
+          except Exception:
               live_doc = {}
 
           merged = {
               "markets": dict(main_doc.get("markets") or {}),
               "history": dict(main_doc.get("history") or {}),
           }
+          t_main_doc = main_doc.get("generated_at") or ""
+          t_live_doc = live_doc.get("generated_at") or ""
           for k, lm in (live_doc.get("markets") or {}).items():
               mm = merged["markets"].get(k)
               if not mm:
                   merged["markets"][k] = lm
-              else:
-                  ld, md = lm.get("date") or "", mm.get("date") or ""
-                  # 日期較新就採用 live；同日若 main 已是收盤版（is_live=False）則保留收盤版
-                  if ld > md or (ld == md and mm.get("is_live")):
+                  continue
+              ld, md = lm.get("date") or "", mm.get("date") or ""
+              lt = lm.get("updated_at") or t_live_doc
+              mt = mm.get("updated_at") or t_main_doc
+              ls = lm.get("session") or ("day" if lm.get("is_live") else "eod")
+              ms = mm.get("session") or ("day" if mm.get("is_live") else "eod")
+              if ld > md:
+                  merged["markets"][k] = lm
+              elif ld == md:
+                  if ls in ("night", "futures") and lt >= mt:
+                      merged["markets"][k] = lm
+                  elif ms == "eod" and ls == "day":
+                      pass
+                  elif lt > mt:
                       merged["markets"][k] = lm
           Path("out/prev.json").write_text(json.dumps(merged, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           PY
 
-      - name: Compute intraday Gamma
+      - name: Compute live Gamma
         if: steps.gate.outputs.any == 'true'
         run: |
           ARGS="--in out/prev.json --out out/latest.json"
