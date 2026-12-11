@@ -148,7 +148,20 @@ def decide_gamma_us() -> tuple[bool, str]:
         have = min(((m.get(k) or {}).get("date") or "") for k in ("spx", "ndx"))
     except Exception as e:
         return True, f"no gamma us data ({e})"
-    return (have < want), f"gamma us date {have or '-'}, want {want}"
+    if have < want:
+        return True, f"gamma us date {have or '-'}, want {want}"
+    # 已是最新交易日，但 OCC 還沒把 OI 更新到該日收盤（資料標記 oi_rolled=false）→ 收盤後 36 小時內繼續補抓，
+    # 直到 OI 更新為止（OI 沒變時 gamma_fetch 不會改檔，不會產生多餘的 commit）
+    try:
+        from datetime import datetime
+        unrolled = any(((m.get(k) or {}).get("oi_rolled") is False) for k in ("spx", "ndx"))
+        close = datetime.combine(uc.last_completed_session(), datetime.min.time()).replace(hour=16, tzinfo=uc.NY)
+        age_h = (datetime.now(uc.NY) - close).total_seconds() / 3600
+    except Exception:
+        unrolled, age_h = False, 999
+    if unrolled and age_h < 36:
+        return True, f"gamma us date {have} but OI not rolled yet ({age_h:.0f}h after close)"
+    return False, f"gamma us date {have or '-'}, want {want}"
 
 
 run, why = decide()

@@ -105,6 +105,31 @@ def bs_gamma(S: float, K: float, T: float, sigma: float, r: float = 0.0, q: floa
     return math.exp(-q * T) * norm_pdf(d1) / (S * s_rt)
 
 
+def bs_gamma_b(S: float, K: float, T: float, sigma: float, b: float, r: float) -> float:
+    """以「遠期／現價比 b = F/S」計算 Gamma（Black-76 對 S 的二階導數）。
+
+    F = S·b；d1 = (ln(F/K) + σ²T/2) / (σ√T)；Γ_S = b · e^(-rT) · φ(d1) / (S·σ·√T)。
+    b = e^((r-q)T) 時等同一般 Black-Scholes（bs_gamma）。台指選擇權的遠期價由 Put-Call Parity 反推，
+    比現貨低 0.3–0.8%，不能直接假設遠期等於現價。"""
+    if S <= 0.0 or K <= 0.0 or T <= 0.0 or sigma <= 0.0 or b <= 0.0:
+        return 0.0
+    s_rt = sigma * math.sqrt(T)
+    if s_rt < 1e-6:
+        return 0.0
+    d1 = (math.log(S * b / K) + 0.5 * sigma * sigma * T) / s_rt
+    if abs(d1) > 10.0:
+        return 0.0
+    return b * math.exp(-r * T) * norm_pdf(d1) / (S * s_rt)
+
+
+def contract_gamma(c: dict, s: float, r: float, q: float) -> float:
+    """單一合約在標的價 s 的 Gamma；有 basis（遠期比）就用遠期口徑，否則用 r、q 的一般口徑。"""
+    b = c.get("b")
+    if b:
+        return bs_gamma_b(s, c["k"], c["T"], c["iv"], b, r)
+    return bs_gamma(s, c["k"], c["T"], c["iv"], r=r, q=q)
+
+
 def implied_vol(price: float, F: float, K: float, T: float, df: float, is_call: bool) -> float | None:
     if price <= 0.0 or F <= 0.0 or K <= 0.0 or T <= 0.0:
         return None
@@ -143,7 +168,7 @@ def find_gamma_flip(contracts: list[dict], spot: float, mult: float, r: float, q
         tot = 0.0
         scale = mult * s * s * 0.01 / 1e8
         for c in active:
-            g = bs_gamma(s, c["k"], c["T"], c["iv"], r=r, q=q)
+            g = contract_gamma(c, s, r, q)
             if g == 0.0:
                 continue
             tot += c["sign"] * g * c["oi"] * scale
@@ -192,7 +217,7 @@ def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float,
             continue
         g = c.get("gamma")
         if not g or g <= 0.0:
-            g = bs_gamma(spot, c["k"], c["T"], c["iv"], r=r, q=q)
+            g = contract_gamma(c, spot, r, q)
         gex = c["sign"] * g * oi * scale
         if c["sign"] > 0:
             call_gex += gex
@@ -341,7 +366,19 @@ def infer_txo_spot(rows: list[dict], asof: dt.date) -> float | None:
 
 def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
     asof = dt.date.fromisoformat(date_iso)
-    spot = load_tw_spot(date_iso) or infer_txo_spot(rows, asof)
+    spot = load_tw_spot(date_iso)
+    if not spot:
+        # 本地還沒有當天加權指數：當天就先用證交所即時（收盤後＝收盤價），否則才用 Put-Call Parity 粗估
+        # （PCP 推出來的是遠期價，通常比現貨低 0.3–0.8%，只當最後手段）
+        try:
+            if date_iso == dt.datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat():
+                sp, sd, _ = fetch_tw_live_spot()
+                if sd == date_iso:
+                    spot = sp
+        except Exception as e:
+            warn(f"TW close spot fallback failed: {e}")
+    if not spot:
+        spot = infer_txo_spot(rows, asof)
     if not spot or spot <= 0:
         return None
 
@@ -410,11 +447,12 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
         iv = implied_vol(price, F, k, T, df, is_call)
         if iv is None:
             iv = exp_atm_iv.get(exp_d, 0.22)
-        g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        basis = F / spot
+        g = bs_gamma_b(spot, k, T, iv, basis, r_rate)
         sgn = 1 if is_call else -1
         contracts.append({
             "k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "gamma": g,
-            "sign": float(sgn),
+            "sign": float(sgn), "b": basis,
         })
         chain_rows.append([
             int(k) if float(k).is_integer() else round(k, 2),
@@ -422,6 +460,7 @@ def compute_txo_day(date_iso: str, rows: list[dict]) -> dict | None:
             int(oi),
             round(iv, 4),
             sgn,
+            round(basis, 5),
         ])
 
     all_p = summarize_profile(contracts, spot, mult=50.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.07)
@@ -556,15 +595,18 @@ def fetch_tw_live_gamma() -> dict | None:
     contracts = []
     for item in raw_contracts:
         k, exp_iso, oi, iv, sgn = float(item[0]), item[1], int(item[2]), float(item[3]), float(item[4])
+        basis = float(item[5]) if len(item) > 5 else None
         exp_d = dt.date.fromisoformat(exp_iso)
         dte = (exp_d - asof).days
         if dte < 0:
             continue
         if dte == 0 and (now_tw.hour > 13 or (now_tw.hour == 13 and now_tw.minute >= 30)):
             continue
-        T = (dte / 365.0) if dte > 0 else max(rem_hrs / 8760.0, 0.25 / 8760.0)
-        g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
-        contracts.append({"k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "gamma": g, "sign": sgn})
+        # 到期日 13:30 結算；現在距離到期 = dte 天 + 今天剩餘的小時（dte=0 時只剩今天剩餘小時）
+        T = max(dte * 24.0 + rem_hrs, 0.25) / 8760.0
+        c = {"k": k, "T": T, "dte": dte, "oi": oi, "iv": iv, "sign": sgn, "b": basis}
+        c["gamma"] = contract_gamma(c, spot, r_rate, q_rate)
+        contracts.append(c)
 
     if not contracts:
         raise RuntimeError("tw live gamma produced 0 active contracts")
@@ -616,8 +658,8 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         raise RuntimeError(f"CBOE {cboe_sym} missing spot price")
     spot = float(spot)
 
-    ts_raw = (j.get("timestamp") or "").strip()  # e.g. "2026-12-11 08:12:10" (US/Eastern or UTC; check last_trade_time)
-    ltt = (data.get("last_trade_time") or "").strip()
+    ts_raw = (j.get("timestamp") or "").strip()  # CBOE 報價檔產生時間（UTC，例如 "2026-12-11 08:12:10"）
+    ltt = (data.get("last_trade_time") or "").strip()  # 指數最後成交時間（美東，例如 "2026-12-10T16:14:59"）
     now_et = dt.datetime.now(ZoneInfo("America/New_York"))
     asof_date = now_et.date()
     asof_note = "延遲報價"
@@ -632,7 +674,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         except ValueError:
             pass
 
-    # 判斷是否為盤後（美東 16:00 後當日到期 0DTE 視為已結算）
+    # 判斷是否盤中：資料日期就是今天且美東尚未 16:00 → 盤中；否則視為收盤資料（當日到期的合約已結算）
     is_live = False
     if now_et.date() == asof_date and now_et.hour >= 16:
         after_close = True
@@ -646,12 +688,16 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         t_part = ltt[11:16] if len(ltt) >= 16 else now_et.strftime("%H:%M")
         asof_note = f"美東盤中延遲 {t_part}"
 
-    r_rate, q_rate = 0.042, 0.013
-    contracts = []
+    r_rate = 0.042
+    q_rate = 0.008 if cboe_sym == "_NDX" else 0.013     # 指數股息率：NDX 約 0.8%、SPX 約 1.3%
+    # 距到期的時間：收盤資料以「資料日 16:00」為起點（每個到期日 16:00 結算）；盤中以現在為起點
+    clock0 = dt.datetime.combine(asof_date, dt.time(16, 0)) if after_close else now_et.replace(tzinfo=None)
+
+    # CBOE 揭露的 Gamma 只有 4 位小數（遠月、NDX 的 Gamma 常被四捨五入成 0.0001 或 0），直接加總會失真，
+    # 所以只取 OI 與 IV，Gamma 一律用 Black-Scholes 重算；沒有報價（IV=0）的合約用同到期日最近履約價的 IV 補。
+    raw = []
+    iv_by_exp: dict[dt.date, dict[float, float]] = {}
     for o in data.get("options") or []:
-        oi = o.get("open_interest")
-        if not oi or float(oi) <= 0:
-            continue
         sym = (o.get("option") or "").strip()
         m = OCC_RE.match(sym)
         if not m:
@@ -661,23 +707,48 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         k = int(k_raw) / 1000.0
         if abs(k - spot) / spot > 0.35:
             continue
+        iv = float(o.get("iv") or 0.0)
+        oi = float(o.get("open_interest") or 0.0)
+        if iv > 0.005:
+            iv_by_exp.setdefault(exp_d, {})[k] = iv
+        raw.append((exp_d, k, cp, oi, iv, float(o.get("gamma") or 0.0)))
+
+    contracts = []
+    expired_oi = 0.0   # 資料日當天已到期、卻仍帶有 OI 的口數：>0 代表 OCC 還沒把 OI 更新到資料日收盤
+    for exp_d, k, cp, oi, iv, g_cboe in raw:
+        if exp_d == asof_date and after_close and oi > 0:
+            expired_oi += oi
+        if oi <= 0:
+            continue
         dte = (exp_d - asof_date).days
         if dte < 0 or (dte == 0 and after_close):
             continue
-        T = (dte / 365.0) if dte > 0 else max(0.5 / 365.0, (16.0 - max(9.5, now_et.hour + now_et.minute / 60.0)) / 8760.0)
-        iv = float(o.get("iv") or 0.0)
-        g = float(o.get("gamma") or 0.0)
+        exp_clock = dt.datetime.combine(exp_d, dt.time(16, 0))
+        T = max((exp_clock - clock0).total_seconds() / 86400.0, 0.25 / 24.0) / 365.0
         if iv <= 0.005:
-            iv = 0.20
-        if g <= 0.0:
+            smap = iv_by_exp.get(exp_d)
+            if smap:
+                nk = min(smap, key=lambda x: abs(x - k))
+                iv = smap[nk]
+            else:
+                iv = 0.0
+        if iv > 0.005:
             g = bs_gamma(spot, k, T, iv, r=r_rate, q=q_rate)
+        else:
+            g = g_cboe
+            iv = 0.20
         contracts.append({
-            "k": k, "T": T, "dte": dte, "oi": int(float(oi)), "iv": iv, "gamma": g,
+            "k": k, "T": T, "dte": dte, "oi": int(oi), "iv": iv, "gamma": g,
             "sign": 1.0 if cp == "C" else -1.0,
         })
 
     if not contracts:
         raise RuntimeError(f"CBOE {cboe_sym} parsed 0 active contracts")
+
+    # OI 還沒更新：已到期合約仍有 OI（OCC 通常隔天美東清晨才公布前一日 OI）
+    oi_rolled = not (after_close and expired_oi > 0)
+    if after_close and not oi_rolled:
+        asof_note = "美東收盤（OI 為前一日）"
 
     all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06)
     near_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.06)
@@ -694,6 +765,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         "date": asof_date.isoformat(),
         "asof_note": asof_note,
         "is_live": is_live,
+        "oi_rolled": oi_rolled,
         "quote_ts": ts_raw,
         "spot": round(spot, 2),
         "gamma_flip": flip,
@@ -717,6 +789,15 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         }
     hist = [hist_map[d] for d in sorted(hist_map.keys())[-HIST_LIMIT:]]
     return obj, hist
+
+
+def us_trading_today() -> bool:
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import us_calendar
+        return us_calendar.is_trading_day(dt.datetime.now(ZoneInfo("America/New_York")).date())
+    except Exception:
+        return True
 
 
 def load_existing(path: Path) -> dict:
@@ -789,8 +870,16 @@ def main() -> int:
             ("_SPX", "spx", "美股標普500（SPX 選擇權）", "標普500 SPX", "標普500"),
             ("_NDX", "ndx", "美股納指100（NDX 選擇權）", "納指100 NDX", "納指100"),
         ]:
+            if do_us_live and not do_us and not us_trading_today():
+                log(f"gamma {key.upper()}: US market closed today (holiday), skip live update")
+                continue
             try:
                 obj, hist = fetch_cboe_gamma(sym, key, name, short, spot_name, history.get(key) or [])
+                old = markets.get(key) or {}
+                if (obj and not obj.get("is_live") and obj.get("oi_rolled") is False
+                        and old.get("date") == obj["date"] and not old.get("is_live") and old.get("oi_rolled") is False):
+                    log(f"gamma {key.upper()} ({obj['date']}): OI not rolled by OCC yet, keep existing data")
+                    continue
                 if obj:
                     markets[key] = obj
                     history[key] = hist
@@ -805,8 +894,9 @@ def main() -> int:
             except Exception as e:
                 warn(f"gamma {key.upper()} failed (keeping previous data): {e}")
 
-    if not updated_any and not markets:
-        warn("gamma_fetch: no market updated and no cached data")
+    if not updated_any:
+        # 全部來源失敗：保留舊檔，不要寫入新的 generated_at（否則頁面會把舊資料當成剛更新）
+        warn("gamma_fetch: nothing updated; leaving the data file unchanged")
         return 0
 
     doc["generated_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")

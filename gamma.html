@@ -305,8 +305,8 @@
       <h2>計算口徑與資料來源</h2>
       <div class="plain" style="margin-top:0">
         <ul>
-          <li><strong>台股（臺指選擇權 TXO）</strong>：取自臺灣期貨交易所每日一般交易時段行情（所有未到期週選與月選），依當日結算價以 Black-Scholes 模型反推隱含波動率（IV）並計算各履約價 Gamma，契約乘數每點 NT$50。</li>
-          <li><strong>美股（標普500 SPX、納指100 NDX）</strong>：取自 CBOE 官方公開選擇權報價，採用官方揭露未平倉口數（OI）、IV 與 Gamma 計算，契約乘數每點 US$100。</li>
+          <li><strong>台股（臺指選擇權 TXO）</strong>：取自臺灣期貨交易所每日一般交易時段行情（所有未到期的週選與月選，不含夜盤），未平倉口數（OI）為當日收盤口數。隱含波動率由各履約價的結算價反推；遠期價用 Put-Call Parity 反推（通常比現貨低約 0.3–0.8%），Gamma 以遠期口徑計算，契約乘數每點 NT$50。台股盤中時段改用最近一次收盤的 OI 與 IV，搭配證交所即時加權指數重算，到期日當天的合約用距 13:30 結算的剩餘時間計算。</li>
+          <li><strong>美股（標普500 SPX、納指100 NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價（含 SPXW／NDXP 週選與每日到期合約）。OI 與隱含波動率取自 CBOE，Gamma 依 IV 以 Black-Scholes 重算（CBOE 自己揭露的 Gamma 只有 4 位小數，遠月與納指會被四捨五入而失真）；沒有報價的合約用同到期日最近履約價的 IV 補。OI 由 OCC 在每個交易日清晨才更新到前一日收盤，所以收盤後到隔天清晨之間卡片會標示「OI 為前一日」，更新後自動補算。契約乘數每點 US$100，美東 16:00 結算。</li>
           <li><strong>業界標準模型假設</strong>：比照 SpotGamma／SqueezeMetrics 通用口徑，假設造市商對買權（Call）為淨多頭（+Gamma）、對賣權（Put）為淨空頭（−Gamma）。因交易所未公開逐筆造市商部位方向，實際市場籌碼可能與模型假設存在差異。</li>
         </ul>
       </div>
