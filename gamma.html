@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c2422">
-  <meta name="description" content="台股（臺指選擇權 TXO）與美股（標普500 SPX、納指100 NDX）每日造市商 Gamma 曝險（GEX）：一眼看懂正 Gamma 還是負 Gamma、翻轉點（Gamma Flip）、Call/Put Wall 與履約價分布。僅供個人參考，非投資建議。">
-  <title>Gamma 曝險｜台股 TXO・標普500・納指100</title>
+  <meta name="description" content="台股（TXO）與美股（SPX、NDX）正負 Gamma 狀態：一眼看懂哪個市場易走區間震盪、哪個市場易走大單邊。僅供個人參考，非投資建議。">
+  <title>Gamma｜台股 TXO・標普500・納指100</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -33,16 +33,16 @@
     html, body { margin: 0; padding: 0; }
     body {
       font-family: var(--font); background: var(--bg); color: var(--ink);
-      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
+      line-height: 1.65; font-size: 16.5px; letter-spacing: .015em;
       text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
     }
     @media (max-width: 480px) { body { font-size: 16px; } }
     .wrap {
-      max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px;
+      max-width: 1120px; margin: 0 auto; padding: 20px 16px 56px;
       padding-left: max(16px, env(safe-area-inset-left));
       padding-right: max(16px, env(safe-area-inset-right));
     }
-    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav { margin: 0 0 16px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
     .sitenav a {
       color: var(--accent); text-decoration: none; font-weight: 650;
       padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
@@ -53,58 +53,52 @@
     @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
     @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
 
-    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
-    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
-    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 12px; font-weight: 700; }
-    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 10px; }
-    .lede { margin: 0; max-width: 46rem; font-size: 1rem; line-height: 1.76; color: var(--ink-soft); }
-    .scale-guide {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 10px; margin: 12px 0 6px; max-width: 54rem;
-    }
-    .scale-card {
-      background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px;
-      padding: 10px 14px; font-size: .94rem; line-height: 1.65; color: var(--ink-soft);
-    }
-    .scale-card strong { display: block; margin-bottom: 2px; }
-    .scale-card strong.pos { color: var(--pos); }
-    .scale-card strong.neg { color: var(--neg); }
+    .head-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+    h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.25; margin: 0; }
+    @media (max-width: 480px) { h1 { font-size: 1.42rem; } }
+    h2 { font-size: 1.12rem; line-height: 1.35; margin: 0 0 10px; font-weight: 700; }
+    .meta { color: var(--muted); font-size: .9rem; margin: 0; }
 
     section.block {
       background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
-      padding: 20px 22px 18px; margin: 18px 0; box-shadow: var(--shadow);
+      padding: 18px 20px 16px; margin: 16px 0; box-shadow: var(--shadow);
     }
-    @media (max-width: 600px) { section.block { padding: 16px 15px 14px; } }
+    @media (max-width: 600px) { section.block { padding: 15px 14px 14px; } }
 
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 18px 0; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin: 12px 0 18px; }
     @media (max-width: 480px) { .cards { grid-template-columns: 1fr; } }
     .card {
       background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
-      padding: 16px 18px 15px; box-shadow: var(--shadow);
+      padding: 15px 16px 14px; box-shadow: var(--shadow);
       cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%;
-      transition: border-color .15s, transform .12s;
+      transition: border-color .15s;
     }
     .card:hover { border-color: var(--accent); }
     .card[aria-pressed="true"] { outline: 2px solid var(--accent); border-color: var(--accent); }
     .c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-    .c-name { font-weight: 700; font-size: 1.06rem; color: var(--ink); }
-    .c-date { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
+    .c-name { font-weight: 700; font-size: 1.05rem; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+    .c-date { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
 
     .c-regime { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 6px; }
+    .mode {
+      font-size: 1.38rem; font-weight: 800; line-height: 1.2; letter-spacing: .02em;
+    }
+    .mode.pos { color: var(--pos); }
+    .mode.neg { color: var(--neg); }
     .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 13px; border-radius: 999px; font-weight: 750; font-size: 1.05rem; letter-spacing: .02em;
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: .88rem;
       border: 1px solid transparent;
     }
     .badge.pos { background: var(--pos-bg); color: var(--pos); border-color: var(--pos-bd); }
     .badge.neg { background: var(--neg-bg); color: var(--neg); border-color: var(--neg-bd); }
-    .badge.sm { font-size: .84rem; padding: 2px 9px; font-weight: 700; }
-    .c-hint { font-size: .88rem; color: var(--muted); font-weight: 600; }
+    .badge.sm { font-size: .82rem; padding: 2px 8px; }
+
     .live-pill {
       display: inline-flex; align-items: center; gap: 5px;
-      font-size: .78rem; font-weight: 700; color: var(--pos);
+      font-size: .76rem; font-weight: 700; color: var(--pos);
       background: var(--pos-bg); border: 1px solid var(--pos-bd);
-      border-radius: 999px; padding: 1px 8px;
+      border-radius: 999px; padding: 1px 7px;
     }
     .live-dot {
       width: 7px; height: 7px; border-radius: 50%; background: var(--pos);
@@ -113,93 +107,68 @@
     @keyframes gblink { 50% { opacity: .25; } }
 
     .c-gex {
-      display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-      margin: 4px 0 6px; font-variant-numeric: tabular-nums;
+      display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+      margin: 2px 0 10px; font-variant-numeric: tabular-nums; font-size: .94rem; color: var(--muted);
     }
-    .c-gex b { font-size: 1.85rem; line-height: 1.15; letter-spacing: -.01em; }
+    .c-gex b { font-size: 1.15rem; }
     .c-gex b.pos { color: var(--pos); }
     .c-gex b.neg { color: var(--neg); }
-    .c-gex .unit { font-size: .92rem; color: var(--muted); font-weight: 600; }
     .c-near {
-      font-size: .88rem; color: var(--ink-soft); background: var(--bg);
-      border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px;
-      font-variant-numeric: tabular-nums;
+      font-size: .86rem; color: var(--ink-soft); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px;
+      margin-left: auto;
     }
-    .c-near b.pos { color: var(--pos); font-size: .9rem; }
-    .c-near b.neg { color: var(--neg); font-size: .9rem; }
-
-    .c-summary {
-      font-size: .92rem; line-height: 1.55; color: var(--ink-soft);
-      margin: 6px 0 10px;
-    }
+    .c-near b { font-size: .88rem; }
 
     .lv-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-      margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line);
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+      padding-top: 9px; border-top: 1px dashed var(--line);
     }
     .lv {
-      background: var(--bg); border-radius: 9px; padding: 7px 10px;
+      background: var(--bg); border-radius: 8px; padding: 6px 9px;
       font-variant-numeric: tabular-nums;
     }
-    .lv small { display: block; font-size: .78rem; color: var(--muted); line-height: 1.3; }
-    .lv strong { display: block; font-size: 1.02rem; color: var(--ink); line-height: 1.35; margin-top: 1px; }
+    .lv small { display: block; font-size: .78rem; color: var(--muted); line-height: 1.25; }
+    .lv strong { display: block; font-size: 1rem; color: var(--ink); line-height: 1.35; margin-top: 1px; }
     .lv.spot strong { color: var(--spot); }
     .lv.flip strong { color: var(--flip); }
     .lv.cw strong { color: var(--pos); }
     .lv.pw strong { color: var(--neg); }
 
-    .rbar-wrap { margin-top: 11px; }
-    .rbar {
-      position: relative; height: 8px; border-radius: 999px;
-      background: var(--line); margin: 14px 4px 16px;
-    }
-    .rbar .pin {
-      position: absolute; top: 50%; transform: translate(-50%, -50%);
-      width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg-elev);
-    }
-    .rbar .pin.spot { width: 13px; height: 13px; background: var(--spot); z-index: 3; }
-    .rbar .pin.flip { width: 4px; height: 16px; border-radius: 2px; background: var(--flip); border: 0; z-index: 2; }
-    .rbar .pin.cw { background: var(--pos); }
-    .rbar .pin.pw { background: var(--neg); }
-    .rbar-leg {
-      display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted);
-      font-variant-numeric: tabular-nums; gap: 6px;
-    }
-
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
     .tabs button {
-      font: inherit; font-size: .94rem; border: 1px solid var(--line); background: var(--bg);
-      color: var(--ink); border-radius: 999px; padding: 7px 15px; cursor: pointer; font-weight: 650;
+      font: inherit; font-size: .92rem; border: 1px solid var(--line); background: var(--bg);
+      color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 650;
     }
     .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; }
     @media (prefers-color-scheme: dark) { .tabs button[aria-pressed="true"] { color: #0f201b; } }
 
-    .seg { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 12px; }
+    .seg { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 10px; }
     .seg button {
-      font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--bg);
-      color: var(--ink); border-radius: 8px; padding: 5px 13px; cursor: pointer;
+      font: inherit; font-size: .88rem; border: 1px solid var(--line); background: var(--bg);
+      color: var(--ink); border-radius: 8px; padding: 5px 12px; cursor: pointer;
     }
     .seg button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; background: var(--bg-elev); }
-    .seg .seg-note { color: var(--muted); font-size: .88rem; margin-left: 4px; }
+    .seg .seg-note { color: var(--muted); font-size: .85rem; }
 
     .metrics {
-      display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px;
-      font-size: .9rem; font-variant-numeric: tabular-nums;
+      display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0;
+      font-size: .88rem; font-variant-numeric: tabular-nums;
     }
     .mchip {
-      background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
-      padding: 6px 11px; color: var(--ink-soft);
+      background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+      padding: 5px 10px; color: var(--ink-soft);
     }
     .mchip b { color: var(--ink); margin-left: 4px; }
     .mchip b.pos { color: var(--pos); }
     .mchip b.neg { color: var(--neg); }
 
-    .chartbox { position: relative; margin-top: 8px; }
+    .chartbox { position: relative; margin-top: 6px; }
     .chartbox svg { width: 100%; height: auto; display: block; touch-action: manipulation; }
     .chartbox .tip {
       position: absolute; pointer-events: none; z-index: 10;
       background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px;
-      padding: 9px 12px; font-size: .86rem; line-height: 1.55;
+      padding: 8px 11px; font-size: .85rem; line-height: 1.5;
       box-shadow: var(--shadow); white-space: nowrap; display: none;
       font-variant-numeric: tabular-nums;
     }
@@ -208,40 +177,45 @@
     .chartbox .tip .neg { color: var(--neg); font-weight: 700; }
 
     .legend-row {
-      display: flex; flex-wrap: wrap; gap: 12px; font-size: .84rem; color: var(--muted);
-      margin: 4px 0 6px; align-items: center;
+      display: flex; flex-wrap: wrap; gap: 12px; font-size: .82rem; color: var(--muted);
+      margin: 2px 0 4px; align-items: center;
     }
     .legend-row span { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
     .dot.pos { background: var(--pos); }
     .dot.neg { background: var(--neg); }
     .dot.spot { background: var(--spot); border-radius: 50%; }
-    .dot.flip { background: var(--flip); width: 12px; height: 3px; }
+    .dot.flip { background: var(--flip); width: 11px; height: 3px; }
 
     .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { border-collapse: collapse; width: 100%; font-size: .94rem; font-variant-numeric: tabular-nums; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-    th { color: var(--muted); font-weight: 650; font-size: .85rem; background: var(--bg-elev); }
+    table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 650; font-size: .83rem; background: var(--bg-elev); }
     th:first-child, td:first-child { text-align: left; }
     td.pos { color: var(--pos); font-weight: 650; }
     td.neg { color: var(--neg); font-weight: 650; }
     .na { color: var(--muted); }
 
-    .plain {
-      background: var(--bg); border-left: 4px solid var(--accent);
-      padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 14px;
-      font-size: .94rem; line-height: 1.72; max-width: 48rem; color: var(--ink-soft);
+    details.more {
+      background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 12px 16px; margin: 16px 0; box-shadow: var(--shadow);
     }
-    .plain-title { color: var(--accent); font-weight: 700; margin-bottom: 6px; font-size: .96rem; }
-    .plain ul { margin: 0; padding-left: 1.25em; }
-    .plain li { margin: 5px 0; line-height: 1.7; color: var(--ink-soft); }
-    .plain li strong { color: var(--ink); }
+    details.more summary {
+      cursor: pointer; font-weight: 650; font-size: .94rem; color: var(--accent);
+      list-style: none; display: flex; align-items: center; gap: 6px;
+    }
+    details.more summary::-webkit-details-marker { display: none; }
+    details.more summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+    details.more[open] summary::before { transform: rotate(90deg); }
+    details.more ul { margin: 10px 0 2px; padding-left: 1.2em; font-size: .9rem; line-height: 1.65; color: var(--ink-soft); }
+    details.more li { margin: 5px 0; }
+    details.more li strong { color: var(--ink); }
 
     .callout {
-      margin: 18px 0; padding: 14px 16px; border-radius: 12px;
-      background: var(--warn-bg); color: var(--warn); font-weight: 650; line-height: 1.7;
+      margin: 12px 0; padding: 12px 14px; border-radius: 12px;
+      background: var(--warn-bg); color: var(--warn); font-weight: 650; font-size: .92rem; line-height: 1.6;
     }
-    footer { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-top: 12px; }
+    footer { color: var(--muted); font-size: .86rem; line-height: 1.6; margin-top: 12px; }
     a { color: var(--accent); }
     .err { color: var(--neg); }
   </style>
@@ -256,64 +230,44 @@
         <a href="news.html">快訊</a>
         <a href="gamma.html" aria-current="page">Gamma</a>
       </nav>
-      <h1>選擇權 Gamma 曝險（正／負 Gamma）</h1>
-      <p class="meta" id="meta">讀取資料中…</p>
-      <div class="scale-guide">
-        <div class="scale-card">
-          <strong class="pos">正 Gamma（Net GEX ＞ 0）</strong>
-          造市商避險偏向「漲了賣、跌了買」，盤勢較容易壓抑波動、在區間內震盪或收斂。
-        </div>
-        <div class="scale-card">
-          <strong class="neg">負 Gamma（Net GEX ＜ 0）</strong>
-          造市商避險偏向「漲了追、跌了砍」，盤勢容易放大波動，出現單邊急漲或急殺。
-        </div>
+      <div class="head-row">
+        <h1>選擇權 Gamma</h1>
+        <p class="meta" id="meta">讀取中…</p>
       </div>
     </header>
 
     <div class="callout" id="stale" hidden></div>
-    <div class="cards" id="cards"><p class="meta">讀取台股與美股 Gamma 資料中…</p></div>
+    <div class="cards" id="cards"><p class="meta">讀取資料中…</p></div>
 
     <section class="block" id="detail">
       <div class="tabs" id="tabs" role="group" aria-label="切換市場"></div>
-      <h2 id="prof-title" style="margin-top:8px">各履約價 Gamma 分布</h2>
+      <h2 id="prof-title">各履約價 Gamma 分布</h2>
       <div class="seg" id="seg" role="group" aria-label="到期範圍"></div>
       <div class="legend-row">
-        <span><i class="dot pos"></i>正 Gamma（買權主導）</span>
-        <span><i class="dot neg"></i>負 Gamma（賣權主導）</span>
+        <span><i class="dot pos"></i>正 Gamma</span>
+        <span><i class="dot neg"></i>負 Gamma</span>
         <span><i class="dot spot"></i>現價</span>
-        <span><i class="dot flip"></i>翻轉點（Flip）</span>
+        <span><i class="dot flip"></i>翻轉點</span>
       </div>
       <div class="chartbox" id="chart"></div>
       <div class="metrics" id="metrics"></div>
-      <div class="plain">
-        <div class="plain-title">圖表怎麼看</div>
-        <ul>
-          <li><strong>柱狀高度</strong>：代表指數每變動 1% 時，該履約價（或該價位區間）造市商需調整的避險金額（台股為新台幣億元、美股為億美元）。點選或滑過柱子可看買權／賣權細項與未平倉口數。</li>
-          <li><strong>翻轉點（Gamma Flip）</strong>：全部選擇權總淨 Gamma 由正轉負的臨界價位。現價在翻轉點上方偏向正 Gamma，跌破翻轉點下方容易轉入負 Gamma 波動放大區。</li>
-          <li><strong>Call Wall ／ Put Wall</strong>：買權 Gamma 最大與賣權 Gamma 最大的履約價位置（現價上下 20% 內），常形成短線壓力、支撐或結算前的磁吸區；「近 7 天到期」對短線盤面拉扯最敏感。</li>
-        </ul>
-      </div>
     </section>
 
     <section class="block" id="hist-sec">
-      <h2 id="hist-title">近期每日 Gamma 變化</h2>
+      <h2 id="hist-title">近期每日變化</h2>
       <div class="tbl"><table id="hist-tbl"></table></div>
-      <p class="meta" style="margin-top:10px;margin-bottom:0">歷史紀錄隨每日自動更新持續累積（最多保留近 60 個交易日）。</p>
     </section>
 
-    <section class="block">
-      <h2>計算口徑與資料來源</h2>
-      <div class="plain" style="margin-top:0">
-        <ul>
-          <li><strong>台股（臺指選擇權 TXO）</strong>：取自臺灣期貨交易所每日一般交易時段行情（所有未到期的週選與月選，不含夜盤），未平倉口數（OI）為當日收盤口數。隱含波動率由各履約價的結算價反推；遠期價用 Put-Call Parity 反推（通常比現貨低約 0.3–0.8%），Gamma 以遠期口徑計算，契約乘數每點 NT$50。台股盤中時段改用最近一次收盤的 OI 與 IV，搭配證交所即時加權指數重算，到期日當天的合約用距 13:30 結算的剩餘時間計算。</li>
-          <li><strong>美股（標普500 SPX、納指100 NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價（含 SPXW／NDXP 週選與每日到期合約）。OI 與隱含波動率取自 CBOE，Gamma 依 IV 以 Black-Scholes 重算（CBOE 自己揭露的 Gamma 只有 4 位小數，遠月與納指會被四捨五入而失真）；沒有報價的合約用同到期日最近履約價的 IV 補。OI 由 OCC 在每個交易日清晨才更新到前一日收盤，所以收盤後到隔天清晨之間卡片會標示「OI 為前一日」，更新後自動補算。契約乘數每點 US$100，美東 16:00 結算。</li>
-          <li><strong>業界標準模型假設</strong>：比照 SpotGamma／SqueezeMetrics 通用口徑，假設造市商對買權（Call）為淨多頭（+Gamma）、對賣權（Put）為淨空頭（−Gamma）。因交易所未公開逐筆造市商部位方向，實際市場籌碼可能與模型假設存在差異。</li>
-        </ul>
-      </div>
-    </section>
+    <details class="more">
+      <summary>計算口徑與資料來源</summary>
+      <ul>
+        <li><strong>正／負 Gamma</strong>：正 Gamma（Net GEX ＞ 0）易走區間震盪；負 Gamma（Net GEX ＜ 0）易走大單邊（急漲或急殺）。採 SpotGamma 標準假設（造市商買權淨多、賣權淨空）。</li>
+        <li><strong>台股 TXO</strong>：期交所每日一般時段收盤行情（週選＋月選），以遠期基差 Black-Scholes 計算（每點 NT$50）；盤中改用前日 OI 與 IV 搭配證交所即時指數每 15 分鐘重算。</li>
+        <li><strong>美股 SPX／NDX</strong>：CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；盤中每 15 分鐘更新，OCC 清晨滾動 OI 後自動補算。</li>
+      </ul>
+    </details>
 
-    <div class="callout">非投資建議。Gamma 曝險為基於公開選擇權未平倉與標準造市商假設的估算值，僅供個人觀察盤勢結構參考。</div>
-    <footer>本頁由 GitHub Actions 自動更新：台股盤中（09:00–13:35）與美股盤中（美東 09:30–16:15）每 15 分鐘即時重算，收盤後依交易所最新未平倉結算，頁面每 2 分鐘自動刷新。<a href="./">回點位速查</a></footer>
+    <footer>非投資建議，僅供個人參考。盤中每 15 分鐘自動更新，收盤後依交易所最新未平倉結算。<a href="./">回點位速查</a></footer>
   </div>
 
 <script>
@@ -324,19 +278,18 @@
   let DATA = null;
   let cur = (location.hash || "").replace("#", "");
   if (!ORDER.includes(cur)) cur = "tw";
-  let scope = "all"; // "all" | "near"
+  let scope = "all";
   let lastFetchMs = 0;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmtInt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
   const fmtPx = n => n == null ? "–" : Number(n).toLocaleString("en-US", { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: 2 });
-  const fmtGex = (v, unit, showSign = true) => {
+  const fmtGex = (v, unit) => {
     if (v == null) return "–";
-    const s = showSign ? (v > 0 ? "+" : v < 0 ? "−" : "") : (v < 0 ? "−" : "");
+    const s = v > 0 ? "+" : v < 0 ? "−" : "";
     const abs = Math.abs(v);
-    const dec = abs >= 100 ? 1 : 2;
-    return `${s}${abs.toFixed(dec)} ${unit}`;
+    return `${s}${abs >= 100 ? abs.toFixed(1) : abs.toFixed(2)} ${unit}`;
   };
   const fmtShort = v => {
     if (v == null) return "–";
@@ -352,85 +305,43 @@
   const fmtTaipei = iso => {
     if (!iso) return "";
     try {
-      const dt = new Date(iso);
       return new Intl.DateTimeFormat("zh-TW", {
         timeZone: "Asia/Taipei", month: "numeric", day: "numeric",
         hour: "2-digit", minute: "2-digit", hour12: false
-      }).format(dt);
+      }).format(new Date(iso));
     } catch { return ""; }
   };
-
-  function flipSentence(m) {
-    const pos = m.all.net_gex >= 0;
-    if (m.gamma_flip == null || m.flip_dist_pct == null) {
-      return pos ? "目前整體處於正 Gamma 狀態，盤勢偏壓抑波動。" : "目前整體處於負 Gamma 狀態，波動容易放大。";
-    }
-    const pct = Math.abs(m.flip_dist_pct).toFixed(1);
-    if (m.flip_dist_pct >= 0) {
-      return pos
-        ? `現價高於翻轉點 +${pct}%，站穩正 Gamma 緩衝區。`
-        : `現價高於翻轉點 +${pct}%，但近遠月賣權較厚、整體仍偏負 Gamma。`;
-    }
-    return pos
-      ? `現價低於翻轉點 −${pct}%，但買權支撐較厚、整體仍偏正 Gamma。`
-      : `現價低於翻轉點 −${pct}%，落入負 Gamma 波動放大區。`;
-  }
-
-  function renderRangeBar(m) {
-    const pts = [
-      { k: "pw", v: m.all.put_wall },
-      { k: "cw", v: m.all.call_wall },
-      { k: "flip", v: m.gamma_flip },
-      { k: "spot", v: m.spot }
-    ].filter(p => p.v != null);
-    if (pts.length < 2) return "";
-    let lo = Math.min(...pts.map(p => p.v));
-    let hi = Math.max(...pts.map(p => p.v));
-    if (hi <= lo) { lo -= 1; hi += 1; }
-    const pad = (hi - lo) * 0.08;
-    lo -= pad; hi += pad;
-    const posPct = v => Math.max(2, Math.min(98, ((v - lo) / (hi - lo)) * 100));
-    const pins = pts.map(p => `<i class="pin ${p.k}" style="left:${posPct(p.v).toFixed(1)}%"></i>`).join("");
-    return `<div class="rbar-wrap" aria-hidden="true">
-      <div class="rbar">${pins}</div>
-      <div class="rbar-leg"><span>${fmtInt(lo + pad)}</span><span>藍點現價・黃線翻轉</span><span>${fmtInt(hi - pad)}</span></div>
-    </div>`;
-  }
 
   function renderCards() {
     const ms = DATA.markets || {};
     const html = ORDER.map(k => {
       const m = ms[k];
-      if (!m) {
-        return `<div class="card"><div class="c-name">${k.toUpperCase()}</div><p class="meta">暫無資料</p></div>`;
-      }
+      if (!m) return `<div class="card"><div class="c-name">${k.toUpperCase()}</div><p class="meta">暫無資料</p></div>`;
       const isPos = m.all.net_gex >= 0;
       const cls = isPos ? "pos" : "neg";
       const nearCls = m.near.net_gex >= 0 ? "pos" : "neg";
-      const hint = isPos ? "壓抑波動・偏震盪" : "放大波動・易急動";
+      const modeLbl = isPos ? "易走區間震盪" : "易走大單邊";
       const liveTag = m.is_live ? '<span class="live-pill"><i class="live-dot"></i>盤中</span>' : "";
       return `<button type="button" class="card" data-k="${k}" aria-pressed="${k === cur}">
         <div class="c-top">
-          <span class="c-name">${esc(m.short)} ${liveTag}</span>
-          <span class="c-date">${esc(m.date)} ${esc(m.asof_note || "")}</span>
+          <span class="c-name">${esc(m.short)}${liveTag}</span>
+          <span class="c-date">${esc(md(m.date))} ${esc(m.asof_note || "")}</span>
         </div>
         <div class="c-regime">
+          <span class="mode ${cls}">${modeLbl}</span>
           <span class="badge ${cls}">${esc(m.all.regime_label)}</span>
-          <span class="c-hint">${hint}</span>
         </div>
         <div class="c-gex">
           <b class="${cls}">${fmtShort(m.all.net_gex)}</b>
-          <span class="unit">${esc(m.unit)} / 1%</span>
+          <span>${esc(m.unit)}</span>
           <span class="c-near">近7天 <b class="${nearCls}">${fmtShort(m.near.net_gex)}</b></span>
         </div>
-        <div class="c-summary">${esc(flipSentence(m))}</div>
         <div class="lv-grid">
-          <div class="lv spot"><small>現價（${esc(m.spot_name)}）</small><strong>${fmtPx(m.spot)}</strong></div>
-          <div class="lv flip"><small>翻轉點（Flip）</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
-          <div class="lv cw"><small>Call Wall（買權 Gamma 最大）</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
-          <div class="lv pw"><small>Put Wall（賣權 Gamma 最大）</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
+          <div class="lv spot"><small>現價</small><strong>${fmtPx(m.spot)}</strong></div>
+          <div class="lv flip"><small>翻轉點</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
+          <div class="lv cw"><small>Call Wall</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
+          <div class="lv pw"><small>Put Wall</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
         </div>
-        ${renderRangeBar(m)}
       </button>`;
     }).join("");
     $("cards").innerHTML = html;
@@ -452,19 +363,19 @@
   function renderDetail() {
     const m = (DATA.markets || {})[cur];
     if (!m) {
-      $("chart").innerHTML = '<p class="meta">目前無此市場資料。</p>';
+      $("chart").innerHTML = '<p class="meta">暫無資料</p>';
       $("metrics").innerHTML = "";
       $("hist-tbl").innerHTML = "";
       return;
     }
     const prof = scope === "near" ? m.near : m.all;
-    $("prof-title").textContent = `${m.name} — 各履約價 Gamma 分布`;
+    $("prof-title").textContent = `${m.short} 各履約價分布`;
 
-    const binNote = prof.bin_step ? `（每 ${prof.bin_step} 點區間彙整）` : "";
+    const binNote = prof.bin_step ? `每 ${prof.bin_step} 點` : "";
     $("seg").innerHTML = `
-      <button type="button" data-s="all" aria-pressed="${scope === "all"}">全部到期（${fmtShort(m.all.net_gex)} ${esc(m.unit)}）</button>
-      <button type="button" data-s="near" aria-pressed="${scope === "near"}">近 7 天到期（${fmtShort(m.near.net_gex)} ${esc(m.unit)}）</button>
-      <span class="seg-note">${esc(m.date)} ${esc(m.asof_note || "")}${binNote}</span>
+      <button type="button" data-s="all" aria-pressed="${scope === "all"}">全部（${fmtShort(m.all.net_gex)}）</button>
+      <button type="button" data-s="near" aria-pressed="${scope === "near"}">近 7 天（${fmtShort(m.near.net_gex)}）</button>
+      <span class="seg-note">${esc(binNote)}</span>
     `;
     $("seg").querySelectorAll("button").forEach(b => {
       b.addEventListener("click", () => { scope = b.dataset.s; renderDetail(); });
@@ -472,15 +383,11 @@
 
     renderChart(m, prof);
 
-    const regCls = prof.net_gex >= 0 ? "pos" : "neg";
     $("metrics").innerHTML = `
-      <div class="mchip">目前狀態<b class="${regCls}">${esc(prof.regime_label)}（${fmtGex(prof.net_gex, m.unit)}）</b></div>
-      <div class="mchip">買權 GEX<b class="pos">${fmtGex(prof.call_gex, m.unit)}</b></div>
-      <div class="mchip">賣權 GEX<b class="neg">${fmtGex(prof.put_gex, m.unit)}</b></div>
-      <div class="mchip">Put/Call OI 比<b>${prof.pcr_oi != null ? prof.pcr_oi.toFixed(2) : "–"}</b></div>
+      <div class="mchip">買權<b class="pos">${fmtGex(prof.call_gex, m.unit)}</b></div>
+      <div class="mchip">賣權<b class="neg">${fmtGex(prof.put_gex, m.unit)}</b></div>
       <div class="mchip">Call Wall<b>${fmtInt(prof.call_wall)}</b></div>
       <div class="mchip">Put Wall<b>${fmtInt(prof.put_wall)}</b></div>
-      <div class="mchip">涵蓋合約<b>${fmtInt(m.n_contracts)} 檔・${m.n_expiries} 個到期日</b></div>
     `;
 
     renderHistory(m);
@@ -490,14 +397,14 @@
     const box = $("chart");
     const rows = prof.strikes || [];
     if (!rows.length) {
-      box.innerHTML = '<p class="meta">此到期範圍內暫無有效履約價未平倉資料。</p>';
+      box.innerHTML = '<p class="meta">此區間無資料</p>';
       return;
     }
 
     const isMob = (box.clientWidth || window.innerWidth) < 520;
     const W = isMob ? 430 : 760;
-    const H = isMob ? 250 : 310;
-    const padL = isMob ? 46 : 56, padR = 12, padT = isMob ? 32 : 34, padB = isMob ? 34 : 40;
+    const H = isMob ? 240 : 295;
+    const padL = isMob ? 46 : 56, padR = 12, padT = isMob ? 30 : 32, padB = isMob ? 32 : 38;
     const cw = W - padL - padR;
     const ch = H - padT - padB;
     const fs = isMob ? 12 : 11.5;
@@ -515,7 +422,6 @@
     const barW = Math.max(3.5, Math.min(26, stepX * 0.74));
     const xCenter = i => padL + (i + 0.5) * stepX;
 
-    // 計算任意價位在 X 軸的插值位置
     function xOfPrice(px) {
       if (px == null || !rows.length) return null;
       if (px < rows[0].k || px > rows[n - 1].k) return null;
@@ -529,7 +435,6 @@
       return xCenter(n - 1);
     }
 
-    // Y 軸網格線（最多 3 條）
     const yTicks = [yMax * 0.85, 0, yMin * 0.85].filter((v, idx) =>
       idx === 1 || Math.abs(v) > span * 0.15
     );
@@ -541,7 +446,6 @@
         <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="${fs}" fill="var(--muted)">${isZ ? "0" : fmtShort(v)}</text>`;
     }).join("");
 
-    // 柱狀圖
     const barsSvg = rows.map((r, i) => {
       const cx = xCenter(i);
       const x = cx - barW / 2;
@@ -553,7 +457,6 @@
         <rect class="hit" data-idx="${i}" x="${(padL + i * stepX).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${ch}" fill="transparent" style="cursor:pointer"/>`;
     }).join("");
 
-    // X 軸標籤（自動跳格避免重疊）
     const every = Math.max(1, Math.ceil(n / (isMob ? 5 : 8)));
     const xTicksSvg = rows.map((r, i) => {
       if (i % every !== 0 && i !== n - 1) return "";
@@ -561,13 +464,12 @@
       return `<text x="${xCenter(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${fs}" fill="var(--muted)">${fmtInt(r.k)}</text>`;
     }).join("");
 
-    // 現價與翻轉點標記線
     const xSpot = xOfPrice(m.spot);
     const xFlip = xOfPrice(m.gamma_flip);
     let markersSvg = "";
     const flipTooClose = xSpot != null && xFlip != null && Math.abs(xSpot - xFlip) < (isMob ? 115 : 92);
     if (xFlip != null) {
-      const ly = flipTooClose ? 25 : 13;
+      const ly = flipTooClose ? 24 : 13;
       const anchor = xFlip > W - 85 ? "end" : xFlip < padL + 65 ? "start" : "middle";
       markersSvg += `<line x1="${xFlip.toFixed(1)}" y1="${padT}" x2="${xFlip.toFixed(1)}" y2="${padT + ch}" stroke="var(--flip)" stroke-width="1.8" stroke-dasharray="5 3"/>
         <text x="${xFlip.toFixed(1)}" y="${ly}" text-anchor="${anchor}" font-size="${fs}" font-weight="700" fill="var(--flip)">翻轉 ${fmtInt(m.gamma_flip)}</text>`;
@@ -578,9 +480,9 @@
         <text x="${xSpot.toFixed(1)}" y="13" text-anchor="${anchor}" font-size="${fs}" font-weight="700" fill="var(--spot)">現價 ${fmtInt(m.spot)}</text>`;
     }
 
-    const unitLbl = `<text x="${padL}" y="${padT - 10}" font-size="11" fill="var(--muted)">${esc(m.unit)} / 1%</text>`;
+    const unitLbl = `<text x="${padL}" y="${padT - 9}" font-size="11" fill="var(--muted)">${esc(m.unit)}</text>`;
 
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.short)} 各履約價 Gamma 分布圖">
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.short)} Gamma 分布圖">
       ${unitLbl}${gridSvg}${barsSvg}${markersSvg}${xTicksSvg}
     </svg><div class="tip" id="tip"></div>`;
 
@@ -590,16 +492,16 @@
       const r = rows[idx];
       if (!r) return;
       const netCls = r.net >= 0 ? "pos" : "neg";
-      const kLbl = prof.bin_step ? `區間約 ${fmtInt(r.k)}（±${prof.bin_step / 2}）` : `履約價 ${fmtInt(r.k)}`;
+      const kLbl = prof.bin_step ? `約 ${fmtInt(r.k)}` : `${fmtInt(r.k)}`;
       tip.innerHTML = `<div><b>${kLbl}</b></div>
         <div>淨 GEX：<span class="${netCls}">${fmtGex(r.net, m.unit)}</span></div>
-        <div>買權：<span class="pos">${fmtGex(r.call, m.unit)}</span>（OI ${fmtInt(r.oi_c)}）</div>
-        <div>賣權：<span class="neg">${fmtGex(r.put, m.unit)}</span>（OI ${fmtInt(r.oi_p)}）</div>`;
+        <div>買權：<span class="pos">${fmtGex(r.call, m.unit)}</span></div>
+        <div>賣權：<span class="neg">${fmtGex(r.put, m.unit)}</span></div>`;
       tip.style.display = "block";
       const rect = box.getBoundingClientRect();
       const px = (evt.clientX || (rect.left + rect.width / 2)) - rect.left;
       const py = (evt.clientY || (rect.top + 60)) - rect.top;
-      const tw = tip.offsetWidth || 190;
+      const tw = tip.offsetWidth || 160;
       const left = Math.max(6, Math.min(rect.width - tw - 6, px + 12 > rect.width - tw ? px - tw - 12 : px + 12));
       const top = Math.max(6, py - tip.offsetHeight - 10);
       tip.style.left = left + "px";
@@ -616,20 +518,20 @@
 
   function renderHistory(m) {
     const list = ((DATA.history || {})[m.key] || []).slice().reverse();
-    $("hist-title").textContent = `${m.short} — 近期每日 Gamma 變化（單位：${m.unit}）`;
+    $("hist-title").textContent = `${m.short} 近期變化（${m.unit}）`;
     if (!list.length) {
-      $("hist-tbl").innerHTML = '<tr><td class="na">尚無歷史紀錄</td></tr>';
+      $("hist-tbl").innerHTML = '<tr><td class="na">尚無紀錄</td></tr>';
       return;
     }
     const head = `<thead><tr>
-      <th>日期</th><th>現價</th><th>狀態</th>
+      <th>日期</th><th>現價</th><th>盤勢</th>
       <th>淨 GEX</th><th>近 7 天</th><th>翻轉點</th>
     </tr></thead>`;
     const body = list.map(r => {
       const isPos = r.net_gex >= 0;
       const cls = isPos ? "pos" : "neg";
       const nearCls = (r.near_gex || 0) >= 0 ? "pos" : "neg";
-      const lbl = isPos ? "正 Gamma" : "負 Gamma";
+      const lbl = isPos ? "區間震盪" : "大單邊";
       return `<tr>
         <td>${esc(md(r.date))}</td>
         <td>${fmtPx(r.spot)}</td>
@@ -667,7 +569,6 @@
       const mm = out.markets[k];
       if (!mm) { out.markets[k] = lm; continue; }
       const ld = lm.date || "", md2 = mm.date || "";
-      // 規則：日期較新者勝；同日期時收盤版（is_live=false）勝過盤中估算版；同為盤中或同為收盤則較晚更新者勝
       if (ld > md2) {
         out.markets[k] = lm;
       } else if (ld === md2) {
@@ -684,9 +585,7 @@
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) return null;
       return await res.json();
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   }
 
   async function load(silent = false) {
@@ -699,8 +598,8 @@
     const merged = mergeDocs(mainDoc, liveDoc);
     if (!merged || !merged.markets) {
       if (!silent) {
-        $("cards").innerHTML = '<p class="err">讀取 Gamma 資料失敗，請稍後重新整理。</p>';
-        $("meta").textContent = "資料載入失敗，請稍後重新整理。";
+        $("cards").innerHTML = '<p class="err">讀取失敗，請稍後重試。</p>';
+        $("meta").textContent = "載入失敗";
       }
       return;
     }
@@ -712,11 +611,10 @@
     const ageH = newest ? (Date.now() - newest) / 3600000 : 0;
     if (ageH > 80) {
       st.hidden = false;
-      st.textContent = `資料已約 ${Math.round(ageH)} 小時沒有更新，以下數字可能不是最新，請留意各卡片上的日期。`;
+      st.textContent = `資料已約 ${Math.round(ageH)} 小時未更新，請留意各卡片日期。`;
     } else { st.hidden = true; }
     const tStr = fmtTaipei(DATA.generated_at);
-    const anyLive = avail.some(k => DATA.markets[k].is_live);
-    $("meta").textContent = `涵蓋台股臺指選擇權（TXO）與美股標普500（SPX）、納指100（NDX）。最近更新：${tStr ? tStr + "（台北時間）" : "–"}${anyLive ? "・盤中每 15 分鐘自動更新" : "・收盤版（開盤時自動切換盤中即時更新）"}。`;
+    $("meta").textContent = tStr ? `更新 ${tStr}` : "";
     renderCards();
     renderTabs();
     renderDetail();
