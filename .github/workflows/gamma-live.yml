@@ -5,7 +5,7 @@ name: Gamma live (US futures & RTH)
 # - 推送至輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -59,6 +59,7 @@ jobs:
           fetch-depth: 1
 
       - name: Merge baseline (main EOD + gamma-live)
+        id: baseline
         if: steps.gate.outputs.us == 'true'
         run: |
           mkdir -p out
@@ -67,7 +68,7 @@ jobs:
             git show FETCH_HEAD:latest.json > out/live.json 2>/dev/null || true
           fi
           python3 - <<'PY'
-          import json
+          import datetime as dt, json, os
           from pathlib import Path
 
           main_doc = json.loads(Path("out/main.json").read_text(encoding="utf-8"))
@@ -77,12 +78,31 @@ jobs:
           except Exception:
               live_doc = {}
 
+          # 每 5 分鐘排程抗掉單，但距上次成功更新未滿 12 分鐘即略過（手動觸發不略過）
+          evt = os.environ.get("GITHUB_EVENT_NAME", "")
+          skip = False
+          t_live_doc = live_doc.get("generated_at") or ""
+          if evt != "workflow_dispatch" and t_live_doc:
+              try:
+                  last_dt = dt.datetime.fromisoformat(t_live_doc.replace("Z", "+00:00"))
+                  age_sec = (dt.datetime.now(dt.timezone.utc) - last_dt).total_seconds()
+                  if 0 <= age_sec < 720:
+                      skip = True
+                      print(f"cooldown: last live update was {int(age_sec)}s ago (<720s), skip")
+              except Exception:
+                  pass
+          out = os.environ.get("GITHUB_OUTPUT")
+          if out:
+              with open(out, "a") as f:
+                  f.write(f"skip={str(skip).lower()}\n")
+          if skip:
+              raise SystemExit(0)
+
           merged = {
               "markets": {k: v for k, v in (main_doc.get("markets") or {}).items() if k in ("spx", "ndx")},
               "history": {k: v for k, v in (main_doc.get("history") or {}).items() if k in ("spx", "ndx")},
           }
           t_main_doc = main_doc.get("generated_at") or ""
-          t_live_doc = live_doc.get("generated_at") or ""
           for k in ("spx", "ndx"):
               lm = (live_doc.get("markets") or {}).get(k)
               if not lm:
@@ -111,11 +131,11 @@ jobs:
           PY
 
       - name: Compute live Gamma (SPX / NDX)
-        if: steps.gate.outputs.us == 'true'
+        if: steps.gate.outputs.us == 'true' && steps.baseline.outputs.skip != 'true'
         run: python3 scripts/gamma_fetch.py --us-live --in out/prev.json --out out/latest.json
 
       - name: Publish to gamma-live branch
-        if: steps.gate.outputs.us == 'true'
+        if: steps.gate.outputs.us == 'true' && steps.baseline.outputs.skip != 'true'
         run: |
           set -euo pipefail
           [ -s out/latest.json ] || exit 0
