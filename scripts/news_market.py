@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -31,11 +32,17 @@ ECO_ZH = [
     ("FOMC Press Conference", "FOMC 記者會"),
     ("FOMC Meeting Minutes", "FOMC 會議紀要"),
     ("Core CPI m/m", "核心 CPI 月率"),
+    ("Core CPI y/y", "核心 CPI 年率"),
     ("CPI m/m", "CPI 月率"),
     ("CPI y/y", "CPI 年率"),
     ("Core PCE Price Index m/m", "核心 PCE 月率"),
+    ("Core PCE Price Index y/y", "核心 PCE 年率"),
+    ("PCE Price Index m/m", "PCE 月率"),
+    ("PCE Price Index y/y", "PCE 年率"),
     ("Core PPI m/m", "核心 PPI 月率"),
+    ("Core PPI y/y", "核心 PPI 年率"),
     ("PPI m/m", "PPI 月率"),
+    ("PPI y/y", "PPI 年率"),
     ("Non-Farm Employment Change", "非農就業人數"),
     ("Unemployment Rate", "失業率"),
     ("Unemployment Claims", "初領失業金人數"),
@@ -114,6 +121,17 @@ def fetch_world(prev_world: list | None = None) -> tuple[list, bool]:
     return out, changed
 
 
+FED_NAMES = {"Waller": "沃勒", "Bowman": "鮑曼", "Williams": "威廉斯", "Jefferson": "傑佛遜", "Barr": "巴爾",
+             "Cook": "庫克", "Logan": "洛根", "Goolsbee": "古爾斯比", "Daly": "戴利", "Hammack": "哈瑪克",
+             "Musalem": "穆薩萊姆", "Kashkari": "卡什卡利", "Schmid": "施密德", "Bostic": "博斯蒂克",
+             "Miran": "米蘭", "Paulson": "保爾森", "Collins": "柯林斯", "Barkin": "巴爾金", "Harker": "哈克",
+             "Powell": "鮑爾", "Warsh": "沃許", "Bessent": "貝森特", "Hassett": "哈塞特"}
+ROLE_ZH = [("FOMC Member", "FOMC 委員"), ("Fed Vice Chair for Supervision", "聯準會監管副主席"),
+           ("Fed Vice Chair", "聯準會副主席"), ("Fed Chair", "聯準會主席"), ("Fed Governor", "聯準會理事"),
+           ("Treasury Sec", "美財長"), ("President", "總統")]
+SPEAKS_RE = re.compile(r"^(.*?)\s*Speaks$", re.I)
+
+
 def _eco_zh(title: str) -> str:
     for en, zh in ECO_ZH:
         if title.lower() == en.lower():
@@ -122,6 +140,15 @@ def _eco_zh(title: str) -> str:
     for en, zh in ECO_ZH:
         if en.lower() in t.lower():
             return f"{zh}（{title}）"
+    m = SPEAKS_RE.match(title)                 # 對照表沒列到的官員發言：「FOMC Member Waller Speaks」→「FOMC 委員 沃勒 談話」
+    if m:
+        who = m.group(1)
+        for en, zh in ROLE_ZH:
+            if who.startswith(en):
+                who = zh + who[len(en):]
+                break
+        who = " ".join(FED_NAMES.get(w, w) for w in who.split())
+        return f"{who} 談話"
     return title
 
 

@@ -46,6 +46,37 @@ def tw_terms(z: str) -> str:
     return z
 
 
+# 機器翻譯容易亂翻的公司／產品名（例：Anthropic → Anthrotic、人為因素）：
+# 翻譯前換成佔位符 ZQX1、ZQX2…（實測 Google 翻譯會原樣保留），翻完再換回右側的寫法。
+PROTECT = [("Anthropic", "Anthropic"), ("OpenAI", "OpenAI"), ("Claude", "Claude"), ("xAI", "xAI"),
+           ("SpaceX", "SpaceX"), ("Palantir", "Palantir"), ("CoreWeave", "CoreWeave"),
+           ("Perplexity", "Perplexity"), ("Robinhood", "Robinhood"), ("Coinbase", "Coinbase"),
+           ("Nvidia", "輝達"), ("NVIDIA", "輝達"), ("TSMC", "台積電")]
+PROTECT_RE = [(re.compile(r"\b%s\b" % re.escape(en)), zh) for en, zh in PROTECT]
+TOKEN_RE = re.compile(r"ZQX(\d+)")
+
+
+def protect(text: str):
+    """回傳 (換成佔位符的文字, 佔位符對照表)。"""
+    names = []
+    for rx, zh in PROTECT_RE:
+        def sub(_m, zh=zh):
+            names.append(zh)
+            return f"ZQX{len(names)}"
+        text = rx.sub(sub, text)
+    return text, names
+
+
+def restore(z: str, names: list) -> str:
+    return TOKEN_RE.sub(lambda m: names[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(names) else m.group(0), z)
+
+
+def cache_ok(text: str, z: str) -> bool:
+    """舊快取若是在加入名稱保護前翻的（譯文裡缺了該保留的名稱），視為無效重翻。"""
+    _, names = protect(text)
+    return all(n in z for n in names)
+
+
 def key_of(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
@@ -86,16 +117,17 @@ class Translator:
         return (z or "").strip() or None
 
     def one(self, text: str):
+        src, names = protect(text)
         for name, url in ENDPOINTS:
             if name in self.dead or time.time() > self.deadline:
                 continue
             try:
-                z = self._call(name, url, text)
+                z = self._call(name, url, src)
                 if z:
                     if self.cc_s2t and self.cc_t2s and CJK.search(z) and self.cc_t2s.convert(z) == z:
                         z = self.cc_s2t.convert(z)      # 沒有任何繁體專用字 → 多半是簡體 → 轉繁體
                     time.sleep(PER_CALL_DELAY)
-                    return tw_terms(z)
+                    return restore(tw_terms(z), names)
             except Exception as e:
                 with self.lock:
                     self.fails[name] = self.fails.get(name, 0) + 1
@@ -111,6 +143,9 @@ def translate_items(items: list, cache: dict, now: float, tr: Translator) -> dic
     for it in items:                                   # items 已依時間新→舊
         if it.get("lang") != "en":
             continue
+        for f, src in (("tz", "title"), ("sz", "sum")):
+            if it.get(f) and it.get(src) and not cache_ok(it[src], it[f]):
+                it.pop(f)                              # 加入名稱保護前的錯譯 → 重翻
         if it.get("title") and not it.get("tz"):
             need.append((it, "tz", it["title"]))
         if it.get("sum") and not it.get("sz"):
@@ -119,7 +154,7 @@ def translate_items(items: list, cache: dict, now: float, tr: Translator) -> dic
     todo = {}                                          # key -> text（同一段文字只翻一次）
     for it, field, text in need:
         k = key_of(text)
-        if k in cache:
+        if k in cache and cache_ok(text, cache[k]["z"]):
             it[field] = cache[k]["z"]
             stats["cached"] += 1
         elif k not in todo:
@@ -139,6 +174,6 @@ def translate_items(items: list, cache: dict, now: float, tr: Translator) -> dic
                 stats["failed"] += 1
         for it, field, text in need:
             k = key_of(text)
-            if not it.get(field) and k in cache:
+            if not it.get(field) and k in cache and cache_ok(text, cache[k]["z"]):
                 it[field] = cache[k]["z"]
     return stats

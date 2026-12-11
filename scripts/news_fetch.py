@@ -329,6 +329,13 @@ def main() -> int:
     have_ids = {x["id"] for x in prev_items}
     prev_ids = set(have_ids)
     kept = list(prev_items)
+    if cc and cc_t2s:
+        for it in kept:
+            t0 = it.get("title") or ""
+            if it.get("lang") != "en" and cc_t2s.convert(t0) == t0 and cc.convert(t0) != t0:
+                it["title"] = ntr.tw_terms(cc.convert(t0))
+                if it.get("sum"):
+                    it["sum"] = ntr.tw_terms(cc.convert(it["sum"]))
     gk = [(x["t"], grams(x["title"]), norm_key(x["title"])) for x in kept]
 
     cand = [x for x in fresh if cutoff <= x["t"] <= now + 600]
@@ -340,7 +347,8 @@ def main() -> int:
             continue
         title = x["title"]
         summ = trim_summary(x["desc"], title)
-        if x["lang"] == "zs" and cc:
+        if cc and (x["lang"] == "zs" or (cc_t2s and cc_t2s.convert(title) == title and cc.convert(title) != title)):
+            # zs 來源一律轉；標成繁體的來源（如 Google 新聞轉載的 TradingView 稿）若標題沒有任何繁體專用字、且轉繁會變 → 判定為簡體
             title = ntr.tw_terms(cc.convert(title))
             summ = ntr.tw_terms(cc.convert(summ)) if summ else ""
         x2 = dict(title=title, sum=summ, opts=x["opts"])
