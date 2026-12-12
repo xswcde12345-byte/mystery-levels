@@ -46,21 +46,21 @@ def http(url, timeout=60, tries=3):
 
 
 def yahoo(sym, adj=False):
-    out = {}
-    for q in ("period1=0&period2=%d" % (time.time() + 86400), "range=1mo"):
-        for host in ("query1", "query2"):
-            t = http(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?{q}&interval=1d&events=div%7Csplit")
-            try:
-                j = json.loads(t)["chart"]["result"][0]
-            except Exception:
-                continue
-            off = j["meta"].get("gmtoffset", 0)
-            cl = j["indicators"]["adjclose"][0]["adjclose"] if adj else j["indicators"]["quote"][0]["close"]
-            for ts, c in zip(j["timestamp"], cl):
-                if c is not None:
-                    out[dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).date().isoformat()] = float(c)
-            break
-    return out
+    q = "period1=0&period2=%d" % (time.time() + 86400)
+    for host in ("query1", "query2"):
+        out = {}
+        t = http(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?{q}&interval=1d&events=div%7Csplit")
+        try:
+            j = json.loads(t)["chart"]["result"][0]
+        except Exception:
+            continue
+        cl = j["indicators"]["adjclose"][0]["adjclose"] if adj else j["indicators"]["quote"][0]["close"]
+        for ts, c in zip(j["timestamp"], cl):
+            if c is not None:
+                out[dt.datetime.fromtimestamp(ts, tz=uc.NY).date().isoformat()] = float(c)
+        if out:
+            return out
+    return {}
 
 
 def cboe(name):
@@ -196,9 +196,9 @@ def main():
         refs = [
             dict(key="vxn", name="那斯達克 100 波動率(VXN)", desc="科技股版的 VIX；費半沒有自己的波動率指數，放這裡參考", unit="pt", dec=2, values=vxa),
             dict(key="nrv", name="那斯達克實際波動(近 20 日，年化)", desc="那斯達克綜合指數每天漲跌幅的標準差換成年化", unit="%", dec=1, values=F.realized_vol(ix)),
-            dict(key="ndd", name="那斯達克離近一年高點", desc="收盤比近 252 個交易日的最高收盤低幾 %", unit="%", dec=1, values=F.off_high(ix)),
+            dict(key="ndd", name="那斯達克離近一年高點", desc="收盤比近 252 個交易日的最高收盤低幾 %", unit="%", dec=1, values=F.off_high(ix), sign=-1),
             dict(key="vxnvix", name="VXN − VIX", desc="正數越大 = 科技股的保險費比整個大盤貴越多", unit="pt", dec=1, values=vxa - vxx),
-            dict(key="rel", name="費半比標普 500(近 20 日)", desc="費半近 20 日漲跌幅減標普 500 的；負 = 半導體比大盤弱", unit="%", dec=1, values=F.change(c, 20) - F.change(spx, 20)),
+            dict(key="rel", name="費半比標普 500(近 20 日)", desc="費半近 20 日漲跌幅減標普 500 的；負 = 半導體比大盤弱", unit="%", dec=1, values=F.change(c, 20) - F.change(spx, 20), sign=-1),
         ]
         res["sox"] = F.market_json("sox", "費半恐慌度", "費半指數", d, c, comps, refs, asof_note="美東收盤", stats_from="1996-01-01")
     os.makedirs(OUT, exist_ok=True)

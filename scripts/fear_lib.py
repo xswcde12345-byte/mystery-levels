@@ -197,7 +197,7 @@ def market_json(key, name, index_name, dates, close, comps, refs=(), asof_note="
         c["pct"] = rolling_pct(v * c.get("sign", 1))
         pcts.append(c["pct"])
     for c in refs:
-        c["pct"] = rolling_pct(np.asarray(c["values"], dtype=float))
+        c["pct"] = rolling_pct(np.asarray(c["values"], dtype=float) * c.get("sign", 1))
     score = combine(pcts)
     valid = [i for i in range(n) if not np.isnan(score[i])]
     if not valid:

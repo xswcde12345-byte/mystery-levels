@@ -222,6 +222,7 @@ const MK = [
 const D = {};
 let cur = (location.hash || '').replace('#','');
 let range = '3y';
+let showTrend = true;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const md = d => { const [y,m,dd] = d.split('-'); return `${+m}/${+dd}`; };
@@ -335,14 +336,40 @@ function select(k) {
     <td>${sgn(e.r20,1,'%')}</td><td>${sgn(e.r60,1,'%')}</td><td>${sgn(e.r120,1,'%')}</td></tr>`).join('') : '<tr><td colspan="7" class="na">這段期間沒有</td></tr>');
   chart();
 }
+function calMA(msArr, vals, calDays) {
+  const win = calDays * 86400000;
+  const out = new Array(vals.length).fill(null);
+  let j = 0, sum = 0, cnt = 0;
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
+    if (v > 0 || v === 0) { sum += v; cnt++; }
+    while (j < i && (msArr[i] - msArr[j]) > win) {
+      const ov = vals[j];
+      if (ov > 0 || ov === 0) { sum -= ov; cnt--; }
+      j++;
+    }
+    if (cnt >= 2 && (msArr[i] - msArr[0]) >= win * 0.5) out[i] = sum / cnt;
+  }
+  return out;
+}
 function chart() {
   const j = D[cur]; const H = j.hist; const n = H.d.length;
   const last = H.d[n-1];
-  const cut = {'1y':1,'3y':3,'5y':5}[range];
+  const histMs = H.d.map(s => Date.parse(s));
   let i0 = 0;
-  if (cut) { const t = new Date(last); t.setFullYear(t.getFullYear() - cut); const s = t.toISOString().slice(0,10); i0 = H.d.findIndex(d => d >= s); if (i0 < 0) i0 = 0; }
+  if (range === '3m') {
+    const t = new Date(last); t.setMonth(t.getMonth() - 3);
+    const s = t.toISOString().slice(0,10); i0 = H.d.findIndex(d => d >= s); if (i0 < 0) i0 = 0;
+  } else {
+    const cut = {'1y':1,'3y':3,'5y':5}[range];
+    if (cut) { const t = new Date(last); t.setFullYear(t.getFullYear() - cut); const s = t.toISOString().slice(0,10); i0 = H.d.findIndex(d => d >= s); if (i0 < 0) i0 = 0; }
+  }
   const fng = isFng(j);
-  const d = H.d.slice(i0), sc = H.score.slice(i0), cl = H.close.slice(i0); const m = d.length;
+  const fullClMa = calMA(histMs, H.close.map(v => v > 0 ? v : NaN), 280);
+  const fullScMa = calMA(histMs, H.score, 28);
+  const d = H.d.slice(i0), sc = H.score.slice(i0), cl = H.close.slice(i0);
+  const clMa = fullClMa.slice(i0), scMa = fullScMa.slice(i0);
+  const m = d.length;
   const W = 1000, H1 = 250, H2 = 130, G = 26, PL = 56, PR = 12, PT = 10;
   const X = i => PL + (m <= 1 ? 0 : i / (m - 1) * (W - PL - PR));
   const lc = cl.map(v => (v > 0 ? Math.log(v) : NaN)).filter(v => !isNaN(v));
@@ -364,6 +391,10 @@ function chart() {
     const step = (() => { const r = Math.exp(hi) - Math.exp(lo); const raw = r / 4; const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); return [1,2,2.5,5,10].map(k=>k*p).find(k => r / k <= 5) || p*10; })();
     for (let v = Math.ceil(Math.exp(lo)/step)*step; v <= Math.exp(hi); v += step) { const y = Y1(v); s += `<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".1"/><text x="${PL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".6">${v.toLocaleString()}</text>`; }
     s += `<path d="${cl.reduce((acc,v,i)=>{ if (!(v>0)) return acc; return acc + (acc?'L':'M') + X(i).toFixed(1)+','+Y1(v).toFixed(1); },'')}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+    if (showTrend) {
+      const maPath = clMa.reduce((acc,v,i)=>{ if (!(v>0)) return acc; return acc + (acc?'L':'M') + X(i).toFixed(1)+','+Y1(v).toFixed(1); },'');
+      if (maPath) s += `<path d="${maPath}" fill="none" stroke="#1d6fa5" stroke-width="1.6" stroke-dasharray="5 3" stroke-opacity=".85"/>`;
+    }
     j.episodes.forEach(e => { const i = d.indexOf(e.date); if (i >= 0 && cl[i] > 0) s += `<circle cx="${X(i)}" cy="${Y1(cl[i])}" r="4.5" fill="#c62828" stroke="#fff" stroke-width="1"/>`; });
   }
   // score panel
@@ -371,7 +402,12 @@ function chart() {
   const ticks = fng ? [0,25,50,75,100] : [0,25,50,75,90,100];
   bands.forEach(([a,b]) => s += `<rect x="${PL}" y="${Y2(b)}" width="${W-PL-PR}" height="${Y2(a)-Y2(b)}" fill="${BCOL[bOf((a+b)/2)]}" fill-opacity=".08"/>`);
   ticks.forEach(v => s += `<text x="${PL-6}" y="${Y2(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${v}</text>`);
-  for (let i = 1; i < m; i++) s += `<line x1="${X(i-1).toFixed(1)}" y1="${Y2(sc[i-1]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y2(sc[i]).toFixed(1)}" stroke="${BCOL[bOf(sc[i])]}" stroke-width="1.6"/>`;
+  const scOp = showTrend ? ' stroke-opacity=".42"' : '';
+  for (let i = 1; i < m; i++) s += `<line x1="${X(i-1).toFixed(1)}" y1="${Y2(sc[i-1]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y2(sc[i]).toFixed(1)}" stroke="${BCOL[bOf(sc[i])]}" stroke-width="1.5"${scOp}/>`;
+  if (showTrend) {
+    const trPath = scMa.reduce((acc,v,i)=>{ if (v == null) return acc; return acc + (acc?'L':'M') + X(i).toFixed(1)+','+Y2(v).toFixed(1); },'');
+    if (trPath) s += `<path d="${trPath}" fill="none" stroke="#1d6fa5" stroke-width="2.2"/>`;
+  }
   // x labels
   const yrs = []; let py = '';
   d.forEach((x, i) => { const key = (m > 600 ? x.slice(0,4) : x.slice(0,7)); if (key !== py) { py = key; yrs.push([i, key]); } });
@@ -383,11 +419,20 @@ function chart() {
   const c0 = cl.find(v => v > 0), c1 = [...cl].reverse().find(v => v > 0);
   const chg = (c0 && c1) ? ((c1/c0-1)*100) : null;
   const nEp = j.episodes.filter(e => e.date >= d[0]).length;
-  $('rng').innerHTML = ['1y','3y','5y','all'].map(r => `<button type="button" data-r="${r}" aria-pressed="${r===range}">${{'1y':'1 年','3y':'3 年','5y':'5 年','all':'全部'}[r]}</button>`).join('') +
-    `<span class="sum">${ymd(d[0]).slice(0,7)} 起：${esc(j.index_name)} ${sgn(chg,1,'%')} · ${fng?'極度恐懼':'極度恐慌'} ${nEp} 次 · 現在 ${j.score} ${j.band}</span>`;
-  document.querySelectorAll('#rng button').forEach(b => b.onclick = () => { range = b.dataset.r; chart(); });
+  const trNow = fullScMa[n - 1], trPrev = fullScMa[Math.max(0, n - 6)];
+  let trNote = '';
+  if (trNow != null && trPrev != null) {
+    const diff = trNow - trPrev;
+    const hotUp = fng ? diff < -1 : diff > 1;
+    const hotDn = fng ? diff > 1 : diff < -1;
+    trNote = hotUp ? ` · 趨勢 ↑升溫(${Math.round(trNow)})` : hotDn ? ` · 趨勢 ↓降溫(${Math.round(trNow)})` : ` · 趨勢 持平(${Math.round(trNow)})`;
+  }
+  $('rng').innerHTML = ['3m','1y','3y','5y','all'].map(r => `<button type="button" data-r="${r}" aria-pressed="${r===range}">${{'3m':'3 個月','1y':'1 年','3y':'3 年','5y':'5 年','all':'全部'}[r]}</button>`).join('') +
+    `<button type="button" id="tr-btn" aria-pressed="${showTrend}">趨勢線</button>` +
+    `<span class="sum">${ymd(d[0]).slice(0,7)} 起：${esc(j.index_name)} ${sgn(chg,1,'%')} · ${fng?'極度恐懼':'極度恐慌'} ${nEp} 次 · 現在 ${j.score} ${j.band}${trNote}</span>`;
+  document.querySelectorAll('#rng button[data-r]').forEach(b => b.onclick = () => { range = b.dataset.r; chart(); });
+  $('tr-btn').onclick = () => { showTrend = !showTrend; chart(); };
   const svg = $('chart').querySelector('svg'), tip = $('tip'), cx = $('cx');
-  const histMs = j.hist.d.map(s => Date.parse(s));
   const hideTip = () => { tip.style.display = 'none'; cx.setAttribute('visibility', 'hidden'); };
   const move = ev => {
     const r = svg.getBoundingClientRect(); const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
@@ -403,7 +448,8 @@ function chart() {
       return sgn((j.hist.close[t] / cl[i] - 1) * 100, 1, '%');
     };
     const bd = bOf(sc[i]);
-    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i] > 0 ? cl[i].toLocaleString() : '–'}<br>${fng?'指數':'恐慌度'} <b class="b-${bd}">${Math.round(sc[i])}</b> ${bd}<br>之後 60 天 ${fCal(84)}`;
+    const trLine = (showTrend && scMa[i] != null) ? `<br>20日趨勢 <b>${Math.round(scMa[i])}</b>` : '';
+    tip.innerHTML = `<b>${ymd(d[i])}</b><br>${esc(j.index_name)} ${cl[i] > 0 ? cl[i].toLocaleString() : '–'}<br>${fng?'指數':'恐慌度'} <b class="b-${bd}">${Math.round(sc[i])}</b> ${bd}${trLine}<br>之後 60 天 ${fCal(84)}`;
     tip.style.display = 'block';
     const tw = tip.offsetWidth || 170;
     const tx = X(i) / W * r.width;
