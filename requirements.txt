@@ -1,0 +1,5 @@
+# 機構槓桿與全球半導體連動儀表板（scripts/update_macro_data.py）使用
+# 其他 workflow 各自安裝依賴（update.yml / intraday.yml / news.yml），並不讀取這個檔案。
+yfinance>=0.2.40
+requests>=2.31
+pandas>=2.0

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121614">
+  <meta name="description" content="機構槓桿（高盛／摩根大通手動輸入）、CFTC 槓桿基金期貨多空部位、台韓美半導體與大盤連動對照。僅供個人參考，非投資建議。">
+  <title>機構槓桿與全球半導體連動儀表板｜神秘指標</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+      --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0; --warn-bg: #3d3014; --warn: #f4ca76;
+      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26); --radius: 14px;
+      --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.7; font-size: 16px; letter-spacing: .015em; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); transition: border-color .15s, background .15s; }
+    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #0f201b; pointer-events: none; }
+    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
+    h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: 0 0 8px; }
+    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 6px; font-weight: 700; }
+    @media (max-width: 480px) { h1 { font-size: 1.4rem; } }
+    .meta { color: var(--muted); font-size: .92rem; line-height: 1.65; }
+    .card { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .kpi { padding: 14px 16px; }
+    .kpi .lab { color: var(--muted); font-size: .86rem; line-height: 1.4; }
+    .kpi .val { font-size: 1.9rem; font-weight: 750; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { color: var(--ink-soft); font-size: .9rem; margin-top: 2px; }
+    .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .8rem; font-weight: 650; background: var(--accent-soft); color: var(--accent); }
+    .btn { font: inherit; font-size: .92rem; font-weight: 650; color: var(--accent); background: var(--bg-elev); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .btn.on { background: var(--accent); border-color: var(--accent); color: #0f201b; }
+    .chart { width: 100%; height: 380px; }
+    @media (max-width: 600px) { .chart { height: 340px; } }
+    .note { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 8px 12px; font-size: .88rem; line-height: 1.6; }
+    .up { color: var(--up); } .down { color: var(--down); }
+    .idx { padding: 12px 14px; cursor: pointer; border-left: 4px solid var(--c, var(--accent)); transition: opacity .15s; }
+    .idx.off { opacity: .4; }
+    .idx .nm { color: var(--muted); font-size: .84rem; }
+    .idx .px { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .idx .ch { font-size: .95rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .err { color: var(--warn); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <nav class="sitenav" aria-label="網站導覽">
+        <a href="./">點位速查</a>
+        <a href="picks.html">選股回查</a>
+        <a href="fear.html">恐慌指數</a>
+        <a href="news.html">快訊</a>
+        <a href="gamma.html">Gamma</a>
+        <a href="macro.html" aria-current="page">機構槓桿</a>
+      </nav>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1>機構槓桿與全球半導體連動儀表板</h1>
+          <p class="meta" id="meta">讀取資料中…</p>
+        </div>
+        <a class="btn" href="./">← 返回首頁</a>
+      </div>
+    </header>
+
+    <!-- 1. KPI -->
+    <section class="mt-5" aria-labelledby="h-kpi">
+      <h2 id="h-kpi" class="sr-only">投行槓桿指標</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="kpis"></div>
+      <p class="meta mt-2" id="kpi-note">以上為手動輸入，數字來自投行報告摘要，並非自動抓取。</p>
+    </section>
+
+    <!-- 2. CFTC -->
+    <section class="card mt-6 p-4 sm:p-5" aria-labelledby="h-cftc">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="h-cftc">機構多空槓桿替代指標：CFTC 槓桿基金（每週）</h2>
+          <p class="meta">資料：CFTC TFF 期貨週報（Leveraged Funds）。左軸＝淨部位（多－空），右軸＝總部位（多＋空，觀察多空總槓桿的緊繃度）。單位：口。</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="cftc-ctl">
+          <span class="flex gap-2" id="mkt-btns"></span>
+          <span class="flex gap-2" id="rng-btns"></span>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3" id="cftc-stats"></div>
+      <div id="cftc-chart" class="chart mt-2" role="img" aria-label="CFTC 槓桿基金淨部位與總部位折線圖"></div>
+      <p class="meta" id="cftc-note"></p>
+    </section>
+
+    <!-- 3. Indices -->
+    <section class="card mt-6 p-4 sm:p-5" aria-labelledby="h-idx">
+      <h2 id="h-idx">台、韓、美半導體與大盤同步對照（每日）</h2>
+      <p class="meta">近 1 年日線收盤，各自以區間第一個交易日為 0% 換算累計漲跌幅；各市場假日不同，圖上以前一交易日收盤價延續。點下方卡片或圖例可開關指數。</p>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3" id="idx-cards"></div>
+      <div id="idx-chart" class="chart mt-3" role="img" aria-label="全球指數累計漲跌幅對照圖"></div>
+      <p class="meta" id="idx-note"></p>
+    </section>
+
+    <p class="meta mt-6">僅供個人研究參考，非投資建議。CFTC 週報為每週二持倉、週五公布；指數資料來自 Yahoo Finance。資料由 GitHub Actions 於台北時間週二至週六 07:00 自動更新。</p>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var COLORS = { "^SOX": "#ff9f43", "^KS11": "#5dade2", "^TWII": "#94d8c8", "^GSPC": "#d7bde2" };
+  var TXT = "#d5dfd9", GRID = "#2e3832";
+  var D = null, PB = null;
+  var state = { mkt: "ES", rng: 52 };
+  var cftcChart = null, idxChart = null;
+  var hidden = {};
+
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
+  function sgn(n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(Math.round(n)).toLocaleString("en-US"); }
+  function pct(n, d) { d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d) + "%"; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function getJSON(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(url + " HTTP " + r.status); return r.json(); });
+  }
+
+  // ---------- KPI ----------
+  function renderKPI(pb) {
+    var g = pb.gs_net_leverage, j = pb.jpm_gross_leverage, l = pb.long_short;
+    var cards = [
+      '<div class="card kpi"><div class="lab">' + esc(g.label) + '</div><div class="val">' + esc(g.value_pct) + '%</div><div class="sub"><span class="pill">' + esc(g.percentile_label) + " " + esc(g.percentile_pct) + '%</span></div></div>',
+      '<div class="card kpi"><div class="lab">' + esc(j.label) + '</div><div class="val">' + esc(j.value_pct) + '%</div><div class="sub"><span class="pill">' + esc(j.percentile_label) + " " + esc(j.percentile_pct) + '%</span></div></div>',
+      '<div class="card kpi"><div class="lab">多空拆解 (Long vs Short)</div><div class="val"><span class="up">' + esc(l.long_pct) + '%</span> <span class="meta">/</span> <span class="down">' + esc(l.short_pct) + '%</span></div><div class="sub">多頭 ' + esc(l.long_pct) + '% ／ 空頭 ' + esc(l.short_pct) + '%（約略）</div></div>',
+      '<div class="card kpi"><div class="lab">更新日期</div><div class="val" style="font-size:1.5rem">' + esc(pb.updated) + '</div><div class="sub">手動維護</div></div>'
+    ];
+    $("kpis").innerHTML = cards.join("");
+    if (pb.source_note) $("kpi-note").textContent = pb.source_note + "（編輯 data/manual_pb_data.json 即可更新）";
+  }
+
+  // ---------- CFTC ----------
+  function btns(el, items, cur, cb) {
+    el.innerHTML = items.map(function (it) {
+      return '<button type="button" class="btn' + (it.v === cur ? " on" : "") + '" data-v="' + it.v + '">' + it.t + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(el.querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function () { cb(b.getAttribute("data-v")); });
+    });
+  }
+  function renderCftcCtl() {
+    var mk = D.cftc && D.cftc.markets ? Object.keys(D.cftc.markets) : [];
+    btns($("mkt-btns"), mk.map(function (k) { return { v: k, t: k === "ES" ? "ES 標普" : k === "NQ" ? "NQ 那指" : k }; }), state.mkt, function (v) { state.mkt = v; renderCftcCtl(); renderCftc(); });
+    btns($("rng-btns"), [{ v: "52", t: "近 1 年" }, { v: "156", t: "近 3 年" }], String(state.rng), function (v) { state.rng = +v; renderCftcCtl(); renderCftc(); });
+  }
+  function renderCftc() {
+    var m = D.cftc && D.cftc.markets && D.cftc.markets[state.mkt];
+    if (!m || !m.rows || !m.rows.length) { $("cftc-chart").innerHTML = '<p class="err p-4">暫無 CFTC 資料。</p>'; return; }
+    var rows = m.rows.slice(-state.rng), last = m.rows[m.rows.length - 1], prev = m.rows[m.rows.length - 2];
+    var dN = prev ? last.net - prev.net : 0, dG = prev ? last.gross - prev.gross : 0;
+    $("cftc-stats").innerHTML = [
+      ["淨部位 (L−S)", sgn(last.net), "較前週 " + sgn(dN), last.net >= 0 ? "up" : "down"],
+      ["總部位 (L+S)", fmt(last.gross), "較前週 " + sgn(dG), ""],
+      ["多 / 空", fmt(last.long) + " / " + fmt(last.short), "槓桿基金口數", ""],
+      ["報告日", last.d, m.name + "（" + m.code + "）", ""]
+    ].map(function (c) {
+      return '<div class="card kpi" style="padding:10px 12px"><div class="lab">' + c[0] + '</div><div class="font-bold tabular-nums ' + c[3] + '" style="font-size:1.2rem">' + c[1] + '</div><div class="sub" style="font-size:.8rem">' + c[2] + "</div></div>";
+    }).join("");
+    $("cftc-note").textContent = "槓桿基金（避險基金／CTA）在股指期貨長期淨空，部分來自與現貨 ETF／基差交易的對沖，並不等於看空；請看「變化方向」與總部位的高低位置。市場：" + m.name + "（cftc_contract_market_code = " + m.code + "），資料至 " + last.d + "。";
+    if (!cftcChart) cftcChart = echarts.init($("cftc-chart"), null, { renderer: "canvas" });
+    cftcChart.setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT },
+      animation: false,
+      grid: { left: 8, right: 8, top: 56, bottom: 36, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT }, data: ["淨部位 (L−S)", "總部位 (L+S)"] },
+      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" },
+        valueFormatter: function (v) { return fmt(v) + " 口"; } },
+      xAxis: { type: "category", data: rows.map(function (r) { return r.d; }), axisLine: { lineStyle: { color: GRID } }, axisLabel: { color: TXT, hideOverlap: true } },
+      yAxis: [
+        { type: "value", name: "淨部位", scale: true, nameTextStyle: { color: "#94d8c8" }, axisLabel: { color: "#94d8c8", formatter: function (v) { return Math.abs(v) >= 1000 ? (v / 1000) + "k" : v; } }, splitLine: { lineStyle: { color: GRID } } },
+        { type: "value", name: "總部位", scale: true, nameTextStyle: { color: "#ff9f43" }, axisLabel: { color: "#ff9f43", formatter: function (v) { return Math.abs(v) >= 1000 ? (v / 1000) + "k" : v; } }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "淨部位 (L−S)", type: "line", yAxisIndex: 0, showSymbol: false, smooth: false, lineStyle: { width: 2.2, color: "#94d8c8" }, itemStyle: { color: "#94d8c8" }, data: rows.map(function (r) { return r.net; }),
+          markLine: { silent: true, symbol: "none", lineStyle: { color: "#7c8a84", type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } },
+        { name: "總部位 (L+S)", type: "line", yAxisIndex: 1, showSymbol: false, smooth: false, lineStyle: { width: 2.2, color: "#ff9f43" }, itemStyle: { color: "#ff9f43" }, data: rows.map(function (r) { return r.gross; }) }
+      ]
+    }, true);
+  }
+
+  // ---------- Indices ----------
+  function renderIdx() {
+    var S = D.indices && D.indices.symbols ? D.indices.symbols : {};
+    var syms = Object.keys(S);
+    if (!syms.length) { $("idx-chart").innerHTML = '<p class="err p-4">暫無指數資料。</p>'; return; }
+    $("idx-cards").innerHTML = syms.map(function (k) {
+      var s = S[k], up = s.change_pct >= 0;
+      return '<div class="card idx' + (hidden[k] ? " off" : "") + '" data-k="' + esc(k) + '" style="--c:' + (COLORS[k] || "#94d8c8") + '" role="button" tabindex="0">' +
+        '<div class="nm">' + esc(s.name) + " " + esc(k) + '</div><div class="px">' + s.last_close.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+        '<div class="ch ' + (up ? "up" : "down") + '">' + pct(s.change_pct) + ' <span class="meta">近 1 年</span></div><div class="nm">' + esc(s.last_date) + "</div></div>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".idx"), function (el) {
+      var tog = function () { var k = el.getAttribute("data-k"); hidden[k] = !hidden[k]; el.classList.toggle("off", !!hidden[k]); if (idxChart) idxChart.dispatchAction({ type: "legendToggleSelect", name: S[k].name }); };
+      el.addEventListener("click", tog);
+      el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } });
+    });
+    var set = {};
+    syms.forEach(function (k) { S[k].d.forEach(function (d) { set[d] = 1; }); });
+    var dates = Object.keys(set).sort();
+    var series = syms.map(function (k) {
+      var s = S[k], map = {}, base = s.c[0], cur = null;
+      s.d.forEach(function (d, i) { map[d] = s.c[i]; });
+      var data = dates.map(function (d) {
+        if (map[d] != null) cur = map[d];
+        return cur == null ? null : Math.round((cur / base - 1) * 10000) / 100;
+      });
+      return { name: s.name, type: "line", showSymbol: false, connectNulls: false, lineStyle: { width: 2, color: COLORS[k] }, itemStyle: { color: COLORS[k] }, data: data, emphasis: { focus: "series" } };
+    });
+    var sel = {};
+    syms.forEach(function (k) { sel[S[k].name] = !hidden[k]; });
+    if (!idxChart) {
+      idxChart = echarts.init($("idx-chart"), null, { renderer: "canvas" });
+      idxChart.on("legendselectchanged", function (e) {
+        syms.forEach(function (k) { hidden[k] = e.selected[S[k].name] === false; });
+        Array.prototype.forEach.call(document.querySelectorAll(".idx"), function (el) { el.classList.toggle("off", !!hidden[el.getAttribute("data-k")]); });
+      });
+    }
+    idxChart.setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 8, right: 12, top: 48, bottom: 56, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT }, selected: sel },
+      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" },
+        valueFormatter: function (v) { return v == null ? "—" : pct(v); } },
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: GRID, textStyle: { color: TXT } }],
+      xAxis: { type: "category", data: dates, axisLine: { lineStyle: { color: GRID } }, axisLabel: { color: TXT, hideOverlap: true } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}%" }, splitLine: { lineStyle: { color: GRID } } },
+      series: series
+    }, true);
+    $("idx-note").textContent = "資料至 " + dates[dates.length - 1] + "；各指數收盤時區不同（亞洲當日、美股次日台北清晨），比較轉折點時請留意相差一天。";
+  }
+
+  // ---------- boot ----------
+  function showErr(id, e) { var el = $(id); if (el) el.innerHTML = '<p class="err p-4">資料載入失敗：' + esc(e.message || e) + "</p>"; }
+  Promise.all([
+    getJSON("./data/manual_pb_data.json").then(function (pb) { PB = pb; renderKPI(pb); }).catch(function (e) { showErr("kpis", e); }),
+    getJSON("./data/macro_dashboard.json").then(function (d) {
+      D = d;
+      $("meta").textContent = "資料更新：" + (d.generated_at || "—") + "｜CFTC 週報 + 指數日線，GitHub Actions 自動更新";
+      renderCftcCtl(); renderCftc(); renderIdx();
+    }).catch(function (e) { $("meta").textContent = "資料載入失敗"; showErr("cftc-chart", e); showErr("idx-chart", e); })
+  ]);
+  window.addEventListener("resize", function () { if (cftcChart) cftcChart.resize(); if (idxChart) idxChart.resize(); });
+})();
+</script>
+</body>
+</html>
