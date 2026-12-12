@@ -407,6 +407,277 @@ def dive_alert(aucs: dict) -> dict:
     return {"fired": bool(hits), "hits": hits, "text": "買盤疲弱，長債易出現急跌波動"}
 
 
+# ---------------- 100 元分配（規則試算） ----------------
+ALLOC_BASE = {"short": 30, "mid": 30, "long": 40}
+ALLOC_MIN, ALLOC_MAX = 10, 70
+BUCKET_NAME = {"short": "短債", "mid": "中債", "long": "長債"}
+
+
+def _round_to_100(vals: dict) -> dict:
+    """最大餘數法：四捨五入成整數且總和恰為 100。"""
+    fl = {k: int(v) for k, v in vals.items()}
+    rem = 100 - sum(fl.values())
+    order = sorted(vals, key=lambda k: (-(vals[k] - fl[k]), k))
+    for k in order[:max(rem, 0)]:
+        fl[k] += 1
+    return fl
+
+
+def allocation(new: dict) -> dict | None:
+    """
+    基礎 短 30／中 30／長 40，依序套用調整（每項最多一次），再把每桶限制在 10–70，最後正規化為總和 100 的整數。
+    曲線：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（利差 < 0）另 長→短 10。
+    期限溢價：> 1.0% 且較 20 個交易日前上升 → 長→短 10；> 0.5% 且為「轉機」狀態（較 60 日高點回落 ≥ 0.15）→ 短→長 5。
+    拍賣：跳水警訊觸發 → 長→短 10；否則最近一場 10Y 或 30Y 只踩到兩個門檻其中一個（倍數 < 2.4 或 交易商 > 20%）→ 長→中 5。
+    長債承壓橫幅觸發 → 長→短 15；否則 TLT 低於 60 日均線 → 長→中 5。
+    """
+    try:
+        sig = new.get("signals", {})
+        cur = dict(ALLOC_BASE)
+        adj = []
+
+        def mv(rule, frm, to, amt, reason):
+            cur[frm] -= amt
+            cur[to] += amt
+            adj.append({"rule": rule, "move": f"{BUCKET_NAME[frm]} → {BUCKET_NAME[to]} {amt}", "reason": reason})
+
+        c = sig.get("curve")
+        if c:
+            t = c["title"]
+            if "牛陡" in t:
+                mv("曲線：牛陡", "short", "long", 15, f"短率下行帶動曲線趨陡（10Y {c['chg10']:+.2f}、2Y {c['chg2']:+.2f}），有利長債。")
+            elif "牛平" in t:
+                mv("曲線：牛平", "short", "long", 5, f"長率下行較多（10Y {c['chg10']:+.2f}、2Y {c['chg2']:+.2f}），長債價格有利。")
+            elif "熊陡" in t:
+                mv("曲線：熊陡", "long", "short", 20, f"長率上行帶動曲線趨陡（10Y {c['chg10']:+.2f}、2Y {c['chg2']:+.2f}），長債承壓。")
+            elif "熊平" in t:
+                mv("曲線：熊平", "long", "mid", 10, f"短率上行較多（2Y {c['chg2']:+.2f}、10Y {c['chg10']:+.2f}），長債偏弱。")
+            if c["spread"] < 0:
+                mv("曲線：倒掛", "long", "short", 10, f"10Y−2Y 利差 {c['spread']:+.2f}，曲線倒掛。")
+
+        tp = sig.get("term_premium")
+        if tp:
+            v = new["fred"]["THREEFYTP10"]["v"]
+            chg20 = round(v[-1] - v[-21], 3) if len(v) > 21 else 0.0
+            if tp["value"] > 1.0 and chg20 > 0:
+                mv("期限溢價：> 1.0% 且上升", "long", "short", 10,
+                   f"期限溢價 {tp['value']:.2f}% 高於 1.0%，且較 20 個交易日前上升 {chg20:+.2f}。")
+            elif tp["value"] > 0.5 and "轉機" in tp["title"]:
+                mv("期限溢價：> 0.5% 且轉折向下", "short", "long", 5,
+                   f"期限溢價 {tp['value']:.2f}% 仍高於 0.5%，但已較近 60 日高點 {tp['high60']:.2f}% 回落 {tp['pullback']:.2f}，出現轉機。")
+
+        dive = new.get("dive_alert") or {}
+        if dive.get("fired"):
+            h = dive["hits"][0]
+            mv("拍賣：跳水警訊", "long", "short", 10, f"{h['k']}（{h['date']}）投標倍數 {h['btc']:.2f} < 2.4 且交易商接盤 {h['dealer_pct']:.1f}% > 20%。")
+        else:
+            hits = []
+            for k in ("10Y", "30Y"):
+                try:
+                    a = new["auctions"][k][0]
+                except (KeyError, IndexError):
+                    continue
+                flags = [a["btc"] < BTC_RED, a["dealer_pct"] is not None and a["dealer_pct"] > DEALER_RED]
+                if sum(flags) == 1:
+                    hits.append(f"{k}（{a['date']}）" + (f"投標倍數 {a['btc']:.2f} < 2.4" if flags[0] else f"交易商接盤 {a['dealer_pct']:.1f}% > 20%"))
+            if hits:
+                mv("拍賣：單一門檻警訊", "long", "mid", 5, "；".join(hits) + "。")
+
+        banner = new.get("banner") or {}
+        tlt = new.get("etfs", {}).get("TLT", {})
+        if banner.get("fired"):
+            mv("長債承壓橫幅", "long", "short", 15, "近 20 日 10Y 上行且曲線趨陡，且 " + "／".join(banner.get("below_ma60", [])) + " 跌破 60 日均線。")
+        elif tlt.get("below_ma60"):
+            mv("長債趨勢：TLT 跌破季線", "long", "mid", 5, f"TLT 收盤 {tlt['last_close']} 低於 60 日均線 {tlt['ma60']}。")
+
+        raw = dict(cur)
+        clamped = {k: min(max(v, ALLOC_MIN), ALLOC_MAX) for k, v in cur.items()}
+        tot = sum(clamped.values())
+        norm = {k: v * 100.0 / tot for k, v in clamped.items()}
+        final = _round_to_100(norm)
+
+        fx = new.get("fx") or {}
+        f20 = fx.get("chg20_pct")
+        if f20 is None:
+            note = "匯率資料暫缺，長債桶內 TLT 與 00679B／00687B 視為相同。"
+        elif f20 < -1.0:
+            note = f"USD/TWD 近 20 日 {f20:+.2f}%（台幣升值超過 1%），台股美債 ETF 會被匯率侵蝕，長債建議優先考慮 TLT，避免匯損。"
+        elif f20 > 1.0:
+            note = f"USD/TWD 近 20 日 {f20:+.2f}%（台幣貶值超過 1%），台股美債 ETF 可受惠匯率，長債可優先考慮 00679B／00687B（仍須留意匯率反轉）。"
+        else:
+            note = f"USD/TWD 近 20 日 {f20:+.2f}%，變動未超過 1%，長債桶內 TLT、00679B、00687B 視為相同。"
+        return {
+            "base": dict(ALLOC_BASE), "raw": raw, "clamped": clamped, "final": final,
+            "clamp_applied": clamped != raw, "adjustments": adj,
+            "long_note": note, "fx_chg20_pct": f20,
+            "tickers": {"short": "SGOV", "mid": "IEF", "long": "TLT／00679B／00687B"},
+            "disclaimer": "規則試算，非投資建議",
+        }
+    except Exception as e:  # noqa: BLE001
+        warn(f"allocation failed: {e}")
+        return None
+
+
+
+# ---------------- 100 元分配回測（每週再平衡、無前視） ----------------
+BT_YEARS = 3
+TP_LAG_DAYS = 7      # 期限溢價約晚一週公布：只用「觀測日 ≤ 決策日 − 7 天」的資料
+
+
+def fetch_bt_inputs() -> dict:
+    """回測專用資料：FRED 長歷史（殖利率、期限溢價）、TreasuryDirect 4 年拍賣、SGOV/IEF/TLT 含息調整收盤價。"""
+    import requests
+    import yfinance as yf
+
+    out = {}
+    start = (dt.date.today() - dt.timedelta(days=int(365.25 * BT_YEARS) + 420)).isoformat()
+    for sid in ("DGS10", "DGS2", "THREEFYTP10"):
+        def go(sid=sid):
+            r = requests.get(FRED_URL, params={"id": sid, "cosd": start}, headers=UA, timeout=(15, 60))
+            r.raise_for_status()
+            return r.text
+        rows = list(csv.reader(io.StringIO(retry(go))))
+        ser = [(r[0], float(r[1])) for r in rows[1:] if len(r) > 1 and r[1].strip() not in (".", "")]
+        if len(ser) < 500:
+            raise ValueError(f"FRED {sid}: only {len(ser)} obs")
+        out[sid] = ser
+    auc = {}
+    for k, (typ, term) in AUCTIONS.items():
+        def go(typ=typ):
+            r = requests.get(TD_URL, params={"format": "json", "type": typ, "days": "1500"}, headers=UA, timeout=(15, 90))
+            r.raise_for_status()
+            return r.json()
+        rows = []
+        for x in retry(go):
+            if x.get("originalSecurityTerm") != term or x.get("inflationProtected") != "No" or x.get("floatingRate") == "Yes":
+                continue
+            hy, btc = f(x.get("highYield")), f(x.get("bidToCoverRatio"))
+            pd_ = (f(x.get("primaryDealersCompetitiveParAwarded")) or 0.0) + (f(x.get("primaryDealersNoncompetitiveParAwarded")) or 0.0)
+            tot, soma = f(x.get("grandTotalParAwarded")), f(x.get("somaNoncompetitiveParAwarded")) or 0.0
+            if hy is None or btc is None or not pd_ or not tot:
+                continue
+            rows.append(_row(x["competitiveAuctionCloseDate"][:10], None, x.get("cusip"), x["securityTerm"],
+                             x.get("reopening") == "Yes", hy, btc, pd_, tot, soma, "TreasuryDirect"))
+        rows.sort(key=lambda r: r["date"])
+        if len(rows) < 30:
+            raise ValueError(f"TreasuryDirect {term}: only {len(rows)} auctions for backtest")
+        auc[k] = rows
+    out["auc"] = auc
+    px = {}
+    for sym in ("SGOV", "IEF", "TLT"):
+        def go(sym=sym):
+            df = yf.Ticker(sym).history(period="4y", interval="1d", auto_adjust=True)
+            if df is None or df.empty:
+                raise ValueError("empty")
+            return df
+        df = retry(go, tries=3, wait=3)
+        ser = [(ts.date().isoformat(), float(c)) for ts, c in df["Close"].items() if c == c and c > 0]
+        if len(ser) < 700:
+            raise ValueError(f"{sym}: only {len(ser)} closes")
+        px[sym] = dict(ser)
+    out["px"] = px
+    return out
+
+
+def _upto(series: list, cutoff: str) -> list:
+    """series 依日期遞增；回傳日期 ≤ cutoff 的部分。"""
+    import bisect
+    i = bisect.bisect_right([d for d, _ in series], cutoff)
+    return series[:i]
+
+
+def weights_asof(inp: dict, t: str) -> tuple[dict, dict]:
+    """以決策日 t（收盤後）當時可得的資料計算分配。回傳（權重, 使用到的資料日期，供無前視檢查）。"""
+    prev = (dt.date.fromisoformat(t) - dt.timedelta(days=1)).isoformat()          # 殖利率：只用前一日以前
+    tp_cut = (dt.date.fromisoformat(t) - dt.timedelta(days=TP_LAG_DAYS)).isoformat()
+    fred = {}
+    for sid, cut in (("DGS10", prev), ("DGS2", prev), ("THREEFYTP10", tp_cut)):
+        sub = _upto(inp[sid], cut)
+        fred[sid] = {"d": [d for d, _ in sub], "v": [v for _, v in sub]}
+    aucs = {}
+    used = {"yields": fred["DGS10"]["d"][-1], "tp": fred["THREEFYTP10"]["d"][-1]}
+    for k in ("10Y", "30Y"):
+        rows = [r for r in inp["auc"][k] if r["date"] < t][-AUCTION_N:]          # 決策日之前已完成的拍賣
+        aucs[k] = list(reversed(rows))
+        used[k] = rows[-1]["date"] if rows else None
+    etfs = {}
+    for sym in ("SGOV", "IEF", "TLT"):
+        ds = sorted(d for d in inp["px"][sym] if d <= t)
+        closes = [inp["px"][sym][d] for d in ds]
+        if len(closes) >= 60:
+            etfs[sym] = {"last_close": closes[-1], "ma60": round(sum(closes[-60:]) / 60, 3),
+                         "below_ma60": closes[-1] < sum(closes[-60:]) / 60}
+    curve = sig_curve(fred)
+    sig = {"curve": curve, "term_premium": sig_tp(fred)}
+    banner = sig_banner(fred, {"TLT": etfs.get("TLT", {})}, curve)   # 回測以 TLT 代表長債是否跌破季線
+    al = allocation({"signals": sig, "fred": fred, "auctions": aucs, "banner": banner,
+                     "dive_alert": dive_alert(aucs), "etfs": etfs, "fx": {}})
+    return al["final"], used
+
+
+def _stats(dates: list, vals: list) -> dict:
+    peak, mdd = vals[0], 0.0
+    for v in vals:
+        peak = max(peak, v)
+        mdd = min(mdd, v / peak - 1)
+    rets = [vals[i] / vals[i - 1] - 1 for i in range(1, len(vals))]
+    mu = sum(rets) / len(rets)
+    sd = (sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5
+    return {"final": round(vals[-1], 2), "total_pct": round((vals[-1] / vals[0] - 1) * 100, 2),
+            "mdd_pct": round(mdd * 100, 2), "vol_pct": round(sd * (252 ** 0.5) * 100, 2)}
+
+
+def backtest(inp: dict) -> dict:
+    px = inp["px"]
+    dates = sorted(set(px["SGOV"]) & set(px["IEF"]) & set(px["TLT"]))
+    end = dates[-1]
+    start_cut = (dt.date.fromisoformat(end) - dt.timedelta(days=int(365.25 * BT_YEARS))).isoformat()
+    dates = [d for d in dates if d >= start_cut]
+    # 每週第一個交易日收盤再平衡（該週第一天）
+    rebal = set()
+    last_wk = None
+    for d in dates:
+        wk = dt.date.fromisoformat(d).isocalendar()[:2]
+        if wk != last_wk:
+            rebal.add(d)
+            last_wk = wk
+    sym = {"short": "SGOV", "mid": "IEF", "long": "TLT"}
+    port = {"rule": 100.0, "fixed": 100.0, "tlt": 100.0}
+    hold = {}
+    weights_hist = []
+    series = {k: [] for k in port}
+    w_rule = None
+    checks = []
+    for i, d in enumerate(dates):
+        if i > 0:
+            p = dates[i - 1]
+            r = {k: px[sym[k]][d] / px[sym[k]][p] for k in sym}
+            # 規則組合與固定組合：各桶依持有金額隨價格變動
+            for name in ("rule", "fixed"):
+                hold[name] = {k: v * r[k] for k, v in hold[name].items()}
+                port[name] = sum(hold[name].values())
+            port["tlt"] *= r["long"]
+        if d in rebal or i == 0:
+            w, used = weights_asof(inp, d)
+            w_rule = w
+            hold["rule"] = {k: port["rule"] * w[k] / 100 for k in sym}
+            hold["fixed"] = {k: port["fixed"] * ALLOC_BASE[k] / 100 for k in sym}
+            weights_hist.append({"d": d, "short": w["short"], "mid": w["mid"], "long": w["long"]})
+            checks.append({"d": d, **used})
+        for k in port:
+            series[k].append(round(port[k], 3))
+    out = {"dates": dates, "series": series, "weights": weights_hist, "start": dates[0], "end": end,
+           "stats": {k: _stats(dates, series[k]) for k in series},
+           "checks": checks,
+           "note": "回測僅供參考，未含交易成本與匯率。每週第一個交易日收盤再平衡；殖利率用前一日以前、期限溢價用觀測日 ≤ 決策日−7 天、拍賣用決策日前已完成場次。"}
+    # 1 年區間統計
+    cut1 = (dt.date.fromisoformat(end) - dt.timedelta(days=365)).isoformat()
+    i1 = next(i for i, d in enumerate(dates) if d >= cut1)
+    out["stats_1y"] = {k: _stats(dates[i1:], [v / series[k][i1] * 100 for v in series[k][i1:]]) for k in series}
+    out["start_1y"] = dates[i1]
+    return out
+
+
 def main() -> int:
     try:
         old = json.loads(OUT.read_text(encoding="utf-8"))
@@ -464,6 +735,25 @@ def main() -> int:
     new["signals"] = sig
     new["banner"] = sig_banner(new["fred"], new["etfs"], sig.get("curve"))
     new["dive_alert"] = dive_alert(new["auctions"])
+    al = allocation(new)
+    if al is not None:
+        new["allocation"] = al
+    elif old.get("allocation"):
+        new["allocation"] = old["allocation"]
+    try:
+        btres = backtest(fetch_bt_inputs())
+        checks = btres.pop("checks")
+        bad = [c for c in checks if c["yields"] >= c["d"] or c["tp"] > (dt.date.fromisoformat(c["d"]) - dt.timedelta(days=TP_LAG_DAYS)).isoformat()
+               or any(c[k] is not None and c[k] >= c["d"] for k in ("10Y", "30Y"))]
+        if bad:
+            raise ValueError(f"look-ahead detected: {bad[:3]}")
+        btres["lookahead_ok"] = True
+        btres["rebalances"] = len(checks)
+        new["backtest"] = btres
+        print(f"BACKTEST {btres['start']}..{btres['end']} rebalances={len(checks)} lookahead_ok; " +
+              ", ".join(f"{k} {v['final']} (mdd {v['mdd_pct']}%)" for k, v in btres["stats"].items()))
+    except Exception as ex:  # noqa: BLE001
+        warn(f"backtest failed, keeping old backtest: {ex}")
 
     new["sources"] = {
         "fred": {k: v["d"][-1] for k, v in new["fred"].items()},

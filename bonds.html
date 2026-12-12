@@ -70,6 +70,8 @@
     details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
     details ul { margin: 8px 0 0 18px; padding: 0; color: var(--ink-soft); font-size: .9rem; line-height: 1.75; }
     .err { color: var(--warn); }
+      #bt-stats table { font-size: .84rem; }
+    @media (max-width: 480px) { #bt-stats th, #bt-stats td { padding: 5px 4px; font-size: .74rem; white-space: nowrap; } }
   </style>
 </head>
 <body>
@@ -111,6 +113,48 @@
           <li><b>頂部橘紅橫幅</b>：近 20 日 10Y 殖利率上行且曲線趨陡（10Y 漲幅 &gt; 2Y 漲幅，熊陡條件），<u>且</u> TLT 或 00679B 收盤價低於 60 日均線。</li>
         </ul>
       </details>
+    </section>
+
+
+    <!-- 1b. 100 元分配 -->
+    <section class="card mt-6 p-4 sm:p-5" aria-labelledby="h-alloc" id="alloc-sec">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="h-alloc">如果有 100 元，目前怎麼分配</h2>
+        <span class="pill" style="display:inline-block;padding:1px 9px;border-radius:999px;font-size:.8rem;font-weight:650;background:var(--warn-bg);color:var(--warn)">規則試算，非投資建議</span>
+      </div>
+      <p class="meta">依上方紅綠燈與警示，用固定規則從基礎比例（短 30／中 30／長 40）調整，短債＝SGOV、中債＝IEF、長債＝TLT／00679B／00687B。</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3 items-center">
+        <div id="c-alloc" class="chart sm" style="height:230px" role="img" aria-label="短中長債分配圓環圖"></div>
+        <div class="md:col-span-2">
+          <div class="grid grid-cols-3 gap-2" id="alloc-boxes"></div>
+          <div class="mt-3"><div class="meta" style="font-weight:650">今天套用的調整</div><ul id="alloc-adj" class="mt-1" style="margin-left:18px;font-size:.9rem;line-height:1.7;color:var(--ink-soft)"></ul></div>
+          <p class="meta mt-2" id="alloc-note"></p>
+        </div>
+      </div>
+      <details class="mt-3 p-3" style="border:1px solid var(--line);border-radius:10px">
+        <summary>分配規則（點開查看）</summary>
+        <ul style="margin:8px 0 0 18px;color:var(--ink-soft);font-size:.9rem;line-height:1.75">
+          <li>基礎：短債 30、中債 30、長債 40。以下調整依序套用，每項最多一次。</li>
+          <li><b>殖利率曲線</b>：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（10Y−2Y &lt; 0）另 長→短 10。趨陡（方向不明）、平行移動、持平不調整。</li>
+          <li><b>期限溢價</b>：&gt; 1.0% 且較 20 個交易日前上升 → 長→短 10；&gt; 0.5% 且為「轉機」狀態（較近 60 日高點回落 ≥ 0.15）→ 短→長 5。</li>
+          <li><b>拍賣</b>：跳水警訊觸發 → 長→短 10；否則最近一場 10Y 或 30Y 只踩到兩個門檻之一（倍數 &lt; 2.4 或 交易商接盤 &gt; 20%）→ 長→中 5。</li>
+          <li><b>長債承壓橫幅</b>觸發 → 長→短 15；否則 TLT 收盤低於 60 日均線 → 長→中 5。</li>
+          <li>每桶限制在 10–70 之間，再正規化並四捨五入為總和恰為 100 的整數。</li>
+          <li><b>回測</b>：以同樣規則每週第一個交易日收盤再平衡，用 SGOV／IEF／TLT 含息報酬（yfinance 調整後收盤價）。為避免前視：殖利率只用決策日前一日以前的資料，期限溢價只用觀測日 ≤ 決策日 − 7 天的資料（約一週公布延遲），拍賣只用決策日之前已完成的場次，均線只用到決策日當天收盤。回測中長債承壓橫幅以 TLT 判斷是否跌破季線。</li>
+        </ul>
+      </details>
+
+      <div class="mt-5" style="border-top:1px solid var(--line);padding-top:14px">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3>100 元分配的歷史價值曲線（回測）</h3>
+          <span class="flex gap-2" id="bt-rng"></span>
+        </div>
+        <p class="meta">規則分配 vs 固定 30/30/40（皆每週再平衡）vs 100% TLT，含息、起始 100 元。<b>回測僅供參考，未含交易成本與匯率。</b></p>
+        <div id="c-bt" class="chart mt-2" role="img" aria-label="100 元分配回測價值曲線"></div>
+        <div class="tw mt-2" id="bt-stats"></div>
+        <h3 class="mt-4">規則分配的短／中／長債權重變化</h3>
+        <div id="c-btw" class="chart sm mt-1" role="img" aria-label="權重堆疊面積圖"></div>
+      </div>
     </section>
 
     <!-- 2. 利差 -->
@@ -331,11 +375,83 @@
     }).join("");
   }
 
+
+  // ---------- 100 元分配 ----------
+  var AC = { short: "#5dade2", mid: "#94d8c8", long: "#ff9f43" };
+  var btState = { rng: "3y" };
+  function renderAlloc() {
+    var a = D.allocation;
+    if (!a) { $("alloc-boxes").innerHTML = '<p class="err">暫無分配資料</p>'; return; }
+    var F = a.final, names = { short: "短債", mid: "中債", long: "長債" };
+    $("alloc-boxes").innerHTML = ["short", "mid", "long"].map(function (k) {
+      return '<div class="card kpi" style="padding:10px 12px;border-top:4px solid ' + AC[k] + '"><div class="lab" style="color:var(--muted);font-size:.85rem">' + names[k] + ' <span style="font-size:.75rem">' + esc(a.tickers[k]) + '</span></div><div class="val" style="font-size:1.7rem;font-weight:750">' + F[k] + ' 元</div><div class="sub" style="font-size:.8rem;color:var(--muted)">基礎 ' + a.base[k] + '</div></div>';
+    }).join("");
+    $("alloc-adj").innerHTML = a.adjustments.length ? a.adjustments.map(function (x) {
+      return "<li><b>" + esc(x.rule) + "</b>（" + esc(x.move) + "）：" + esc(x.reason) + "</li>";
+    }).join("") : "<li>今天沒有任何調整，維持基礎比例。</li>";
+    $("alloc-note").textContent = "長債桶內：" + a.long_note + (a.clamp_applied ? "（已套用 10–70 上下限）" : "");
+    ch(null, "c-alloc").setOption({
+      backgroundColor: "transparent", animation: false,
+      tooltip: { trigger: "item", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" }, formatter: "{b}：{c} 元" },
+      series: [{ type: "pie", radius: ["58%", "82%"], avoidLabelOverlap: true, label: { show: true, color: TXT, formatter: "{b}\n{c}" }, labelLine: { lineStyle: { color: GRID } },
+        data: ["short", "mid", "long"].map(function (k) { return { name: names[k], value: F[k], itemStyle: { color: AC[k] } }; }) }],
+      graphic: [{ type: "text", left: "center", top: "middle", style: { text: "100 元", fill: "#f1f5f2", font: "bold 20px sans-serif" } }]
+    }, true);
+    renderBT();
+  }
+  function renderBT() {
+    var b = D.backtest;
+    var btns = $("bt-rng");
+    btns.innerHTML = [{ v: "1y", t: "近 1 年" }, { v: "3y", t: "近 3 年" }].map(function (it) {
+      return '<button type="button" class="btn' + (it.v === btState.rng ? " on" : "") + '" data-v="' + it.v + '">' + it.t + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(btns.querySelectorAll("button"), function (el) {
+      el.addEventListener("click", function () { btState.rng = el.getAttribute("data-v"); renderBT(); });
+    });
+    if (!b) { $("c-bt").innerHTML = '<p class="err p-3">暫無回測資料</p>'; return; }
+    var i0 = 0;
+    if (btState.rng === "1y") { i0 = b.dates.indexOf(b.start_1y); if (i0 < 0) i0 = 0; }
+    var dates = b.dates.slice(i0);
+    var base = { rule: b.series.rule[i0], fixed: b.series.fixed[i0], tlt: b.series.tlt[i0] };
+    var LN = { rule: "規則分配", fixed: "固定 30/30/40", tlt: "100% TLT" };
+    var LC = { rule: "#94d8c8", fixed: "#d7bde2", tlt: "#ff9f43" };
+    function rb(k) { return b.series[k].slice(i0).map(function (v) { return Math.round(v / base[k] * 10000) / 100; }); }
+    ch(null, "c-bt").setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 8, right: 14, top: 40, bottom: 30, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT } },
+      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" }, valueFormatter: function (v) { return v == null ? "—" : v.toFixed(2) + " 元"; } },
+      xAxis: Object.assign({ type: "category", data: dates }, ax()),
+      yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}" }, splitLine: { lineStyle: { color: GRID } } },
+      series: ["rule", "fixed", "tlt"].map(function (k) {
+        return { name: LN[k], type: "line", showSymbol: false, lineStyle: { width: k === "rule" ? 2.6 : 1.8, color: LC[k] }, itemStyle: { color: LC[k] }, data: rb(k) };
+      })
+    }, true);
+    var st = btState.rng === "1y" ? b.stats_1y : b.stats;
+    $("bt-stats").innerHTML = "<table><thead><tr><th>組合</th><th>期末(元)</th><th>總報酬</th><th>最大回撤</th><th>年化波動</th></tr></thead><tbody>" +
+      ["rule", "fixed", "tlt"].map(function (k) {
+        var x = st[k];
+        return "<tr><td style=\"color:" + LC[k] + ";font-weight:650\">" + LN[k] + "</td><td>" + x.final.toFixed(2) + "</td><td class=\"" + (x.total_pct >= 0 ? "up" : "down") + "\">" + sg(x.total_pct) + "%</td><td>" + sg(x.mdd_pct) + "%</td><td>" + x.vol_pct.toFixed(2) + "%</td></tr>";
+      }).join("") + "</tbody></table><p class=\"meta\" style=\"font-size:.8rem\">區間 " + dates[0] + " ～ " + dates[dates.length - 1] + "，起始 100 元。回測僅供參考，未含交易成本與匯率。</p>";
+    var ws = b.weights.filter(function (w) { return w.d >= dates[0]; });
+    ch(null, "c-btw").setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 8, right: 14, top: 36, bottom: 24, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT } },
+      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" } },
+      xAxis: Object.assign({ type: "category", data: ws.map(function (w) { return w.d; }) }, ax()),
+      yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
+      series: ["short", "mid", "long"].map(function (k) {
+        return { name: { short: "短債", mid: "中債", long: "長債" }[k], type: "line", stack: "w", showSymbol: false, step: "end", lineStyle: { width: 0.5, color: AC[k] }, itemStyle: { color: AC[k] }, areaStyle: { color: AC[k], opacity: 0.75 }, data: ws.map(function (w) { return w[k]; }) };
+      })
+    }, true);
+  }
+
   function boot(d) {
     D = d;
     var s = d.sources || {}, f = s.fred || {}, a = s.auctions || {};
     $("meta").textContent = "資料更新：" + (d.generated_at || "—") + "｜FRED 利差至 " + (f.T10Y2Y || "—") + "、期限溢價至 " + (f.THREEFYTP10 || "—") + "｜拍賣 10Y " + (a["10Y"] || "—") + " / 30Y " + (a["30Y"] || "—") + "｜ETF 至 " + ((s.etfs && s.etfs.TLT) || "—");
-    renderSignals(); renderCurve(); renderTP(); renderQRA(); renderAuctions(); renderEtfs(); renderCalc();
+    renderSignals(); renderAlloc(); renderCurve(); renderTP(); renderQRA(); renderAuctions(); renderEtfs(); renderCalc();
   }
   $("dy").addEventListener("input", function () { if (D) renderCalc(); });
   getJSON("./data/bonds_dashboard.json").then(boot).catch(function (e) { $("meta").innerHTML = '<span class="err">資料載入失敗：' + esc(e.message || e) + "</span>"; });
