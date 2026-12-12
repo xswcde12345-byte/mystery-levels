@@ -2,7 +2,7 @@
 """更新 data/bonds_dashboard.json（美債買點監控雷達）。免 API Key 的官方公開來源：
 
   FRED fredgraph.csv      T10Y2Y / DGS10 / DGS2（近 3 年）、THREEFYTP10（近 5 年）。缺值以 "." 表示。
-  Treasury FiscalData     auctions_query：10 年期 Note、30 年期 Bond（含增額發行，以 original_security_term 篩選，
+  TreasuryDirect TA_WS    auctioned JSON（主）：10 年期 Note、30 年期 Bond；FiscalData auctions_query 補舊場次，（含增額發行，以 original_security_term 篩選，
                           排除 TIPS 與浮動利率），各取最近 12 場。
   yfinance                SGOV IEF TLT 00679B.TWO 00687B.TWO
 
@@ -28,6 +28,9 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; mystery-levels-bonds/1.0; +https:/
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 FRED_SERIES = {"T10Y2Y": 3, "DGS10": 3, "DGS2": 3, "THREEFYTP10": 5}   # 年數
 AUCTION_URL = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query"
+# TreasuryDirect 官方免 Key JSON：拍賣結果當天就有。FiscalData auctions_query 在 2026-12 檢查時停在 2026-10-22，
+# 沒有 11 月、12 月的場次，所以 TreasuryDirect 為主、FiscalData 補齊較舊場次；兩者重疊場次的數字完全一致。
+TD_URL = "https://www.treasurydirect.gov/TA_WS/securities/auctioned"
 AUCTIONS = {"10Y": ("Note", "10-Year"), "30Y": ("Bond", "30-Year")}
 AUCTION_N = 12
 ETFS = [
@@ -100,7 +103,40 @@ def f(x) -> float | None:
         return None
 
 
-def fetch_auctions(sec_type: str, term: str) -> list[dict]:
+def _row(date, issue, cusip, term, reopen, hy, btc, pd_, tot, soma, src) -> dict:
+    pub = tot - soma      # 公開發行總額（不含聯準會 SOMA 增額認購）
+    return {
+        "date": date, "issue": issue, "cusip": cusip, "term": term, "reopening": reopen,
+        "high_yield": hy, "btc": btc,
+        "dealer_pct": round(pd_ / pub * 100, 2) if pub > 0 else None,        # 主要判定：占公開發行額（不含 SOMA）
+        "dealer_pct_total": round(pd_ / tot * 100, 2),                       # 參考：占 total_accepted（含 SOMA）
+        "total_bn": round(tot / 1e9, 2), "soma_bn": round(soma / 1e9, 2), "src": src,
+    }
+
+
+def fetch_auctions_td(sec_type: str, term: str) -> list[dict]:
+    import requests
+
+    def go():
+        r = requests.get(TD_URL, params={"format": "json", "type": sec_type, "days": "420"}, headers=UA, timeout=(15, 60))
+        r.raise_for_status()
+        return r.json()
+
+    out = []
+    for x in retry(go):
+        if x.get("originalSecurityTerm") != term or x.get("inflationProtected") != "No" or x.get("floatingRate") == "Yes":
+            continue
+        hy, btc = f(x.get("highYield")), f(x.get("bidToCoverRatio"))
+        pd_ = (f(x.get("primaryDealersCompetitiveParAwarded")) or 0.0) + (f(x.get("primaryDealersNoncompetitiveParAwarded")) or 0.0)
+        tot, soma = f(x.get("grandTotalParAwarded")), f(x.get("somaNoncompetitiveParAwarded")) or 0.0
+        if hy is None or btc is None or not pd_ or not tot:
+            continue          # 尚未公布結果的場次
+        out.append(_row(x["competitiveAuctionCloseDate"][:10], (x.get("issueDate") or "")[:10] or None, x.get("cusip"),
+                        x["securityTerm"], x.get("reopening") == "Yes", hy, btc, pd_, tot, soma, "TreasuryDirect"))
+    return out
+
+
+def fetch_auctions_fiscal(sec_type: str, term: str) -> list[dict]:
     import requests
 
     params = {
@@ -122,17 +158,26 @@ def fetch_auctions(sec_type: str, term: str) -> list[dict]:
         pd_, tot, soma = f(x.get("primary_dealer_accepted")), f(x.get("total_accepted")), f(x.get("soma_accepted")) or 0.0
         if hy is None or btc is None or pd_ is None or not tot:
             continue          # 尚未公布結果的場次
-        pub = tot - soma      # 公開發行總額（不含聯準會 SOMA 增額認購）
-        out.append({
-            "date": x["auction_date"], "issue": x.get("issue_date"), "cusip": x.get("cusip"),
-            "term": x["security_term"], "reopening": x.get("reopening") == "Yes",
-            "high_yield": hy, "btc": btc,
-            "dealer_pct": round(pd_ / pub * 100, 2) if pub > 0 else None,        # 主要判定：占公開發行額（不含 SOMA）
-            "dealer_pct_total": round(pd_ / tot * 100, 2),                       # 參考：占 total_accepted（含 SOMA）
-            "total_bn": round(tot / 1e9, 2), "soma_bn": round(soma / 1e9, 2),
-        })
+        out.append(_row(x["auction_date"], x.get("issue_date"), x.get("cusip"), x["security_term"],
+                        x.get("reopening") == "Yes", hy, btc, pd_, tot, soma, "FiscalData"))
+    return out
+
+
+def fetch_auctions(sec_type: str, term: str) -> list[dict]:
+    rows: dict[str, dict] = {}
+    errs = []
+    for name, fn in (("TreasuryDirect", fetch_auctions_td), ("FiscalData", fetch_auctions_fiscal)):
+        try:
+            got = fn(sec_type, term)
+            print(f"  {name} {term}: {len(got)} auctions, latest {max((r['date'] for r in got), default=None)}")
+            for r in got:
+                rows.setdefault(r["date"], r)      # TreasuryDirect 優先
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{name}: {e}")
+            warn(f"Treasury auctions {term} from {name} failed: {e}")
+    out = sorted(rows.values(), key=lambda r: r["date"], reverse=True)
     if len(out) < AUCTION_N:
-        raise ValueError(f"{sec_type} {term}: only {len(out)} auctions")
+        raise ValueError(f"{sec_type} {term}: only {len(out)} auctions; {errs}")
     return out[:AUCTION_N]
 
 
