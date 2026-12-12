@@ -193,7 +193,7 @@ def fetch_etf(symbols: list[str]) -> dict:
     for sym in symbols:
         try:
             def go():
-                df = yf.Ticker(sym).history(period="3y", interval="1d", auto_adjust=False, actions=True)
+                df = yf.Ticker(sym).history(period="3y", interval="1d", auto_adjust=False, actions=True)  # 報酬用 Adj Close（含息）
                 if df is None or df.empty:
                     raise ValueError("empty history")
                 return df
@@ -202,6 +202,12 @@ def fetch_etf(symbols: list[str]) -> dict:
             pts = [(ts.date(), float(c)) for ts, c in df["Close"].items() if c == c and c > 0]
             if len(pts) < 100:
                 raise ValueError(f"only {len(pts)} closes")
+            # 含息總報酬序列：Adj Close（已還原配息）；沒有該欄時退回 Close
+            if "Adj Close" in df:
+                adj = {ts.date(): float(a) for ts, a in df["Adj Close"].items() if a == a and a > 0}
+            else:
+                adj = {}
+            tr = [(d, adj.get(d, c)) for d, c in pts]
             ld, lc = pts[-1]
             m = ld.month - 1 or 12
             y = ld.year if ld.month > 1 else ld.year - 1
@@ -209,10 +215,11 @@ def fetch_etf(symbols: list[str]) -> dict:
                 one = dt.date(y, m, ld.day)
             except ValueError:
                 one = dt.date(y, m, 28)
-            base1 = [c for d, c in pts if d <= one]
-            base_y = [c for d, c in pts if d.year < ld.year]
+            trc = [c for _, c in tr]
+            base1 = [c for d, c in tr if d <= one]
+            base_y = [c for d, c in tr if d.year < ld.year]
             closes = [c for _, c in pts]
-            peak = max(pts[-756:], key=lambda t: t[1])
+            peak = max(tr[-756:], key=lambda t: t[1])          # 回撤以含息序列計算
             ma20, ma60 = sum(closes[-20:]) / 20, sum(closes[-60:]) / 60
             # 近 12 個月配息（yfinance Dividends 欄），除以最新收盤價；沒有資料則為 None（之後套用備援）
             cutoff = ld - dt.timedelta(days=365)
@@ -223,9 +230,10 @@ def fetch_etf(symbols: list[str]) -> dict:
                         divs += float(dv)
             return {
                 "symbol": sym, "last_date": ld.isoformat(), "last_close": round(lc, 3),
-                "m1_pct": _pct(lc, base1[-1]) if base1 else None,
-                "ytd_pct": _pct(lc, base_y[-1]) if base_y else None,
-                "chg20_pct": _pct(lc, closes[-21]),
+                "m1_pct": _pct(trc[-1], base1[-1]) if base1 else None,        # 含息
+                "ytd_pct": _pct(trc[-1], base_y[-1]) if base_y else None,     # 含息
+                "chg20_pct": _pct(trc[-1], trc[-21]),                          # 含息
+                "returns_basis": "含息總報酬（Adj Close）",
                 "dd_pct": _pct(lc, peak[1]), "peak_date": peak[0].isoformat(), "peak_close": round(peak[1], 3),
                 "ma20": round(ma20, 3), "ma60": round(ma60, 3),
                 "below_ma20": lc < ma20, "below_ma60": lc < ma60,
@@ -408,33 +416,57 @@ def dive_alert(aucs: dict) -> dict:
 
 
 # ---------------- 100 元分配（規則試算） ----------------
-ALLOC_BASE = {"short": 30, "mid": 30, "long": 40}
-ALLOC_MIN, ALLOC_MAX = 10, 70
+ALLOC_BASE = {"short": 50, "mid": 40, "long": 10}          # 三層債券階梯防線：防守優先
+ALLOC_BOUNDS = {"short": (20, 80), "mid": (20, 60), "long": (0, 35)}
 BUCKET_NAME = {"short": "短債", "mid": "中債", "long": "長債"}
 
 
-def _round_to_100(vals: dict) -> dict:
-    """最大餘數法：四捨五入成整數且總和恰為 100。"""
-    fl = {k: int(v) for k, v in vals.items()}
+def _bounded_round(vals: dict) -> dict:
+    """把非負權重正規化為總和 100 的整數，且每桶落在 ALLOC_BOUNDS 內（先夾限、超額依比例分配給仍有空間的桶，再以最大餘數法取整）。"""
+    lo = {k: ALLOC_BOUNDS[k][0] for k in vals}
+    hi = {k: ALLOC_BOUNDS[k][1] for k in vals}
+    w = {k: min(max(float(v), lo[k]), hi[k]) for k, v in vals.items()}
+    for _ in range(50):
+        diff = 100.0 - sum(w.values())
+        if abs(diff) < 1e-9:
+            break
+        if diff > 0:
+            room = {k: hi[k] - w[k] for k in w}
+        else:
+            room = {k: w[k] - lo[k] for k in w}
+        tot = sum(room.values())
+        if tot <= 1e-12:
+            break
+        for k in w:
+            w[k] += (diff if diff > 0 else -min(-diff, tot)) * room[k] / tot if diff < 0 else diff * room[k] / tot
+    fl = {k: int(w[k]) for k in w}          # floor，因 w >= lo >= 0
     rem = 100 - sum(fl.values())
-    order = sorted(vals, key=lambda k: (-(vals[k] - fl[k]), k))
-    for k in order[:max(rem, 0)]:
-        fl[k] += 1
+    order = sorted(w, key=lambda k: (-(w[k] - fl[k]), k))
+    for k in order:
+        if rem <= 0:
+            break
+        if fl[k] + 1 <= hi[k]:
+            fl[k] += 1
+            rem -= 1
     return fl
 
 
 def allocation(new: dict) -> dict | None:
     """
-    基礎 短 30／中 30／長 40，依序套用調整（每項最多一次），再把每桶限制在 10–70，最後正規化為總和 100 的整數。
+    三層債券階梯防線：基礎 短 50／中 40／長 10，依序套用調整（每項最多一次），再依上下限（短 20–80、中 20–60、長 0–35）
+    夾限並正規化為總和 100 的整數。長債已是 0 時再減碼，會在夾限階段被限制為 0。
     曲線：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（利差 < 0）另 長→短 10。
-    期限溢價：> 1.0% 且較 20 個交易日前上升 → 長→短 10；> 0.5% 且為「轉機」狀態（較 60 日高點回落 ≥ 0.15）→ 短→長 5。
-    拍賣：跳水警訊觸發 → 長→短 10；否則最近一場 10Y 或 30Y 只踩到兩個門檻其中一個（倍數 < 2.4 或 交易商 > 20%）→ 長→中 5。
-    長債承壓橫幅觸發 → 長→短 15；否則 TLT 低於 60 日均線 → 長→中 5。
+    期限溢價：> 0.5% 且較 20 個交易日前上升 → 長→短 10（> 1.0% 也包含在內，只算一次）；
+              > 0.5% 且較 60 日高點回落 ≥ 0.15（轉機）→ 僅觀察，不加碼；除非同時為牛陡，才 短→長 5。
+    拍賣：跳水警訊 → 長→短 10；最近連續 2 場 10Y 或連續 2 場 30Y 投標倍數皆 < 2.4 → 長→短 10（與跳水同時觸發只算一次）；
+          以上皆無、但最近一場 10Y 或 30Y 只踩到兩個門檻之一 → 長→中 5。
+    長債承壓橫幅 → 長→短 15；否則 TLT 低於 60 日均線 → 長→中 5。
     """
     try:
         sig = new.get("signals", {})
         cur = dict(ALLOC_BASE)
         adj = []
+        observe = []
 
         def mv(rule, frm, to, amt, reason):
             cur[frm] -= amt
@@ -442,9 +474,10 @@ def allocation(new: dict) -> dict | None:
             adj.append({"rule": rule, "move": f"{BUCKET_NAME[frm]} → {BUCKET_NAME[to]} {amt}", "reason": reason})
 
         c = sig.get("curve")
+        bull_steep = bool(c and "牛陡" in c["title"])
         if c:
             t = c["title"]
-            if "牛陡" in t:
+            if bull_steep:
                 mv("曲線：牛陡", "short", "long", 15, f"短率下行帶動曲線趨陡（10Y {c['chg10']:+.2f}、2Y {c['chg2']:+.2f}），有利長債。")
             elif "牛平" in t:
                 mv("曲線：牛平", "short", "long", 5, f"長率下行較多（10Y {c['chg10']:+.2f}、2Y {c['chg2']:+.2f}），長債價格有利。")
@@ -459,18 +492,35 @@ def allocation(new: dict) -> dict | None:
         if tp:
             v = new["fred"]["THREEFYTP10"]["v"]
             chg20 = round(v[-1] - v[-21], 3) if len(v) > 21 else 0.0
-            if tp["value"] > 1.0 and chg20 > 0:
-                mv("期限溢價：> 1.0% 且上升", "long", "short", 10,
-                   f"期限溢價 {tp['value']:.2f}% 高於 1.0%，且較 20 個交易日前上升 {chg20:+.2f}。")
-            elif tp["value"] > 0.5 and "轉機" in tp["title"]:
-                mv("期限溢價：> 0.5% 且轉折向下", "short", "long", 5,
-                   f"期限溢價 {tp['value']:.2f}% 仍高於 0.5%，但已較近 60 日高點 {tp['high60']:.2f}% 回落 {tp['pullback']:.2f}，出現轉機。")
+            falling = tp["pullback"] >= TP_PULLBACK
+            if tp["value"] > TP_WARN and chg20 > 0:
+                mv("期限溢價：> 0.5% 且近 20 日上升", "long", "short", 10,
+                   f"期限溢價 {tp['value']:.2f}% 高於 0.5%，且較 20 個交易日前上升 {chg20:+.2f}，長債承壓。")
+            elif tp["value"] > TP_WARN and falling:
+                if bull_steep:
+                    mv("期限溢價：> 0.5% 回落＋曲線牛陡", "short", "long", 5,
+                       f"期限溢價 {tp['value']:.2f}% 已較近 60 日高點回落 {tp['pullback']:.2f}，且曲線為牛陡，小幅加碼長債。")
+                else:
+                    observe.append(f"期限溢價 {tp['value']:.2f}% 仍高於 0.5%，雖已較近 60 日高點回落 {tp['pullback']:.2f}，但曲線不是牛陡：僅維持觀察，不加碼長債。")
 
         dive = new.get("dive_alert") or {}
+        consec = []
+        for k in ("10Y", "30Y"):
+            rows = (new.get("auctions") or {}).get(k) or []
+            if len(rows) >= 2 and rows[0]["btc"] < BTC_RED and rows[1]["btc"] < BTC_RED:
+                consec.append(f"{k} 連續 2 場（{rows[1]['date']} {rows[1]['btc']:.2f}、{rows[0]['date']} {rows[0]['btc']:.2f}）投標倍數皆 < 2.4")
+        auction_cut = False
         if dive.get("fired"):
             h = dive["hits"][0]
             mv("拍賣：跳水警訊", "long", "short", 10, f"{h['k']}（{h['date']}）投標倍數 {h['btc']:.2f} < 2.4 且交易商接盤 {h['dealer_pct']:.1f}% > 20%。")
-        else:
+            auction_cut = True
+        if consec:
+            if auction_cut:
+                observe.append("；".join(consec) + "（已由跳水警訊減碼，不重複計算）。")
+            else:
+                mv("拍賣：連續 2 場倍數 < 2.4", "long", "short", 10, "；".join(consec) + "。")
+            auction_cut = True
+        if not auction_cut:
             hits = []
             for k in ("10Y", "30Y"):
                 try:
@@ -491,10 +541,8 @@ def allocation(new: dict) -> dict | None:
             mv("長債趨勢：TLT 跌破季線", "long", "mid", 5, f"TLT 收盤 {tlt['last_close']} 低於 60 日均線 {tlt['ma60']}。")
 
         raw = dict(cur)
-        clamped = {k: min(max(v, ALLOC_MIN), ALLOC_MAX) for k, v in cur.items()}
-        tot = sum(clamped.values())
-        norm = {k: v * 100.0 / tot for k, v in clamped.items()}
-        final = _round_to_100(norm)
+        clamped = {k: min(max(v, ALLOC_BOUNDS[k][0]), ALLOC_BOUNDS[k][1]) for k, v in cur.items()}
+        final = _bounded_round(cur)
 
         fx = new.get("fx") or {}
         f20 = fx.get("chg20_pct")
@@ -507,8 +555,9 @@ def allocation(new: dict) -> dict | None:
         else:
             note = f"USD/TWD 近 20 日 {f20:+.2f}%，變動未超過 1%，長債桶內 TLT、00679B、00687B 視為相同。"
         return {
-            "base": dict(ALLOC_BASE), "raw": raw, "clamped": clamped, "final": final,
-            "clamp_applied": clamped != raw, "adjustments": adj,
+            "base": dict(ALLOC_BASE), "bounds": {k: list(v) for k, v in ALLOC_BOUNDS.items()},
+            "raw": raw, "clamped": clamped, "final": final,
+            "clamp_applied": clamped != raw, "adjustments": adj, "observe": observe,
             "long_note": note, "fx_chg20_pct": f20,
             "tickers": {"short": "SGOV", "mid": "IEF", "long": "TLT／00679B／00687B"},
             "disclaimer": "規則試算，非投資建議",
@@ -516,7 +565,6 @@ def allocation(new: dict) -> dict | None:
     except Exception as e:  # noqa: BLE001
         warn(f"allocation failed: {e}")
         return None
-
 
 
 # ---------------- 100 元分配回測（每週再平衡、無前視） ----------------
