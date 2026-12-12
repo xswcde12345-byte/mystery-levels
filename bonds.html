@@ -120,6 +120,45 @@
 
     <div id="banner" class="banner mt-4" hidden></div>
 
+    <!-- 1b. 100 元分配 -->
+    <section class="card mt-4 p-4 sm:p-5" aria-labelledby="h-alloc" id="alloc-sec">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="h-alloc">如果有 100 元，目前怎麼分配</h2>
+        <span class="pill" style="display:inline-block;padding:1px 9px;border-radius:999px;font-size:.8rem;font-weight:650;background:var(--warn-bg);color:var(--warn)">規則試算，非投資建議</span>
+      </div>
+      <p class="meta">依紅綠燈訊號與警示，用「三層債券階梯防線」固定規則從防守優先的基礎比例（短 50／中 40／長 10）調整，短債＝SGOV、中債＝IEF、長債＝TLT／00679B／00687B。</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3 items-center">
+        <div id="c-alloc" class="chart sm" style="height:230px" role="img" aria-label="短中長債分配圓環圖"></div>
+        <div class="md:col-span-2">
+          <div class="grid grid-cols-3 gap-2" id="alloc-boxes"></div>
+          <div class="mt-3"><div class="meta" style="font-weight:650">今天套用的調整</div><div id="alloc-obs"></div><ul id="alloc-adj" class="mt-1" style="margin-left:18px;font-size:.9rem;line-height:1.7;color:var(--ink-soft)"></ul></div>
+          <p class="meta mt-2" id="alloc-note"></p>
+        </div>
+      </div>
+      <details class="mt-3 p-3" style="border:1px solid var(--line);border-radius:10px">
+        <summary>分配規則（點開查看）</summary>
+        <ul style="margin:8px 0 0 18px;color:var(--ink-soft);font-size:.9rem;line-height:1.75">
+          <li>基礎（防守優先）：短債 50、中債 40、長債 10。以下調整依序套用，每項最多一次。</li>
+          <li><b>殖利率曲線</b>：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（10Y−2Y &lt; 0）另 長→短 10。趨陡（方向不明）、平行移動、持平不調整。</li>
+          <li><b>期限溢價</b>：&gt; 0.5% 且已較近 60 日高點回落 ≥ 0.15（頂部燈號顯示「轉機」）→ 只列為觀察、不加碼；除非同時曲線為牛陡，才 短→長 5。若不在轉機狀態，且 &gt; 0.5%、較 20 個交易日前上升 ≥ 0.05 個百分點 → 長→短 10（高於 1.0% 也包含在這條，只算一次；上升不到 0.05 視為雜訊，不調整）。</li>
+          <li><b>拍賣</b>：跳水警訊（最近一場 10Y 或 30Y 同時 倍數 &lt; 2.4 且交易商接盤 &gt; 20%）→ 長→短 10；最近連續 2 場 10Y、或連續 2 場 30Y 的投標倍數都 &lt; 2.4 → 長→短 10（與跳水同時出現只算一次）；以上都沒有、但最近一場 10Y 或 30Y 只踩到兩個門檻之一 → 長→中 5。</li>
+          <li><b>長債承壓橫幅</b>觸發 → 長→短 15；否則 TLT 收盤低於 60 日均線 → 長→中 5。</li>
+          <li>上下限：短債 20–80、中債 20–60、長債 0–35（長債可以是 0；長債已是 0 時再減碼，會被限制在 0）。夾限後正規化為總和恰為 100 的整數。</li>
+          <li><b>回測</b>：以同樣規則每週第一個交易日收盤再平衡，用 SGOV／IEF／TLT 含息報酬（yfinance 調整後收盤價）。為避免前視：殖利率只用決策日前一日以前的資料，期限溢價只用觀測日 ≤ 決策日 − 7 天的資料（約一週公布延遲），拍賣只用決策日之前已完成的場次，均線只用到決策日當天收盤。回測中長債承壓橫幅以 TLT 判斷是否跌破季線。比較線「固定 50/40/10」同樣每週再平衡。</li>
+        </ul>
+      </details>
+
+      <div class="mt-5" style="border-top:1px solid var(--line);padding-top:14px">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3>100 元短中長權重分配變化（回測）</h3>
+          <span class="flex gap-2" id="bt-rng"></span>
+        </div>
+        <p class="meta">規則分配在回測期間每週再平衡時的短債（SGOV）、中債（IEF）、長債（TLT）權重（%），三條線合計 100%。點圖例可開關。</p>
+        <div id="c-bt" class="chart mt-2" role="img" aria-label="短中長權重分配變化曲線"></div>
+        <details class="mt-3 p-3" style="border:1px solid var(--line);border-radius:10px"><summary>回測績效參考：規則分配 vs 固定 50/40/10 vs 100% TLT</summary><div class="tw mt-2" id="bt-stats"></div></details>
+      </div>
+    </section>
+
     <!-- 1. 紅綠燈 -->
     <section class="mt-5" aria-labelledby="h-sig">
       <h2 id="h-sig">買債紅綠燈訊號卡</h2>
@@ -151,46 +190,6 @@
       </div>
     </section>
 
-    <!-- 1b. 100 元分配 -->
-    <section class="card mt-6 p-4 sm:p-5" aria-labelledby="h-alloc" id="alloc-sec">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="h-alloc">如果有 100 元，目前怎麼分配</h2>
-        <span class="pill" style="display:inline-block;padding:1px 9px;border-radius:999px;font-size:.8rem;font-weight:650;background:var(--warn-bg);color:var(--warn)">規則試算，非投資建議</span>
-      </div>
-      <p class="meta">依上方紅綠燈與警示，用「三層債券階梯防線」固定規則從防守優先的基礎比例（短 50／中 40／長 10）調整，短債＝SGOV、中債＝IEF、長債＝TLT／00679B／00687B。</p>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3 items-center">
-        <div id="c-alloc" class="chart sm" style="height:230px" role="img" aria-label="短中長債分配圓環圖"></div>
-        <div class="md:col-span-2">
-          <div class="grid grid-cols-3 gap-2" id="alloc-boxes"></div>
-          <div class="mt-3"><div class="meta" style="font-weight:650">今天套用的調整</div><div id="alloc-obs"></div><ul id="alloc-adj" class="mt-1" style="margin-left:18px;font-size:.9rem;line-height:1.7;color:var(--ink-soft)"></ul></div>
-          <p class="meta mt-2" id="alloc-note"></p>
-        </div>
-      </div>
-      <details class="mt-3 p-3" style="border:1px solid var(--line);border-radius:10px">
-        <summary>分配規則（點開查看）</summary>
-        <ul style="margin:8px 0 0 18px;color:var(--ink-soft);font-size:.9rem;line-height:1.75">
-          <li>基礎（防守優先）：短債 50、中債 40、長債 10。以下調整依序套用，每項最多一次。</li>
-          <li><b>殖利率曲線</b>：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（10Y−2Y &lt; 0）另 長→短 10。趨陡（方向不明）、平行移動、持平不調整。</li>
-          <li><b>期限溢價</b>：&gt; 0.5% 且已較近 60 日高點回落 ≥ 0.15（頂部燈號顯示「轉機」）→ 只列為觀察、不加碼；除非同時曲線為牛陡，才 短→長 5。若不在轉機狀態，且 &gt; 0.5%、較 20 個交易日前上升 ≥ 0.05 個百分點 → 長→短 10（高於 1.0% 也包含在這條，只算一次；上升不到 0.05 視為雜訊，不調整）。</li>
-          <li><b>拍賣</b>：跳水警訊（最近一場 10Y 或 30Y 同時 倍數 &lt; 2.4 且交易商接盤 &gt; 20%）→ 長→短 10；最近連續 2 場 10Y、或連續 2 場 30Y 的投標倍數都 &lt; 2.4 → 長→短 10（與跳水同時出現只算一次）；以上都沒有、但最近一場 10Y 或 30Y 只踩到兩個門檻之一 → 長→中 5。</li>
-          <li><b>長債承壓橫幅</b>觸發 → 長→短 15；否則 TLT 收盤低於 60 日均線 → 長→中 5。</li>
-          <li>上下限：短債 20–80、中債 20–60、長債 0–35（長債可以是 0；長債已是 0 時再減碼，會被限制在 0）。夾限後正規化為總和恰為 100 的整數。</li>
-          <li><b>回測</b>：以同樣規則每週第一個交易日收盤再平衡，用 SGOV／IEF／TLT 含息報酬（yfinance 調整後收盤價）。為避免前視：殖利率只用決策日前一日以前的資料，期限溢價只用觀測日 ≤ 決策日 − 7 天的資料（約一週公布延遲），拍賣只用決策日之前已完成的場次，均線只用到決策日當天收盤。回測中長債承壓橫幅以 TLT 判斷是否跌破季線。比較線「固定 50/40/10」同樣每週再平衡。</li>
-        </ul>
-      </details>
-
-      <div class="mt-5" style="border-top:1px solid var(--line);padding-top:14px">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3>100 元分配的歷史價值曲線（回測）</h3>
-          <span class="flex gap-2" id="bt-rng"></span>
-        </div>
-        <p class="meta">規則分配 vs 固定 50/40/10（皆每週再平衡）vs 100% TLT，含息、起始 100 元。<b>回測僅供參考，未含交易成本與匯率。</b></p>
-        <div id="c-bt" class="chart mt-2" role="img" aria-label="100 元分配回測價值曲線"></div>
-        <div class="tw mt-2" id="bt-stats"></div>
-        <h3 class="mt-4">規則分配的短／中／長債權重變化</h3>
-        <div id="c-btw" class="chart sm mt-1" role="img" aria-label="權重堆疊面積圖"></div>
-      </div>
-    </section>
 
     <!-- 2. 利差 -->
     <section class="card mt-6 p-4 sm:p-5">
@@ -456,39 +455,27 @@
     var i0 = 0;
     if (btState.rng === "1y") { i0 = b.dates.indexOf(b.start_1y); if (i0 < 0) i0 = 0; }
     var dates = b.dates.slice(i0);
-    var base = { rule: b.series.rule[i0], fixed: b.series.fixed[i0], tlt: b.series.tlt[i0] };
-    var LN = { rule: "規則分配", fixed: "固定 50/40/10", tlt: "100% TLT" };
-    var LC = { rule: C_MID, fixed: C_FIXED, tlt: C_LONG };
-    function rb(k) { return b.series[k].slice(i0).map(function (v) { return Math.round(v / base[k] * 10000) / 100; }); }
+    var WN = { short: "短債 SGOV", mid: "中債 IEF", long: "長債 TLT" };
+    var ws = b.weights.filter(function (w) { return w.d >= dates[0]; });
     ch(null, "c-bt").setOption({
       backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
       grid: { left: 8, right: 14, top: 40, bottom: 30, containLabel: true },
       legend: { top: 0, textStyle: { color: TXT } },
-      tooltip: { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, valueFormatter: function (v) { return v == null ? "—" : v.toFixed(2) + " 元"; } },
-      xAxis: Object.assign({ type: "category", data: dates }, ax()),
-      yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}" }, splitLine: { lineStyle: { color: GRID } } },
-      series: ["rule", "fixed", "tlt"].map(function (k) {
-        return { name: LN[k], type: "line", showSymbol: false, lineStyle: { width: k === "rule" ? 2.6 : 1.8, color: LC[k] }, itemStyle: { color: LC[k] }, data: rb(k) };
+      tooltip: { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, valueFormatter: function (v) { return v == null ? "—" : v + "%"; } },
+      xAxis: Object.assign({ type: "category", data: ws.map(function (w) { return w.d; }) }, ax()),
+      yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: TXT, formatter: "{value}%" }, splitLine: { lineStyle: { color: GRID } } },
+      series: ["short", "mid", "long"].map(function (k) {
+        return { name: WN[k], type: "line", step: "end", showSymbol: false, lineStyle: { width: 2.4, color: AC[k] }, itemStyle: { color: AC[k] }, data: ws.map(function (w) { return w[k]; }) };
       })
     }, true);
     var st = btState.rng === "1y" ? b.stats_1y : b.stats;
+    var LN = { rule: "規則分配", fixed: "固定 50/40/10", tlt: "100% TLT" };
+    var LC = { rule: C_MID, fixed: C_FIXED, tlt: C_LONG };
     $("bt-stats").innerHTML = "<table><thead><tr><th>組合</th><th>期末(元)</th><th>總報酬</th><th>最大回撤</th><th>年化波動</th></tr></thead><tbody>" +
       ["rule", "fixed", "tlt"].map(function (k) {
         var x = st[k];
         return "<tr><td style=\"color:" + LC[k] + ";font-weight:650\">" + LN[k] + "</td><td>" + x.final.toFixed(2) + "</td><td class=\"" + (x.total_pct >= 0 ? "up" : "down") + "\">" + sg(x.total_pct) + "%</td><td>" + sg(x.mdd_pct) + "%</td><td>" + x.vol_pct.toFixed(2) + "%</td></tr>";
       }).join("") + "</tbody></table><p class=\"meta\" style=\"font-size:.8rem\">區間 " + dates[0] + " ～ " + dates[dates.length - 1] + "，起始 100 元。回測僅供參考，未含交易成本與匯率。</p>";
-    var ws = b.weights.filter(function (w) { return w.d >= dates[0]; });
-    ch(null, "c-btw").setOption({
-      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
-      grid: { left: 8, right: 14, top: 36, bottom: 24, containLabel: true },
-      legend: { top: 0, textStyle: { color: TXT } },
-      tooltip: { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK } },
-      xAxis: Object.assign({ type: "category", data: ws.map(function (w) { return w.d; }) }, ax()),
-      yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
-      series: ["short", "mid", "long"].map(function (k) {
-        return { name: { short: "短債", mid: "中債", long: "長債" }[k], type: "line", stack: "w", showSymbol: false, step: "end", lineStyle: { width: 0.5, color: AC[k] }, itemStyle: { color: AC[k] }, areaStyle: { color: AC[k], opacity: 0.75 }, data: ws.map(function (w) { return w[k]; }) };
-      })
-    }, true);
   }
 
   function boot(d) {
