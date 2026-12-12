@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" class="dark">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#121614">
+  <meta name="theme-color" content="#f4f1ea">
   <meta name="description" content="美債買點監控雷達：殖利率曲線、期限溢價、10Y/30Y 拍賣、債券 ETF 回撤與久期試算。僅供個人參考，非投資建議。">
   <title>美債買點監控雷達｜神秘指標</title>
   <link rel="icon" href="data:,">
@@ -11,11 +11,23 @@
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <style>
     :root {
-      --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
-      --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0; --warn-bg: #3d3014; --warn: #f4ca76;
-      --g: #76ebb0; --y: #f4ca76; --r: #ff8585;
-      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26); --radius: 14px;
+      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
+      --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40; --warn-bg: #f8edd4; --warn: #8c5f0d;
+      --g: #1d7a4a; --y: #b07d0a; --r: #c0392b;
+      --c-short: #2b7cb8; --c-mid: #1a7f6e; --c-long: #d97706; --c-fixed: #7c5cbf;
+      --soft: #efebe1; --bar-bg: #e6e0d3;
+      --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
       --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+        --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0; --warn-bg: #3d3014; --warn: #f4ca76;
+        --g: #76ebb0; --y: #f4ca76; --r: #ff8585;
+        --c-short: #5dade2; --c-mid: #94d8c8; --c-long: #ff9f43; --c-fixed: #d7bde2;
+        --soft: #1f2622; --bar-bg: #2a332f;
+        --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
+      }
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
@@ -24,7 +36,8 @@
     .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
     .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); transition: border-color .15s, background .15s; }
     .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
-    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #0f201b; pointer-events: none; }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
+    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
     @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
     h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: 0 0 8px; }
     h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 6px; font-weight: 700; }
@@ -45,11 +58,11 @@
     .sig p { margin: 0; font-size: .92rem; color: var(--ink-soft); line-height: 1.6; }
     .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
     .nums b { color: var(--ink); font-weight: 650; }
-    .banner { background: #7a2a12; border: 1px solid #ff6b3d; color: #ffe6dc; border-radius: var(--radius); padding: 12px 16px; font-weight: 700; margin: 0 0 16px; }
-    .alert-hit { background: #4a1818; border: 1px solid var(--r); color: #ffd9d9; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
-    .alert-off { background: #1f2622; border: 1px dashed var(--line); color: var(--muted); border-radius: 12px; padding: 8px 14px; font-size: .9rem; }
+    .banner { background: #fdebe3; border: 1px solid #d9532b; color: #8a2d0c; border-radius: var(--radius); padding: 12px 16px; font-weight: 700; margin: 0 0 16px; }
+    .alert-hit { background: #fbe4e4; border: 1px solid var(--r); color: #8f1d1d; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+    .alert-off { background: var(--soft); border: 1px dashed var(--line); color: var(--muted); border-radius: 12px; padding: 8px 14px; font-size: .9rem; }
     .qra { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-size: .9rem; line-height: 1.6; }
-    .qra.now { background: #5a3a08; border: 1px solid #ffb347; color: #ffe2b0; font-weight: 650; }
+    .qra.now { background: #fbe3b0; border: 1px solid #d99a1e; color: #6b4708; font-weight: 650; }
     table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
     th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
     th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
@@ -64,20 +77,25 @@
     .kv span:nth-child(even) { text-align: right; font-weight: 600; }
     .up { color: var(--up); } .down { color: var(--down); } .warnc { color: var(--r); font-weight: 700; } .okc { color: var(--g); }
     .tag { display: inline-block; font-size: .72rem; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
-    input[type=range] { width: 100%; accent-color: #94d8c8; height: 28px; }
-    .bar { height: 12px; border-radius: 6px; background: #2a332f; position: relative; overflow: hidden; }
+    input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+    .bar { height: 12px; border-radius: 6px; background: var(--bar-bg); position: relative; overflow: hidden; }
     .bar i { position: absolute; top: 0; bottom: 0; }
     details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
     details ul { margin: 8px 0 0 18px; padding: 0; color: var(--ink-soft); font-size: .9rem; line-height: 1.75; }
     .err { color: var(--warn); }
       #bt-stats table { font-size: .84rem; }
     @media (max-width: 480px) { #bt-stats th, #bt-stats td { padding: 5px 4px; font-size: .74rem; white-space: nowrap; } }
-      .explain { background: #18211e; border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: .9rem; line-height: 1.7; color: var(--ink-soft); }
+      .explain { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: .9rem; line-height: 1.7; color: var(--ink-soft); }
     .explain b { color: var(--ink); }
     .explain .t { color: var(--accent); font-weight: 700; display: block; margin-bottom: 2px; }
     .tier3 { padding: 12px 14px; border-top: 4px solid var(--c); }
     .tier3 h3 { font-size: 1rem; }
     .tier3 p { margin: 4px 0 0; font-size: .9rem; line-height: 1.65; color: var(--ink-soft); }
+    @media (prefers-color-scheme: dark) {
+      .banner { background: #7a2a12; border-color: #ff6b3d; color: #ffe6dc; }
+      .alert-hit { background: #4a1818; color: #ffd9d9; }
+      .qra.now { background: #5a3a08; border-color: #ffb347; color: #ffe2b0; }
+    }
   </style>
 </head>
 <body>
@@ -127,9 +145,9 @@
     <section class="mt-6" aria-labelledby="h-tier">
       <h2 id="h-tier">三層債券定位對照</h2>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-2">
-        <div class="card tier3" style="--c:#5dade2"><div class="meta" style="color:#5dade2;font-weight:650">短債</div><h3>SGOV：現金堡壘</h3><p>持有 0–3 個月美債，價格幾乎不動，主要賺利息。長天期殖利率飆升時幾乎不受傷，是防守與等待機會的地方。</p></div>
-        <div class="card tier3" style="--c:#94d8c8"><div class="meta" style="color:#94d8c8;font-weight:650">中債</div><h3>IEF：配息與波動甜蜜點</h3><p>7–10 年期美債，配息與價格波動介於短債和長債之間，適合當作核心部位。</p></div>
-        <div class="card tier3" style="--c:#ff9f43"><div class="meta" style="color:#ff9f43;font-weight:650">長債</div><h3>TLT／00679B／00687B：高波動宏觀交易工具</h3><p>20 年以上美債，對殖利率非常敏感。ETF 會持續換倉，永遠不會到期還本，可能長期套牢；不宜當成定存重壓，只適合小比例、看對方向時的交易部位。</p></div>
+        <div class="card tier3" style="--c:var(--c-short)"><div class="meta" style="color:var(--c-short);font-weight:650">短債</div><h3>SGOV：現金堡壘</h3><p>持有 0–3 個月美債，價格幾乎不動，主要賺利息。長天期殖利率飆升時幾乎不受傷，是防守與等待機會的地方。</p></div>
+        <div class="card tier3" style="--c:var(--c-mid)"><div class="meta" style="color:var(--c-mid);font-weight:650">中債</div><h3>IEF：配息與波動甜蜜點</h3><p>7–10 年期美債，配息與價格波動介於短債和長債之間，適合當作核心部位。</p></div>
+        <div class="card tier3" style="--c:var(--c-long)"><div class="meta" style="color:var(--c-long);font-weight:650">長債</div><h3>TLT／00679B／00687B：高波動宏觀交易工具</h3><p>20 年以上美債，對殖利率非常敏感。ETF 會持續換倉，永遠不會到期還本，可能長期套牢；不宜當成定存重壓，只適合小比例、看對方向時的交易部位。</p></div>
       </div>
     </section>
 
@@ -153,7 +171,7 @@
         <ul style="margin:8px 0 0 18px;color:var(--ink-soft);font-size:.9rem;line-height:1.75">
           <li>基礎（防守優先）：短債 50、中債 40、長債 10。以下調整依序套用，每項最多一次。</li>
           <li><b>殖利率曲線</b>：牛陡 短→長 15；牛平 短→長 5；熊陡 長→短 20；熊平 長→中 10；倒掛（10Y−2Y &lt; 0）另 長→短 10。趨陡（方向不明）、平行移動、持平不調整。</li>
-          <li><b>期限溢價</b>：&gt; 0.5% 且較 20 個交易日前上升 → 長→短 10（高於 1.0% 也包含在這條，只算一次，不另外加倍）；&gt; 0.5% 但已較近 60 日高點回落 ≥ 0.15（轉機）→ 只列為觀察、不加碼；除非同時曲線為牛陡，才 短→長 5。</li>
+          <li><b>期限溢價</b>：&gt; 0.5% 且已較近 60 日高點回落 ≥ 0.15（頂部燈號顯示「轉機」）→ 只列為觀察、不加碼；除非同時曲線為牛陡，才 短→長 5。若不在轉機狀態，且 &gt; 0.5%、較 20 個交易日前上升 ≥ 0.05 個百分點 → 長→短 10（高於 1.0% 也包含在這條，只算一次；上升不到 0.05 視為雜訊，不調整）。</li>
           <li><b>拍賣</b>：跳水警訊（最近一場 10Y 或 30Y 同時 倍數 &lt; 2.4 且交易商接盤 &gt; 20%）→ 長→短 10；最近連續 2 場 10Y、或連續 2 場 30Y 的投標倍數都 &lt; 2.4 → 長→短 10（與跳水同時出現只算一次）；以上都沒有、但最近一場 10Y 或 30Y 只踩到兩個門檻之一 → 長→中 5。</li>
           <li><b>長債承壓橫幅</b>觸發 → 長→短 15；否則 TLT 收盤低於 60 日均線 → 長→中 5。</li>
           <li>上下限：短債 20–80、中債 20–60、長債 0–35（長債可以是 0；長債已是 0 時再減碼，會被限制在 0）。夾限後正規化為總和恰為 100 的整數。</li>
@@ -235,13 +253,17 @@
   "use strict";
   var D = null, charts = {};
   var LAMP = { green: "綠燈", yellow: "黃燈", red: "紅燈" };
-  var TXT = "#d5dfd9", GRID = "#2e3832";
+  var CS = getComputedStyle(document.documentElement);
+  function cv(n, fb) { var v = CS.getPropertyValue(n).trim(); return v || fb; }
+  var TXT = cv("--ink-soft", "#313d39"), GRID = cv("--line", "#d8d0c1"), TIPBG = cv("--bg-elev", "#fffcf6"), INK = cv("--ink", "#18201e");
+  var C_SHORT = cv("--c-short", "#2b7cb8"), C_MID = cv("--c-mid", "#1a7f6e"), C_LONG = cv("--c-long", "#d97706"), C_FIXED = cv("--c-fixed", "#7c5cbf");
+  var C_RED = cv("--r", "#c0392b"), C_YEL = cv("--y", "#b07d0a"), C_UP = cv("--up", "#b82020"), C_DOWN = cv("--down", "#126b40"), MUTED = cv("--muted", "#4a5552");
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function sg(n, d) { d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d); }
   function ch(el, id) { if (!charts[id]) charts[id] = echarts.init($(id), null, { renderer: "canvas" }); return charts[id]; }
   function getJSON(u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(u + " HTTP " + r.status); return r.json(); }); }
-  function tip() { return { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" } }; }
+  function tip() { return { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK } }; }
   function ax() { return { axisLine: { lineStyle: { color: GRID } }, axisLabel: { color: TXT, hideOverlap: true } }; }
 
   function pctCls(v) { return v >= 0 ? "up" : "down"; }
@@ -279,13 +301,13 @@
       xAxis: Object.assign({ type: "category", data: xs }, ax()),
       yAxis: [
         { type: "value", scale: true, name: "殖利率 %", nameTextStyle: { color: TXT }, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
-        { type: "value", scale: true, name: "利差 %", nameTextStyle: { color: "#94d8c8" }, axisLabel: { color: "#94d8c8" }, splitLine: { show: false } }
+        { type: "value", scale: true, name: "利差 %", nameTextStyle: { color: C_MID }, axisLabel: { color: C_MID }, splitLine: { show: false } }
       ],
       series: [
-        { name: "10Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: "#ff9f43" }, itemStyle: { color: "#ff9f43" }, data: g(m10) },
-        { name: "2Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: "#5dade2" }, itemStyle: { color: "#5dade2" }, data: g(m2) },
-        { name: "10Y−2Y 利差", type: "line", yAxisIndex: 1, showSymbol: false, connectNulls: true, lineStyle: { width: 1.6, color: "#94d8c8" }, itemStyle: { color: "#94d8c8" }, areaStyle: { color: "rgba(148,216,200,.12)" }, data: g(sp),
-          markLine: { silent: true, symbol: "none", lineStyle: { color: "#7c8a84", type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } }
+        { name: "10Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: C_LONG }, itemStyle: { color: C_LONG }, data: g(m10) },
+        { name: "2Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: C_SHORT }, itemStyle: { color: C_SHORT }, data: g(m2) },
+        { name: "10Y−2Y 利差", type: "line", yAxisIndex: 1, showSymbol: false, connectNulls: true, lineStyle: { width: 1.6, color: C_MID }, itemStyle: { color: C_MID }, areaStyle: { color: "rgba(26,127,110,.12)" }, data: g(sp),
+          markLine: { silent: true, symbol: "none", lineStyle: { color: MUTED, type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } }
       ]
     }, true);
   }
@@ -298,9 +320,9 @@
       dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: GRID, textStyle: { color: TXT } }],
       xAxis: Object.assign({ type: "category", data: s.d }, ax()),
       yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}%" }, splitLine: { lineStyle: { color: GRID } } },
-      series: [{ name: "10Y 期限溢價 %", type: "line", showSymbol: false, lineStyle: { width: 2, color: "#94d8c8" }, itemStyle: { color: "#94d8c8" }, data: s.v,
+      series: [{ name: "10Y 期限溢價 %", type: "line", showSymbol: false, lineStyle: { width: 2, color: C_MID }, itemStyle: { color: C_MID }, data: s.v,
         markLine: { silent: true, symbol: "none", label: { color: TXT, formatter: "{c}%", position: "insideEndTop" },
-          data: [{ yAxis: 0.5, lineStyle: { color: "#f4ca76", type: "dashed" } }, { yAxis: 1.0, lineStyle: { color: "#ff8585", type: "dashed" } }] } }]
+          data: [{ yAxis: 0.5, lineStyle: { color: C_YEL, type: "dashed" } }, { yAxis: 1.0, lineStyle: { color: C_RED, type: "dashed" } }] } }]
     }, true);
   }
 
@@ -335,13 +357,13 @@
         xAxis: Object.assign({ type: "category", data: rev.map(function (r) { return r.date.slice(2); }) }, ax()),
         yAxis: [
           { type: "value", min: 1.8, name: "倍數", nameTextStyle: { color: TXT }, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
-          { type: "value", min: 0, name: "交易商 %", nameTextStyle: { color: "#ff9f43" }, axisLabel: { color: "#ff9f43" }, splitLine: { show: false } }
+          { type: "value", min: 0, name: "交易商 %", nameTextStyle: { color: C_LONG }, axisLabel: { color: C_LONG }, splitLine: { show: false } }
         ],
         series: [
-          { name: "投標倍數", type: "bar", barMaxWidth: 22, data: rev.map(function (r) { return { value: r.btc, itemStyle: { color: r.btc < 2.4 ? "#ff8585" : "#5fb3a1" } }; }),
-            markLine: { silent: true, symbol: "none", label: { color: TXT, formatter: "2.4", position: "insideStartTop" }, lineStyle: { color: "#ff8585", type: "dashed" }, data: [{ yAxis: 2.4 }] } },
-          { name: "交易商接盤 %", type: "line", yAxisIndex: 1, symbol: "circle", symbolSize: 6, lineStyle: { color: "#ff9f43", width: 2 }, itemStyle: { color: "#ff9f43" }, data: rev.map(function (r) { return r.dealer_pct; }),
-            markLine: { silent: true, symbol: "none", label: { color: "#ff9f43", formatter: "20%", position: "insideEndTop" }, lineStyle: { color: "#ff9f43", type: "dashed" }, data: [{ yAxis: 20 }] } }
+          { name: "投標倍數", type: "bar", barMaxWidth: 22, data: rev.map(function (r) { return { value: r.btc, itemStyle: { color: r.btc < 2.4 ? C_RED : C_MID } }; }),
+            markLine: { silent: true, symbol: "none", label: { color: TXT, formatter: "2.4", position: "insideStartTop" }, lineStyle: { color: C_RED, type: "dashed" }, data: [{ yAxis: 2.4 }] } },
+          { name: "交易商接盤 %", type: "line", yAxisIndex: 1, symbol: "circle", symbolSize: 6, lineStyle: { color: C_LONG, width: 2 }, itemStyle: { color: C_LONG }, data: rev.map(function (r) { return r.dealer_pct; }),
+            markLine: { silent: true, symbol: "none", label: { color: C_LONG, formatter: "20%", position: "insideEndTop" }, lineStyle: { color: C_LONG, type: "dashed" }, data: [{ yAxis: 20 }] } }
         ]
       }, true);
     });
@@ -377,7 +399,7 @@
       grid: { left: 4, right: 6, top: 8, bottom: 4, containLabel: true }, tooltip: tip(),
       xAxis: Object.assign({ type: "category", data: fx.d }, ax()),
       yAxis: { type: "value", scale: true, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
-      series: [{ type: "line", showSymbol: false, lineStyle: { width: 2, color: "#5dade2" }, areaStyle: { color: "rgba(93,173,226,.12)" }, data: fx.v }]
+      series: [{ type: "line", showSymbol: false, lineStyle: { width: 2, color: C_SHORT }, areaStyle: { color: "rgba(43,124,184,.12)" }, data: fx.v }]
     }, true);
   }
 
@@ -389,7 +411,7 @@
       var e = E[k]; if (!e) return "";
       var dp = -e.duration * dy, yld = e.yield_pct, yrs = yld ? dp / yld : null;
       var w = Math.min(Math.abs(dp) / 30, 1) * 50;
-      var bar = '<div class="bar"><i style="left:50%;width:1px;background:#7c8a84"></i><i style="' + (dp >= 0 ? "left:50%;" : "right:50%;") + "width:" + w + "%;background:" + (dp >= 0 ? "#ff8585" : "#76ebb0") + '"></i></div>';
+      var bar = '<div class="bar"><i style="left:50%;width:1px;background:" + MUTED + ""></i><i style="' + (dp >= 0 ? "left:50%;" : "right:50%;") + "width:" + w + "%;background:" + (dp >= 0 ? C_RED : C_DOWN) + '"></i></div>';
       var yt = yrs == null ? "無配息資料" : (dp < 0 ? "約吃掉 " + Math.abs(yrs).toFixed(1) + " 年配息" : dp > 0 ? "約賺到 " + yrs.toFixed(1) + " 年配息" : "—");
       return '<div class="card p-3"><div class="flex items-baseline justify-between"><h3>' + esc(k) + ' <span class="meta">久期 ' + e.duration + '</span></h3><span class="text-xl font-bold tabular-nums ' + (dp >= 0 ? "up" : "down") + '">' + sg(dp, 2) + '%</span></div>' + bar +
         '<div class="meta mt-1">' + yt + "（近 12 個月配息殖利率 " + (yld == null ? "—" : yld.toFixed(2) + "%") + "）</div><div class=\"meta\" style=\"font-size:.78rem\">殖利率來源：" + esc(e.yield_src || "—") + "（近似）</div></div>";
@@ -398,7 +420,7 @@
 
 
   // ---------- 100 元分配 ----------
-  var AC = { short: "#5dade2", mid: "#94d8c8", long: "#ff9f43" };
+  var AC = { short: C_SHORT, mid: C_MID, long: C_LONG };
   var btState = { rng: "3y" };
   function renderAlloc() {
     var a = D.allocation;
@@ -414,10 +436,10 @@
     $("alloc-note").textContent = "長債桶內：" + a.long_note + (a.clamp_applied ? "（已套用 10–70 上下限）" : "");
     ch(null, "c-alloc").setOption({
       backgroundColor: "transparent", animation: false,
-      tooltip: { trigger: "item", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" }, formatter: "{b}：{c} 元" },
+      tooltip: { trigger: "item", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, formatter: "{b}：{c} 元" },
       series: [{ type: "pie", radius: ["58%", "82%"], avoidLabelOverlap: true, label: { show: true, color: TXT, formatter: "{b}\n{c}" }, labelLine: { lineStyle: { color: GRID } },
         data: ["short", "mid", "long"].map(function (k) { return { name: names[k], value: F[k], itemStyle: { color: AC[k] } }; }) }],
-      graphic: [{ type: "text", left: "center", top: "middle", style: { text: "100 元", fill: "#f1f5f2", font: "bold 20px sans-serif" } }]
+      graphic: [{ type: "text", left: "center", top: "middle", style: { text: "100 元", fill: INK, font: "bold 20px sans-serif" } }]
     }, true);
     renderBT();
   }
@@ -436,13 +458,13 @@
     var dates = b.dates.slice(i0);
     var base = { rule: b.series.rule[i0], fixed: b.series.fixed[i0], tlt: b.series.tlt[i0] };
     var LN = { rule: "規則分配", fixed: "固定 50/40/10", tlt: "100% TLT" };
-    var LC = { rule: "#94d8c8", fixed: "#d7bde2", tlt: "#ff9f43" };
+    var LC = { rule: C_MID, fixed: C_FIXED, tlt: C_LONG };
     function rb(k) { return b.series[k].slice(i0).map(function (v) { return Math.round(v / base[k] * 10000) / 100; }); }
     ch(null, "c-bt").setOption({
       backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
       grid: { left: 8, right: 14, top: 40, bottom: 30, containLabel: true },
       legend: { top: 0, textStyle: { color: TXT } },
-      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" }, valueFormatter: function (v) { return v == null ? "—" : v.toFixed(2) + " 元"; } },
+      tooltip: { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, valueFormatter: function (v) { return v == null ? "—" : v.toFixed(2) + " 元"; } },
       xAxis: Object.assign({ type: "category", data: dates }, ax()),
       yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}" }, splitLine: { lineStyle: { color: GRID } } },
       series: ["rule", "fixed", "tlt"].map(function (k) {
@@ -460,7 +482,7 @@
       backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
       grid: { left: 8, right: 14, top: 36, bottom: 24, containLabel: true },
       legend: { top: 0, textStyle: { color: TXT } },
-      tooltip: { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" } },
+      tooltip: { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK } },
       xAxis: Object.assign({ type: "category", data: ws.map(function (w) { return w.d; }) }, ax()),
       yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
       series: ["short", "mid", "long"].map(function (k) {
