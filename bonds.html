@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121614">
+  <meta name="description" content="美債買點監控雷達：殖利率曲線、期限溢價、10Y/30Y 拍賣、債券 ETF 回撤與久期試算。僅供個人參考，非投資建議。">
+  <title>美債買點監控雷達｜神秘指標</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+      --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0; --warn-bg: #3d3014; --warn: #f4ca76;
+      --g: #76ebb0; --y: #f4ca76; --r: #ff8585;
+      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26); --radius: 14px;
+      --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.7; font-size: 16px; letter-spacing: .015em; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); transition: border-color .15s, background .15s; }
+    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #0f201b; pointer-events: none; }
+    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
+    h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: 0 0 8px; }
+    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 6px; font-weight: 700; }
+    h3 { font-size: 1.02rem; font-weight: 700; margin: 0; }
+    @media (max-width: 480px) { h1 { font-size: 1.4rem; } }
+    .meta { color: var(--muted); font-size: .92rem; line-height: 1.65; }
+    .card { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .btn { font: inherit; font-size: .92rem; font-weight: 650; color: var(--accent); background: var(--bg-elev); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .chart { width: 100%; height: 360px; }
+    .chart.sm { height: 260px; }
+    @media (max-width: 600px) { .chart { height: 320px; } .chart.sm { height: 240px; } }
+    .sig { padding: 14px 16px; border-top: 4px solid var(--c); }
+    .sig.green { --c: var(--g); } .sig.yellow { --c: var(--y); } .sig.red { --c: var(--r); }
+    .lamp { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); margin-right: 8px; vertical-align: -1px; }
+    .sig .lab { color: var(--muted); font-size: .85rem; }
+    .sig .ttl { font-size: 1.25rem; font-weight: 750; margin: 2px 0 4px; }
+    .sig p { margin: 0; font-size: .92rem; color: var(--ink-soft); line-height: 1.6; }
+    .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .nums b { color: var(--ink); font-weight: 650; }
+    .banner { background: #7a2a12; border: 1px solid #ff6b3d; color: #ffe6dc; border-radius: var(--radius); padding: 12px 16px; font-weight: 700; margin: 0 0 16px; }
+    .alert-hit { background: #4a1818; border: 1px solid var(--r); color: #ffd9d9; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+    .alert-off { background: #1f2622; border: 1px dashed var(--line); color: var(--muted); border-radius: 12px; padding: 8px 14px; font-size: .9rem; }
+    .qra { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-size: .9rem; line-height: 1.6; }
+    .qra.now { background: #5a3a08; border: 1px solid #ffb347; color: #ffe2b0; font-weight: 650; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: .82rem; }
+    td.bad { color: var(--r); font-weight: 700; background: rgba(255,133,133,.1); }
+    .tw { overflow-x: auto; }
+    .etf { padding: 14px 16px; }
+    .etf .tier { font-size: .8rem; color: var(--accent); font-weight: 650; }
+    .etf .px { font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: .88rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .kv span:nth-child(odd) { color: var(--muted); }
+    .kv span:nth-child(even) { text-align: right; font-weight: 600; }
+    .up { color: var(--up); } .down { color: var(--down); } .warnc { color: var(--r); font-weight: 700; } .okc { color: var(--g); }
+    .tag { display: inline-block; font-size: .72rem; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
+    input[type=range] { width: 100%; accent-color: #94d8c8; height: 28px; }
+    .bar { height: 12px; border-radius: 6px; background: #2a332f; position: relative; overflow: hidden; }
+    .bar i { position: absolute; top: 0; bottom: 0; }
+    details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+    details ul { margin: 8px 0 0 18px; padding: 0; color: var(--ink-soft); font-size: .9rem; line-height: 1.75; }
+    .err { color: var(--warn); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <nav class="sitenav" aria-label="網站導覽">
+        <a href="./">點位速查</a>
+        <a href="picks.html">選股回查</a>
+        <a href="fear.html">恐慌指數</a>
+        <a href="news.html">快訊</a>
+        <a href="gamma.html">Gamma</a>
+        <a href="bonds.html" aria-current="page">美債雷達</a>
+      </nav>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1>美債買點監控雷達</h1>
+          <p class="meta" id="meta">讀取資料中…</p>
+        </div>
+        <a class="btn" href="./">← 返回首頁</a>
+      </div>
+    </header>
+
+    <div id="banner" class="banner mt-4" hidden></div>
+
+    <!-- 1. 紅綠燈 -->
+    <section class="mt-5" aria-labelledby="h-sig">
+      <h2 id="h-sig">買債紅綠燈訊號卡</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-2" id="sigs"></div>
+      <details class="card mt-3 p-3">
+        <summary>判定規則（點開查看）</summary>
+        <ul>
+          <li><b>殖利率曲線</b>：以最近 20 個交易日 10Y、2Y 殖利率變動（c10、c2）與利差變動 Δ＝c10−c2。Δ ≥ +0.05 為趨陡、Δ ≤ −0.05 為趨平。
+            趨陡且短率下行為主（c2&lt;0 且 |c2|≥|c10|）＝<b>牛陡 綠燈</b>；趨陡且長率上行為主（c10&gt;0 且 |c10|&gt;|c2|）＝<b>熊陡 紅燈</b>；
+            趨平且長率下行為主＝牛平（黃）；趨平其餘＝熊平（黃）；|Δ|&lt;0.05 時，10Y 下行 ≥0.15 為平行下行（綠）、上行 ≥0.15 為平行上行（紅）、其餘持平（黃）。
+            利差 &lt; 0（倒掛）時標籤加上「倒掛」，原本綠燈降為黃燈。</li>
+          <li><b>期限溢價</b>（THREEFYTP10）：&gt; 0.5% 為警戒（紅）；若同時已較近 60 個交易日高點回落 ≥ 0.15 個百分點，視為「高檔轉折向下（轉機）」黃燈；≤ 0.5% 為綠燈（若有回落則標示轉機）。</li>
+          <li><b>10Y／30Y 拍賣</b>：最近一場投標倍數 &lt; 2.4 <u>或</u> 一級交易商接盤 &gt; 20% 為紅燈；倍數介於 2.4–2.5 為黃燈；其餘綠燈。總燈號取兩者較差者。
+            <b>接盤比例＝primary_dealer_accepted ÷（total_accepted − soma_accepted）</b>：Treasury 的 total_accepted 含聯準會 SOMA 增額認購，這裡扣掉 SOMA，只看對外公開發行額。</li>
+          <li><b>頂部橘紅橫幅</b>：近 20 日 10Y 殖利率上行且曲線趨陡（10Y 漲幅 &gt; 2Y 漲幅，熊陡條件），<u>且</u> TLT 或 00679B 收盤價低於 60 日均線。</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 2. 利差 -->
+    <section class="card mt-6 p-4 sm:p-5">
+      <h2>雷達一：10Y－2Y 殖利率差與走勢（近 3 年）</h2>
+      <p class="meta">左軸：10Y、2Y 殖利率（%）；右軸：10Y−2Y 利差（%）。來源 FRED（T10Y2Y、DGS10、DGS2），用來分辨是短率往下掉，還是長率往上衝。</p>
+      <div id="c-curve" class="chart mt-2" role="img" aria-label="殖利率與利差走勢圖"></div>
+    </section>
+
+    <!-- 3. 期限溢價 -->
+    <section class="card mt-6 p-4 sm:p-5">
+      <h2>雷達二：10 年期期限溢價（近 5 年）</h2>
+      <p class="meta">來源 FRED THREEFYTP10（Kim-Wright 期限溢價模型，每日、通常落後約一週）。虛線為 0.5% 與 1.0% 警戒位。</p>
+      <div id="c-tp" class="chart mt-2" role="img" aria-label="期限溢價走勢圖"></div>
+    </section>
+
+    <!-- 4. 拍賣 -->
+    <section class="card mt-6 p-4 sm:p-5">
+      <h2>雷達三：美國財政部 10Y／30Y 拍賣（各最近 12 場）</h2>
+      <p class="meta">來源 Treasury FiscalData auctions_query。含增額發行（如 9-Year 10-Month）、不含 TIPS 與浮動利率債。紅字＝投標倍數 &lt; 2.4 或交易商接盤 &gt; 20%。接盤比例已扣除聯準會 SOMA 認購（見上方規則）。</p>
+      <div id="dive" class="mt-3"></div>
+      <div id="qra" class="mt-2"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+        <div><h3>10 年期 Note</h3><div id="c-a10" class="chart sm mt-1"></div><div class="tw mt-1" id="t-a10"></div></div>
+        <div><h3>30 年期 Bond</h3><div id="c-a30" class="chart sm mt-1"></div><div class="tw mt-1" id="t-a30"></div></div>
+      </div>
+    </section>
+
+    <!-- 5. ETF -->
+    <section class="mt-6" aria-labelledby="h-etf">
+      <h2 id="h-etf">三層債券階梯 ETF</h2>
+      <p class="meta">價格為各自交易所收盤價；回撤＝距近 3 年收盤高點；均線為收盤價 20／60 日簡單平均。</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-2" id="etfs-top"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:col-span-2 gap-3" id="etfs-tw"></div>
+        <div class="card p-4" id="fx"></div>
+      </div>
+    </section>
+
+    <!-- 6. 試算 -->
+    <section class="card mt-6 p-4 sm:p-5" aria-labelledby="h-calc">
+      <h2 id="h-calc">債價變動風險與試算</h2>
+      <p class="meta">久期近似公式：ΔP ≈ −久期 × ΔY。久期為近似值（SGOV 0.2、IEF 7.2、TLT／00679B／00687B 16.5），未含凸性、匯率與折溢價；「配息年數」＝預估價格變動 ÷ 近 12 個月配息殖利率，僅供概念參考。</p>
+      <div class="mt-3">
+        <div class="flex items-center justify-between"><label for="dy" class="font-bold">預期長端殖利率變動</label><span id="dyv" class="text-2xl font-bold tabular-nums"></span></div>
+        <input id="dy" type="range" min="-1.5" max="1.5" step="0.25" value="1">
+        <div class="flex justify-between meta"><span>−1.5%</span><span>0</span><span>+1.5%</span></div>
+      </div>
+      <div id="calc" class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3"></div>
+    </section>
+
+    <p class="meta mt-6">僅供個人研究參考，非投資建議。資料來源：FRED、美國財政部 FiscalData、Yahoo Finance，由 GitHub Actions 於台北時間週二至週六 07:10 自動更新，任一來源失敗時保留舊資料。</p>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var D = null, charts = {};
+  var LAMP = { green: "綠燈", yellow: "黃燈", red: "紅燈" };
+  var TXT = "#d5dfd9", GRID = "#2e3832";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function sg(n, d) { d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d); }
+  function ch(el, id) { if (!charts[id]) charts[id] = echarts.init($(id), null, { renderer: "canvas" }); return charts[id]; }
+  function getJSON(u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(u + " HTTP " + r.status); return r.json(); }); }
+  function tip() { return { trigger: "axis", backgroundColor: "#1c221f", borderColor: GRID, textStyle: { color: "#f1f5f2" } }; }
+  function ax() { return { axisLine: { lineStyle: { color: GRID } }, axisLabel: { color: TXT, hideOverlap: true } }; }
+
+  function pctCls(v) { return v >= 0 ? "up" : "down"; }
+
+  function renderSignals() {
+    var S = D.signals || {}, out = [];
+    function card(label, s, nums) {
+      if (!s) return '<div class="card sig yellow"><div class="lab">' + label + '</div><p>暫無資料</p></div>';
+      return '<div class="card sig ' + s.light + '"><div class="lab">' + label + '</div><div class="ttl"><span class="lamp"></span>' + esc(s.title) + ' <span class="meta">' + LAMP[s.light] + '</span></div><p>' + esc(s.text) + '</p><div class="nums">' + nums + "</div></div>";
+    }
+    var c = S.curve, t = S.term_premium, a = S.auction;
+    out.push(card("殖利率曲線狀態（近 20 交易日）", c, c ? "<span>10Y <b>" + c.y10.toFixed(2) + "%</b>（" + sg(c.chg10) + "）</span><span>2Y <b>" + c.y2.toFixed(2) + "%</b>（" + sg(c.chg2) + "）</span><span>利差 <b>" + sg(c.spread) + "</b>（" + sg(c.chg_spread) + "）</span><span>資料 " + c.date + "</span>" : ""));
+    out.push(card("10Y 期限溢價水位", t, t ? "<span>現值 <b>" + t.value.toFixed(2) + "%</b></span><span>60 日高 <b>" + t.high60.toFixed(2) + "%</b></span><span>回落 <b>" + t.pullback.toFixed(2) + "</b></span><span>資料 " + t.date + "</span>" : ""));
+    out.push(card("最近一期 10Y／30Y 拍賣", a, a ? a.items.map(function (i) { return "<span>" + i.k + " " + i.date + "：倍數 <b>" + i.btc.toFixed(2) + "</b>、交易商 <b>" + (i.dealer_pct == null ? "—" : i.dealer_pct.toFixed(1) + "%") + "</b></span>"; }).join("") : ""));
+    $("sigs").innerHTML = out.join("");
+    var b = D.banner;
+    if (b && b.fired) { $("banner").hidden = false; $("banner").textContent = "⚠ " + b.text + "（近 20 日 10Y " + sg(b.chg10) + "，" + b.below_ma60.join("／") + " 已跌破 60 日均線）"; }
+    else $("banner").hidden = true;
+  }
+
+  function renderCurve() {
+    var F = D.fred; if (!F || !F.T10Y2Y) { $("c-curve").innerHTML = '<p class="err p-3">暫無資料</p>'; return; }
+    var dates = F.T10Y2Y.d, m10 = {}, m2 = {};
+    if (F.DGS10) F.DGS10.d.forEach(function (d, i) { m10[d] = F.DGS10.v[i]; });
+    if (F.DGS2) F.DGS2.d.forEach(function (d, i) { m2[d] = F.DGS2.v[i]; });
+    var all = {}; dates.forEach(function (d) { all[d] = 1; }); Object.keys(m10).forEach(function (d) { all[d] = 1; });
+    var xs = Object.keys(all).sort();
+    var sp = {}; dates.forEach(function (d, i) { sp[d] = F.T10Y2Y.v[i]; });
+    function g(m) { return xs.map(function (d) { return m[d] == null ? null : m[d]; }); }
+    ch(null, "c-curve").setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 8, right: 8, top: 48, bottom: 56, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT } }, tooltip: tip(),
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: GRID, textStyle: { color: TXT } }],
+      xAxis: Object.assign({ type: "category", data: xs }, ax()),
+      yAxis: [
+        { type: "value", scale: true, name: "殖利率 %", nameTextStyle: { color: TXT }, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
+        { type: "value", scale: true, name: "利差 %", nameTextStyle: { color: "#94d8c8" }, axisLabel: { color: "#94d8c8" }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "10Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: "#ff9f43" }, itemStyle: { color: "#ff9f43" }, data: g(m10) },
+        { name: "2Y 殖利率", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2, color: "#5dade2" }, itemStyle: { color: "#5dade2" }, data: g(m2) },
+        { name: "10Y−2Y 利差", type: "line", yAxisIndex: 1, showSymbol: false, connectNulls: true, lineStyle: { width: 1.6, color: "#94d8c8" }, itemStyle: { color: "#94d8c8" }, areaStyle: { color: "rgba(148,216,200,.12)" }, data: g(sp),
+          markLine: { silent: true, symbol: "none", lineStyle: { color: "#7c8a84", type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } }
+      ]
+    }, true);
+  }
+
+  function renderTP() {
+    var s = D.fred && D.fred.THREEFYTP10; if (!s) { $("c-tp").innerHTML = '<p class="err p-3">暫無資料</p>'; return; }
+    ch(null, "c-tp").setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 8, right: 14, top: 24, bottom: 56, containLabel: true }, tooltip: tip(),
+      dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: GRID, textStyle: { color: TXT } }],
+      xAxis: Object.assign({ type: "category", data: s.d }, ax()),
+      yAxis: { type: "value", scale: true, axisLabel: { color: TXT, formatter: "{value}%" }, splitLine: { lineStyle: { color: GRID } } },
+      series: [{ name: "10Y 期限溢價 %", type: "line", showSymbol: false, lineStyle: { width: 2, color: "#94d8c8" }, itemStyle: { color: "#94d8c8" }, data: s.v,
+        markLine: { silent: true, symbol: "none", label: { color: TXT, formatter: "{c}%", position: "insideEndTop" },
+          data: [{ yAxis: 0.5, lineStyle: { color: "#f4ca76", type: "dashed" } }, { yAxis: 1.0, lineStyle: { color: "#ff8585", type: "dashed" } }] } }]
+    }, true);
+  }
+
+  // QRA：每年 2/5/8/11 月初（約第一個週三）。純前端以今天（台北日期）推算下一次。
+  function renderQRA() {
+    var now = new Date(Date.now() + 8 * 3600 * 1000), y = now.getUTCFullYear(), m = now.getUTCMonth() + 1, d = now.getUTCDate();
+    var months = [2, 5, 8, 11], inWeek = months.indexOf(m) >= 0 && d <= 7, ny = y, nm;
+    if (inWeek) { nm = m; }
+    else { nm = null; for (var i = 0; i < months.length; i++) { if (months[i] > m) { nm = months[i]; break; } } if (nm == null) { nm = months[0]; ny = y + 1; } }
+    var el = $("qra");
+    el.className = "qra" + (inWeek ? " now" : "");
+    el.innerHTML = (inWeek ? "⚠ 本週正值 " : "") + "<b>財政部季度再融資聲明（QRA）</b>：每年 2、5、8、11 月初公布（通常為該月第一個週三前後），宣布未來一季的發債規模與拍賣節奏。公布週前後長債波動通常放大，建議避開重壓部位。<br><b>下一次：" + ny + " 年 " + nm + " 月初</b>" + (inWeek ? "（就是這週）" : "") + "。（靜態提醒，非即時事件資料）";
+  }
+
+  function renderAuctions() {
+    var dv = D.dive_alert;
+    if (dv && dv.fired) $("dive").innerHTML = '<div class="alert-hit">🔻 突發跳水警訊：' + esc(dv.text) + '（' + dv.hits.map(function (h) { return h.k + " " + h.date + " 倍數 " + h.btc.toFixed(2) + "、交易商 " + h.dealer_pct.toFixed(1) + "%"; }).join("；") + "）</div>";
+    else $("dive").innerHTML = '<div class="alert-off">突發跳水警訊：目前未觸發（條件：最近一場 10Y 或 30Y 同時「投標倍數 &lt; 2.4」且「交易商接盤 &gt; 20%」，觸發時顯示「買盤疲弱，長債易出現急跌波動」）。</div>';
+    [["10Y", "a10"], ["30Y", "a30"]].forEach(function (p) {
+      var rows = D.auctions && D.auctions[p[0]];
+      if (!rows) { $("t-" + p[1]).innerHTML = '<p class="err">暫無資料</p>'; return; }
+      var html = "<table><thead><tr><th>拍賣日</th><th>年期</th><th>得標殖利率</th><th>投標倍數</th><th>交易商%</th></tr></thead><tbody>";
+      rows.forEach(function (r) {
+        var bb = r.btc < 2.4, bd = r.dealer_pct != null && r.dealer_pct > 20;
+        html += "<tr><td>" + r.date + "</td><td>" + esc(r.term) + (r.reopening ? '<span class="tag">增額</span>' : "") + "</td><td>" + r.high_yield.toFixed(3) + "%</td><td class=\"" + (bb ? "bad" : "") + "\">" + r.btc.toFixed(2) + "</td><td class=\"" + (bd ? "bad" : "") + "\">" + (r.dealer_pct == null ? "—" : r.dealer_pct.toFixed(1) + "%") + "</td></tr>";
+      });
+      $("t-" + p[1]).innerHTML = html + "</tbody></table>";
+      var rev = rows.slice().reverse();
+      ch(null, "c-" + p[1]).setOption({
+        backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+        grid: { left: 6, right: 6, top: 36, bottom: 6, containLabel: true }, legend: { top: 0, textStyle: { color: TXT } }, tooltip: tip(),
+        xAxis: Object.assign({ type: "category", data: rev.map(function (r) { return r.date.slice(2); }) }, ax()),
+        yAxis: [
+          { type: "value", min: 1.8, name: "倍數", nameTextStyle: { color: TXT }, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
+          { type: "value", min: 0, name: "交易商 %", nameTextStyle: { color: "#ff9f43" }, axisLabel: { color: "#ff9f43" }, splitLine: { show: false } }
+        ],
+        series: [
+          { name: "投標倍數", type: "bar", barMaxWidth: 22, data: rev.map(function (r) { return { value: r.btc, itemStyle: { color: r.btc < 2.4 ? "#ff8585" : "#5fb3a1" } }; }),
+            markLine: { silent: true, symbol: "none", label: { color: TXT, formatter: "2.4", position: "insideStartTop" }, lineStyle: { color: "#ff8585", type: "dashed" }, data: [{ yAxis: 2.4 }] } },
+          { name: "交易商接盤 %", type: "line", yAxisIndex: 1, symbol: "circle", symbolSize: 6, lineStyle: { color: "#ff9f43", width: 2 }, itemStyle: { color: "#ff9f43" }, data: rev.map(function (r) { return r.dealer_pct; }),
+            markLine: { silent: true, symbol: "none", label: { color: "#ff9f43", formatter: "20%", position: "insideEndTop" }, lineStyle: { color: "#ff9f43", type: "dashed" }, data: [{ yAxis: 20 }] } }
+        ]
+      }, true);
+    });
+  }
+
+  function maTxt(e) {
+    function f(b, n) { return b ? '<span class="warnc">跌破 ' + n + ' 日線</span>' : '<span class="okc">站上 ' + n + ' 日線</span>'; }
+    return f(e.below_ma20, 20) + "｜" + f(e.below_ma60, 60);
+  }
+  function etfCard(e, extra) {
+    if (!e) return '<div class="card etf"><p class="err">暫無資料</p></div>';
+    var cur = e.symbol.indexOf(".TW") >= 0 ? "NT$" : "$";
+    return '<div class="card etf"><div class="tier">' + esc(e.role) + "</div><h3>" + esc(e.key) + ' <span class="meta">' + esc(e.name) + '</span></h3><div class="px">' + cur + e.last_close.toFixed(2) + '</div><div class="meta">收盤 ' + e.last_date + "（" + esc(e.symbol) + "）</div>" +
+      '<div class="kv"><span>近 1 月</span><span class="' + pctCls(e.m1_pct) + '">' + sg(e.m1_pct) + "%</span><span>今年以來</span><span class=\"" + pctCls(e.ytd_pct) + '">' + sg(e.ytd_pct) + "%</span>" +
+      "<span>近 20 日</span><span class=\"" + pctCls(e.chg20_pct) + '">' + sg(e.chg20_pct) + "%</span>" +
+      "<span>距 3 年高點回撤</span><span class=\"" + (e.dd_pct <= -15 ? "warnc" : "") + '">' + sg(e.dd_pct) + "%</span><span>3 年高點日</span><span>" + e.peak_date + "</span>" +
+      "<span>均線</span><span>" + maTxt(e) + "</span></div>" + (extra || "") + "</div>";
+  }
+  function renderEtfs() {
+    var E = D.etfs || {};
+    $("etfs-top").innerHTML = ["SGOV", "IEF", "TLT"].map(function (k) { return etfCard(E[k]); }).join("");
+    var sp = D.fx_split || {};
+    $("etfs-tw").innerHTML = ["00679B", "00687B"].map(function (k) {
+      var s = sp[k], x = "";
+      if (s) x = '<div class="mt-2 meta" style="border-top:1px solid var(--line);padding-top:6px">近 20 日拆解：台幣報酬 <b>' + sg(s.tw_chg20) + "%</b> ≈ 匯率 <b>" + sg(s.fx_part) + "%</b> ＋ 美元債價 <b>" + sg(s.bond_part) + "%</b>（同期 TLT " + sg(s.tlt_chg20) + "%）</div>";
+      return etfCard(E[k], x);
+    }).join("");
+    var fx = D.fx;
+    if (!fx) { $("fx").innerHTML = '<p class="err">暫無匯率資料</p>'; return; }
+    $("fx").innerHTML = '<div class="tier meta" style="color:var(--accent);font-weight:650">匯率濾網</div><h3>USD/TWD <span class="meta">（TWD=X）</span></h3><div class="px" style="font-size:1.5rem;font-weight:750">' + fx.last.toFixed(3) + '</div><div class="meta">近 20 日 <b class="' + (fx.chg20_pct >= 0 ? "up" : "down") + '">' + sg(fx.chg20_pct) + "%</b>（" + (fx.chg20_pct >= 0 ? "台幣貶值，墊高台股美債 ETF" : "台幣升值，侵蝕台股美債 ETF") + '）</div><div id="c-fx" class="chart sm" style="height:180px"></div><p class="meta" style="font-size:.8rem">近 3 個月（至 ' + fx.last_date + '）。台股美債 ETF 以台幣計價：漲跌 ≈ 匯率變動 ＋ 美元債價變動（近似，未含費用、折溢價與兩地交易日差異）。</p>';
+    ch(null, "c-fx").setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 4, right: 6, top: 8, bottom: 4, containLabel: true }, tooltip: tip(),
+      xAxis: Object.assign({ type: "category", data: fx.d }, ax()),
+      yAxis: { type: "value", scale: true, axisLabel: { color: TXT }, splitLine: { lineStyle: { color: GRID } } },
+      series: [{ type: "line", showSymbol: false, lineStyle: { width: 2, color: "#5dade2" }, areaStyle: { color: "rgba(93,173,226,.12)" }, data: fx.v }]
+    }, true);
+  }
+
+  function renderCalc() {
+    var dy = parseFloat($("dy").value), E = D.etfs || {}, keys = ["SGOV", "IEF", "TLT", "00679B", "00687B"];
+    $("dyv").textContent = sg(dy) + "%";
+    $("dyv").className = "text-2xl font-bold tabular-nums " + (dy > 0 ? "up" : dy < 0 ? "down" : "");
+    $("calc").innerHTML = keys.map(function (k) {
+      var e = E[k]; if (!e) return "";
+      var dp = -e.duration * dy, yld = e.yield_pct, yrs = yld ? dp / yld : null;
+      var w = Math.min(Math.abs(dp) / 30, 1) * 50;
+      var bar = '<div class="bar"><i style="left:50%;width:1px;background:#7c8a84"></i><i style="' + (dp >= 0 ? "left:50%;" : "right:50%;") + "width:" + w + "%;background:" + (dp >= 0 ? "#ff8585" : "#76ebb0") + '"></i></div>';
+      var yt = yrs == null ? "無配息資料" : (dp < 0 ? "約吃掉 " + Math.abs(yrs).toFixed(1) + " 年配息" : dp > 0 ? "約賺到 " + yrs.toFixed(1) + " 年配息" : "—");
+      return '<div class="card p-3"><div class="flex items-baseline justify-between"><h3>' + esc(k) + ' <span class="meta">久期 ' + e.duration + '</span></h3><span class="text-xl font-bold tabular-nums ' + (dp >= 0 ? "up" : "down") + '">' + sg(dp, 2) + '%</span></div>' + bar +
+        '<div class="meta mt-1">' + yt + "（近 12 個月配息殖利率 " + (yld == null ? "—" : yld.toFixed(2) + "%") + "）</div><div class=\"meta\" style=\"font-size:.78rem\">殖利率來源：" + esc(e.yield_src || "—") + "（近似）</div></div>";
+    }).join("");
+  }
+
+  function boot(d) {
+    D = d;
+    var s = d.sources || {}, f = s.fred || {}, a = s.auctions || {};
+    $("meta").textContent = "資料更新：" + (d.generated_at || "—") + "｜FRED 利差至 " + (f.T10Y2Y || "—") + "、期限溢價至 " + (f.THREEFYTP10 || "—") + "｜拍賣 10Y " + (a["10Y"] || "—") + " / 30Y " + (a["30Y"] || "—") + "｜ETF 至 " + ((s.etfs && s.etfs.TLT) || "—");
+    renderSignals(); renderCurve(); renderTP(); renderQRA(); renderAuctions(); renderEtfs(); renderCalc();
+  }
+  $("dy").addEventListener("input", function () { if (D) renderCalc(); });
+  getJSON("./data/bonds_dashboard.json").then(boot).catch(function (e) { $("meta").innerHTML = '<span class="err">資料載入失敗：' + esc(e.message || e) + "</span>"; });
+  window.addEventListener("resize", function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); });
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,11 @@
-name: Update macro dashboard
+name: Update bonds dashboard
 
-# 機構槓桿與全球半導體連動儀表板（macro.html）資料更新。
-# 台北時間週二～週六 07:00（UTC 週一～週五 23:00），美股收盤後；CFTC 週報週五公布，週六早上會抓到。
-# 任一上游抓取失敗：印 ::warning:: 並保留舊資料，workflow 仍然成功。
+# 美債買點監控雷達（bonds.html）資料更新。
+# 台北時間週二～週六 07:10（UTC 週一～週五 23:10）。任一上游（FRED / FiscalData / yfinance）失敗：
+# 印 ::warning:: 並保留該區塊舊資料，workflow 仍然成功。
 on:
   schedule:
-    - cron: "0 23 * * 1-5"
+    - cron: "10 23 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -14,13 +14,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: update-macro-data
+  group: update-bonds-data
   cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -35,21 +35,21 @@ jobs:
       - name: Install dependencies
         run: pip install -q -r requirements.txt
 
-      - name: Update macro data
-        run: python scripts/update_macro_data.py
+      - name: Update bonds data
+        run: python scripts/update_bonds_data.py
 
       - name: Commit data if changed
         id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/macro_dashboard.json
+          git add data/bonds_dashboard.json
           if git diff --staged --quiet; then
             echo "No data change"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "chore: update macro dashboard data"
+          git commit -m "chore: update bonds dashboard data"
           PUSHED=0
           for i in 1 2 3 4 5; do
             if git pull --rebase origin main && git push origin HEAD:main; then
@@ -66,7 +66,7 @@ jobs:
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-  # GITHUB_TOKEN 推上去的 commit 不會觸發別的 workflow，所以資料有更新時，這裡自己重新部署 Pages
+  # GITHUB_TOKEN 推上去的 commit 不會觸發別的 workflow，所以資料有更新時這裡自己重新部署 Pages
   # （和 update.yml 共用 pages 並行群組，彼此排隊不衝突）。
   deploy:
     needs: update
