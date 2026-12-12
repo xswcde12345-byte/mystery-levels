@@ -60,9 +60,9 @@ SOURCES = [
     ("gn_jin10",  "金十數據", "https://news.google.com/rss/search?q=site:jin10.com+when:1d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans", "zs", 2, {"gnews": 1, "jin10": 1}),
     ("gn_tw",     "Google新聞·台股", "https://news.google.com/rss/search?q=%E5%8F%B0%E8%82%A1+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "tw"}),
     ("gn_us",     "Google新聞·美股", "https://news.google.com/rss/search?q=%E7%BE%8E%E8%82%A1+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "us"}),
-    ("gn_bond",   "Google新聞·美債", "https://news.google.com/rss/search?q=%E7%BE%8E%E5%82%B5+%E6%AE%96%E5%88%A9%E7%8E%87+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "bond"}),
-    ("gn_fed",    "Google新聞·聯準會", "https://news.google.com/rss/search?q=%E8%81%AF%E6%BA%96%E6%9C%83+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1, "hint": "bond"}),
-    ("gn_ty",     "Google News·Treasury", "https://news.google.com/rss/search?q=Treasury+yields+when:1d&hl=en-US&gl=US&ceid=US:en", "en", 6, {"gnews": 1, "hint": "bond"}),
+    ("gn_bond",   "Google新聞·美債", "https://news.google.com/rss/search?q=%E7%BE%8E%E5%82%B5+%E6%AE%96%E5%88%A9%E7%8E%87+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1}),
+    ("gn_fed",    "Google新聞·聯準會", "https://news.google.com/rss/search?q=%E8%81%AF%E6%BA%96%E6%9C%83+when:1d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", "zh", 6, {"gnews": 1}),
+    ("gn_ty",     "Google News·Treasury", "https://news.google.com/rss/search?q=Treasury+yields+when:1d&hl=en-US&gl=US&ceid=US:en", "en", 6, {"gnews": 1}),
     ("cnbc_top",  "CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", "en", 3, {}),
     ("cnbc_fin",  "CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "en", 3, {}),
     ("cnbc_econ", "CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", "en", 3, {}),
@@ -78,8 +78,8 @@ SOURCES = [
 RX = lambda s: re.compile(s, re.I)
 CAT_TW = RX(r"台股|加權指數|台灣加權|櫃買|台積電|聯發科|鴻海|廣達|緯創|台指|外資|投信|證交所|證券交易所|上市櫃|上櫃|除權息|除息|台北股市|台灣股市|\b0050\b|\b00\d{3}[A-Z]?\b|\bTAIEX\b|Taiwan stocks?|Taiwan Semiconductor|\bTSMC\b|新台幣|金管會|櫃買中心")
 CAT_US = RX(r"美股|道瓊|那斯達克|納斯達克|納指|標普|費半|費城半導體|華爾街|輝達|蘋果公司|特斯拉|微軟|亞馬遜|谷歌|Meta|博通|美光|超微|\bAMD\b|Nvidia|Apple|Tesla|Microsoft|Amazon|Alphabet|Google|Broadcom|Oracle|Wall Street|S&P ?500|Nasdaq|\bDow\b|Dow Jones|Russell 2000|stock market|\bstocks?\b|\bshares\b|equit(?:y|ies)|earnings|IPO|\bETFs?\b|VIX|恐慌指數|財報|盤前|盤後|收盤|美國股市")
-CAT_BOND = RX(r"債市|債券|美債|公債|殖利率|國債|Treasur(?:y|ies)|\byields?\b|\bbonds?\b|聯準會|\bFed\b|FOMC|Federal Reserve|鮑爾|Powell|沃許|Warsh|哈塞特|Hassett|利率決策|利率決議|利率預期|基準利率|聯邦基金|利率期貨|降息|升息|縮表|點陣圖|dot plot|rate (?:cut|hike|decision)|interest rates?|通膨|通脹|inflation|\bCPI\b|\bPCE\b|\bPPI\b|非農|新增就業|就業(?:報告|數據)|失業率|失業金|jobless|nonfarm|payrolls?|jobs report|unemployment|\bGDP\b|零售銷售|\bISM\b|消費者信心|美元指數|貨幣政策|monetary policy|量化緊縮|\bQT\b|債務上限|debt ceiling")
-CAT_OTH = RX(r"黃金|白銀|原油|油價|布蘭特|WTI|OPEC|天然氣|銅價|比特幣|以太幣|加密|虛擬貨幣|穩定幣|Bitcoin|\bBTC\b|Ethereum|crypto|gold|oil prices?|crude|dollar index|日圓|日本央行|\bBOJ\b|人民幣|關稅|tariffs?|制裁|sanctions?|戰爭|停火|中東|俄烏")
+CAT_BOND = RX(r"債市|債券|美債|公債|殖利率|國債|Treasur(?:y|ies)|\byields?\b|\bbonds?\b|聯準會|\bFed\b|FOMC|Federal Reserve|鮑爾|Powell|沃許|Warsh|哈塞特|Hassett|利率決策|利率決議|利率預期|基準利率|聯邦基金|利率期貨|降息|升息|縮表|點陣圖|dot plot|rate (?:cut|hike|decision)|interest rates?|通膨|通脹|inflation|\bCPI\b|\bPCE\b|\bPPI\b|非農|新增就業|就業(?:報告|數據)|失業率|失業金|jobless|nonfarm|payrolls?|jobs report|unemployment|\bGDP\b|零售銷售|\bISM\b|消費者信心|貨幣政策|monetary policy|量化緊縮|\bQT\b|債務上限|debt ceiling")
+CAT_OTH = RX(r"黃金|白銀|原油|油價|布蘭特|WTI|OPEC|天然氣|銅價|比特幣|以太幣|加密|虛擬貨幣|穩定幣|Bitcoin|\bBTC\b|Ethereum|crypto|gold|oil prices?|crude|美元指數|dollar index|日圓|日本央行|\bBOJ\b|人民幣|關稅|tariffs?|制裁|sanctions?|戰爭|停火|中東|俄烏")
 # 以歐洲為主的內容（沒有美／台關鍵字時剔除）
 EUROPE = RX(r"歐洲央行|歐央行|\bECB\b|歐元區|歐盟|\bEU\b|歐洲|歐股|歐元|英國|英格蘭銀行|英鎊|\bBoE\b|\bUK\b|\bBritain\b|\bBritish\b|\bEurope(?:an)?\b|eurozone|euro area|\bFTSE\b|\bDAX\b|\bCAC ?40\b|Stoxx|德國|法國|義大利|西班牙|瑞士|瑞典|挪威|荷蘭|波蘭|烏克蘭|俄羅斯|Lagarde|拉加德|Bundesbank|\bGermany\b|\bFrance\b|\bItaly\b|\bSpain\b|\bGerman\b|\bFrench\b|\bLondon\b|倫敦|巴黎|布魯塞爾|Brussels|\bRBNZ\b|\bRBA\b")
 # 就算提到歐洲，只要同時出現這些就視為全球大事而保留
