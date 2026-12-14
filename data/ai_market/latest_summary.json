@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-14T15:25:27+08:00",
+  "updated_at": "2026-12-14T15:28:45+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
@@ -420,8 +420,8 @@
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
       "asof": "2026-12-01",
-      "updated_at": "2026-12-14T15:25:24+08:00",
-      "last_checked_at": "2026-12-14T15:25:24+08:00",
+      "updated_at": "2026-12-14T15:28:43+08:00",
+      "last_checked_at": "2026-12-14T15:28:43+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "charts": [
         {
@@ -457,6 +457,14 @@
           "title": "《Attention Is All You Have》解讀：BRI 對最大回撤解釋度達 33%（前瞻本益比僅 13%）",
           "source": "Longbridge / BofA 報告解讀",
           "url": "https://longbridge.com/zh-HK/news/307134089"
+        },
+        {
+          "date": "2026-11-02",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "Panthers bring back three-time Pro Bowler DeAngelo Hall to coach cornerbacks - Queen City News",
+          "source": "Queen City News",
+          "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNRmJVR2JPTzQ5bmVDVEdpZGxNN3Y4bTJQblFtYi1hSV81ckZDNDNfUjhoQlBEdWpmZHlQdTduWDhTdHREUkhXNy1xd191aFhNdHNyMFRpcmFUcWRpdm1tRUlGclY2em9mVjBNVUJBMHFDdDdvRHE2UTVIOXd4OEhzUFU4TkxpalRXdFRyUkxkUVJ6M1NEYURoRWY5a3RRWjg2UjA0X2E0dUZXMmZiTWNVaWJyNk9QY3FXQllrdDFYUQ?oc=5"
         },
         {
           "date": "2026-10-29",
@@ -497,14 +505,6 @@
           "title": "Bank of America Warns AI Bubble Burst Could Trigger Simultaneous U.S. Stocks & Treasury Yields Decline – OpenAI Revenue Incident Serves as Early Preview - 36Kr",
           "source": "36Kr",
           "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1DeXFSVEk3RERPdVh4OVVKNzliRjBzQTdZdEhQMlNhcWhXMFV2NWVTRmNQcmJyYVBQRjRNb3gtemR1S0IyUEE1Z3pGaW5VZkhDeHI0?oc=5"
-        },
-        {
-          "date": "2026-10-07",
-          "value": 0.75,
-          "classification": "確切數值（AI 算力 0.75）",
-          "title": "GEVI 主題快照：AI 算力（US AI Compute）BRI 達 0.75，S&P 500 僅 13 檔 > 0.80",
-          "source": "Tickmill / BofA GEVI",
-          "url": "https://www.tickmill.com/blog/institutional-insights-bofa-low-breadth-a-feature-not-a-bug"
         }
       ]
     }
