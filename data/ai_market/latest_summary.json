@@ -1,11 +1,21 @@
 {
-  "updated_at": "2026-12-14T11:57:20+08:00",
+  "updated_at": "2026-12-14T15:06:31+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
       "asof": "2026-12-10",
-      "updated_at": "2026-12-14T11:56:46+08:00",
+      "updated_at": "2026-12-14T15:05:47+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
+      "charts": [
+        {
+          "src": "reports/ai_market/cds_p1.png",
+          "label": "6 檔 CDS 走勢"
+        },
+        {
+          "src": "reports/ai_market/cds_p2.png",
+          "label": "跨來源媒體對照"
+        }
+      ],
       "highlights": [
         "Investing.com 6 檔穩定標的最新高點為 Oracle 380.5 bps、SpaceX 277.0 bps，最低為 Microsoft 47.4 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
         "主流媒體揭露 CoreWeave 5Y CDS 約 1000 bps（與 Investing.com 不同口徑，僅觀察方向）",
@@ -165,8 +175,22 @@
     "credit_spread": {
       "title": "美股 AI 公司債信用利差",
       "asof": "2026-12-10",
-      "updated_at": "2026-12-14T11:57:16+08:00",
+      "updated_at": "2026-12-14T15:06:23+08:00",
       "pdf": "reports/ai_market/credit_spread_report.pdf",
+      "charts": [
+        {
+          "src": "reports/ai_market/credit_p1.png",
+          "label": "12 家公募債拆解"
+        },
+        {
+          "src": "reports/ai_market/credit_p2.png",
+          "label": "高收益 vs 投資級"
+        },
+        {
+          "src": "reports/ai_market/credit_p3.png",
+          "label": "FRED 基準與美債曲線"
+        }
+      ],
       "highlights": [
         "總經基準：FRED 美國 IG OAS 為 97 bps、HY OAS 為 376 bps、10 年期美債殖利率 4.93%。",
         "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 15.62%（利差 1082.0 bps）；Oracle 代表債 YTW 8.78%（利差 394.0 bps）。",
@@ -319,10 +343,20 @@
     "gpu_price": {
       "title": "NVIDIA GPU 算力租賃價格",
       "asof": "2026-12-14",
-      "updated_at": "2026-12-14T11:57:18+08:00",
+      "updated_at": "2026-12-14T15:06:27+08:00",
       "pdf": "reports/ai_market/gpu_price_report.pdf",
+      "charts": [
+        {
+          "src": "reports/ai_market/gpu_p1.png",
+          "label": "Ornn 實際成交指數"
+        },
+        {
+          "src": "reports/ai_market/gpu_p2.png",
+          "label": "雲商公開牌價對照"
+        }
+      ],
       "highlights": [
-        "Ornn OCPI 實際成交指數：H100 SXM $2.58/hr（1W -12.84%、較 10/31 -14.0%），世代旗艦 B300 $10.57/hr。",
+        "Ornn OCPI 實際成交指數：H100 SXM $2.72/hr（1W -8.11%、較 10/31 -9.33%），世代旗艦 B300 $10.66/hr。",
         "H200 / B200 / B300 公開 API 僅提供即時價，本系統自建每日累積序列於 gpu_prices.json，缺漏日嚴格不插值。",
         "Page 2 並列 GetDeploying 週報公開牌價（涵蓋 Crusoe / Nebius / Lambda 等雲商），與 Ornn 實際成交口徑分開呈現不混比。"
       ],
@@ -339,18 +373,18 @@
       "rows": [
         {
           "gpu": "H100 SXM",
-          "ornn_usd": 2.58,
+          "ornn_usd": 2.72,
           "ornn_date": "2026-12-14",
-          "chg_1d": -14.57,
-          "chg_1w": -12.84,
-          "chg_mtd": -17.57,
-          "chg_oct31": -14.0,
+          "chg_1d": -4.56,
+          "chg_1w": -8.11,
+          "chg_mtd": -13.1,
+          "chg_oct31": -9.33,
           "gd_median_usd": 4.1,
           "gd_date": "2026-12-07"
         },
         {
           "gpu": "H200",
-          "ornn_usd": 5.53,
+          "ornn_usd": 5.59,
           "ornn_date": "2026-12-14",
           "chg_1d": null,
           "chg_1w": null,
@@ -361,7 +395,7 @@
         },
         {
           "gpu": "B200",
-          "ornn_usd": 8.47,
+          "ornn_usd": 8.5,
           "ornn_date": "2026-12-14",
           "chg_1d": null,
           "chg_1w": null,
@@ -372,7 +406,7 @@
         },
         {
           "gpu": "B300",
-          "ornn_usd": 10.57,
+          "ornn_usd": 10.66,
           "ornn_date": "2026-12-14",
           "chg_1d": null,
           "chg_1w": null,
@@ -386,11 +420,17 @@
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
       "asof": "2026-10-29",
-      "updated_at": "2026-12-14T11:57:19+08:00",
-      "last_checked_at": "2026-12-14T11:57:19+08:00",
+      "updated_at": "2026-12-14T15:06:29+08:00",
+      "last_checked_at": "2026-12-14T15:06:29+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
+      "charts": [
+        {
+          "src": "reports/ai_market/bofa_bri_p1.png",
+          "label": "美銀 BRI 追蹤快照"
+        }
+      ],
       "highlights": [
-        "本次檢查狀態：過去 7 天無新更新，保留既有 PDF 不覆蓋（檢查時間 2026-12-14T11:57）。",
+        "本次檢查狀態：重建清晰版向量 PDF（過去 7 天無新讀數）（檢查時間 2026-12-14T15:06）。",
         "近期公開新聞／RSS 查無確切 BRI 數值讀數（僅有定性評論，依規範嚴格標註「查無」不補值）。",
         "目前累積收錄 20 則美銀泡沫風險相關公開轉載報導，涵蓋 GEVI 與科技股泡沫風險討論。"
       ],

@@ -849,15 +849,6 @@
       "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxNV0g1SklaV1BqdmU4eFJlRXhkRXB2LTNQcWJTZjBZRkM2OHB6ek1USnVsNnBvQmVoRnJ2OUhpOERLWjR0M2RaRmpMb1haV2lvOEFxRVFxUGlPSEhCdGFzWU91WEs1NDA3aW9RUVcxd0xZcnJlMngzRXVKNjhuRGhKcU9pa29QUkI3bFVmM0FCOU0?oc=5",
       "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
     },
-    "Broadcom": {
-      "company": "Broadcom",
-      "value_bps": null,
-      "date": null,
-      "title": null,
-      "source": null,
-      "url": null,
-      "note": "查無權威公開報價"
-    },
     "NVIDIA": {
       "company": "NVIDIA",
       "value_bps": null,
@@ -866,6 +857,15 @@
       "source": "Yahoo Finance",
       "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
       "note": "主流媒體僅定性提及，查無確切 bps 報價"
+    },
+    "Broadcom": {
+      "company": "Broadcom",
+      "value_bps": null,
+      "date": null,
+      "title": null,
+      "source": null,
+      "url": null,
+      "note": "查無權威公開報價"
     },
     "Meta": {
       "company": "Meta",
@@ -895,5 +895,5 @@
       "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-14T11:56:46+08:00"
+  "updated_at": "2026-12-14T15:05:47+08:00"
 }
