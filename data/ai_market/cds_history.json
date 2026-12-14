@@ -833,11 +833,11 @@
   "news": {
     "CoreWeave": {
       "company": "CoreWeave",
-      "value_bps": 1194.0,
-      "date": "2026-12-13",
-      "title": "CoreWeave CDS hit 1,194 bps as bond yields top 15% - scanx.trade",
+      "value_bps": 1314.0,
+      "date": "2026-12-07",
+      "title": "CoreWeave CDS hit 1,314 bps as 4.8% borrowing gap widens vs Amazon - scanx.trade",
       "source": "scanx.trade",
-      "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNVjJwSmhlQ09vT3BqcU1ZSXBfTldMT2tPZm10VExBZ1gxUnNGSHkxX2RSRkQ5djM1RFRoU29xZlNLOHIwaVhxdDBtVGxFam9nYV9OTEllaGFTSHpOdEE3M2RaLWhzbDBRZk9pcEJYVXlHdkM5bTdvZHZoVjVScjRhVVVaSHdqUXNZOER4a2xWcTBvNzVJRHp6RkxBTnJUMlFPYWJzNW1DS2duRUFUS3dZag?oc=5",
+      "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPc3ZwNEplelF5SXd4V0NyWEFxS3VBWWZzN1pIMS0zcFhmNHRlSTJ3UFR0WldqT1pWUU1peWc2bzZ1NV91d3V6ZVVXOEYzWHVfeUU5emZBQlpXZnNWYnZkN0JzY3VuNHpabFVGWTJia1NQWnNsZ2dxWk5oLTBvWDd4NWRDek1ZdlIyZFJ0eXdPaGFXaXlSaUlqUnA3ZFVZLWMtZDd2dTlEd1F1QU93OEVqUzMySGtWeDg?oc=5",
       "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
     },
     "Oracle": {
@@ -895,5 +895,5 @@
       "note": "查無公開報價"
     }
   },
-  "updated_at": "2026-12-14T11:07:22+08:00"
+  "updated_at": "2026-12-14T11:10:32+08:00"
 }
