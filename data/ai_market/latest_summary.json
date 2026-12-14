@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-14T15:06:31+08:00",
+  "updated_at": "2026-12-14T15:25:27+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
@@ -35,7 +35,7 @@
         {
           "company": "CoreWeave",
           "ticker": "CRWV",
-          "latest_bps": 1000.0,
+          "latest_bps": 1000,
           "date": "2026-10-15",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
@@ -58,7 +58,7 @@
         {
           "company": "SpaceX",
           "ticker": "SPCX",
-          "latest_bps": 277.0,
+          "latest_bps": 277,
           "date": "2026-12-10",
           "chg_1w_pct": 4.37,
           "chg_1m_pct": 2.7,
@@ -80,7 +80,7 @@
         {
           "company": "AMD",
           "ticker": "AMD",
-          "latest_bps": 146.0,
+          "latest_bps": 146,
           "date": "2026-12-10",
           "chg_1w_pct": -1.56,
           "chg_1m_pct": 3.24,
@@ -211,7 +211,7 @@
           "ticker": "CRWV",
           "bond": "CRWV 9.625 32",
           "treasury_pct": 4.8,
-          "spread_bps": 1082.0,
+          "spread_bps": 1082,
           "ytw_pct": 15.62,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/coreweave-inc",
@@ -222,7 +222,7 @@
           "ticker": "ORCL",
           "bond": "ORCL 7.85 33",
           "treasury_pct": 4.84,
-          "spread_bps": 394.0,
+          "spread_bps": 394,
           "ytw_pct": 8.78,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/oracle-corporation",
@@ -233,7 +233,7 @@
           "ticker": "SPCX",
           "bond": "SPCX 5.65 33",
           "treasury_pct": 4.83,
-          "spread_bps": 299.0,
+          "spread_bps": 299,
           "ytw_pct": 7.82,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/space-exploration-technologies-corp",
@@ -244,7 +244,7 @@
           "ticker": "INTC",
           "bond": "INTC 5.3 36",
           "treasury_pct": 4.91,
-          "spread_bps": 154.0,
+          "spread_bps": 154,
           "ytw_pct": 6.45,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/intel-corporation",
@@ -255,7 +255,7 @@
           "ticker": "AMD",
           "bond": "AMD 5.25 33",
           "treasury_pct": 4.83,
-          "spread_bps": 73.0,
+          "spread_bps": 73,
           "ytw_pct": 5.56,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/advanced-micro-devices-inc",
@@ -266,7 +266,7 @@
           "ticker": "NVDA",
           "bond": "NVDA 4.75 33",
           "treasury_pct": 4.82,
-          "spread_bps": 111.0,
+          "spread_bps": 111,
           "ytw_pct": 5.93,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/nvidia-corporation",
@@ -277,7 +277,7 @@
           "ticker": "AVGO",
           "bond": "AVGO 5.2 35",
           "treasury_pct": 4.88,
-          "spread_bps": 141.0,
+          "spread_bps": 141,
           "ytw_pct": 6.29,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/broadcom-inc",
@@ -288,7 +288,7 @@
           "ticker": "META",
           "bond": "META 6.25 33",
           "treasury_pct": 4.83,
-          "spread_bps": 113.0,
+          "spread_bps": 113,
           "ytw_pct": 5.96,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/meta-platforms-inc",
@@ -299,7 +299,7 @@
           "ticker": "GOOGL",
           "bond": "GOOGL 4.375 32",
           "treasury_pct": 4.8,
-          "spread_bps": 53.0,
+          "spread_bps": 53,
           "ytw_pct": 5.33,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/alphabet-inc",
@@ -310,7 +310,7 @@
           "ticker": "AMZN",
           "bond": "AMZN 4.7 32",
           "treasury_pct": 4.81,
-          "spread_bps": 55.0,
+          "spread_bps": 55,
           "ytw_pct": 5.36,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/amazon-com-inc",
@@ -321,7 +321,7 @@
           "ticker": "MSFT",
           "bond": "MSFT 5.35 33",
           "treasury_pct": 4.84,
-          "spread_bps": 46.0,
+          "spread_bps": 46,
           "ytw_pct": 5.3,
           "date": "2026-12-10",
           "url": "https://bondterminal.com/issuers/microsoft-corporation",
@@ -419,22 +419,22 @@
     },
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
-      "asof": "2026-10-29",
-      "updated_at": "2026-12-14T15:06:29+08:00",
-      "last_checked_at": "2026-12-14T15:06:29+08:00",
+      "asof": "2026-12-01",
+      "updated_at": "2026-12-14T15:25:24+08:00",
+      "last_checked_at": "2026-12-14T15:25:24+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "charts": [
         {
           "src": "reports/ai_market/bofa_bri_p1.png",
-          "label": "美銀 BRI 追蹤快照"
+          "label": "各板塊 BRI 對照與官方定調"
         }
       ],
       "highlights": [
-        "本次檢查狀態：重建清晰版向量 PDF（過去 7 天無新讀數）（檢查時間 2026-12-14T15:06）。",
-        "近期公開新聞／RSS 查無確切 BRI 數值讀數（僅有定性評論，依規範嚴格標註「查無」不補值）。",
-        "目前累積收錄 20 則美銀泡沫風險相關公開轉載報導，涵蓋 GEVI 與科技股泡沫風險討論。"
+        "2026-12-01 美銀官方 2027 展望新聞稿定調：Ben Bowler 團隊 BRI「尚未跨過歷史泡沫警戒門檻（0.80）」。",
+        "2026-10-23 GEVI 各板塊快照：醫療保健 0.80、必需消費 0.74、能源 0.70、科技板塊 0.50（自 10/06 高檔 0.72–0.80 顯著降溫）、Nasdaq 100 0.30、美股七雄 0.25。",
+        "2026-11-30 報告解讀指出 BRI 對最大回撤解釋度達 33%（前瞻本益比僅 13%）；10/07 AI 算力主題 BRI 0.75、S&P 500 僅 13 檔 > 0.80。"
       ],
-      "caveat": "口徑與延遲限制：BofA GEVI 原報告屬機構付費研報，本頁僅追蹤公開新聞／分析師轉載；每週一 09:00 條件檢查，無新報導不覆蓋舊 PDF。",
+      "caveat": "口徑與延遲限制：BofA GEVI 原報告屬機構付費研報，本頁嚴格彙整美銀官方新聞稿與公開分析師轉載之實際讀數，不杜撰補值；每週一 09:00 自動檢查 RSS 更新。",
       "columns": [
         "日期",
         "BRI 讀數",
@@ -442,6 +442,22 @@
         "來源與標題"
       ],
       "rows": [
+        {
+          "date": "2026-12-01",
+          "value": null,
+          "classification": "官方定調（未跨過 0.80 門檻）",
+          "title": "美銀 2027 全球展望：Ben Bowler 團隊指出 BRI 尚未跨過歷史泡沫警戒門檻（0.80）",
+          "source": "BofA Newsroom (官方新聞稿)",
+          "url": "https://newsroom.bankofamerica.com/content/newsroom/press-releases/2026/12/bofa-global-research-sees-steady-global-economic-growth-in-2027-"
+        },
+        {
+          "date": "2026-11-30",
+          "value": null,
+          "classification": "方法論與回撤解釋度",
+          "title": "《Attention Is All You Have》解讀：BRI 對最大回撤解釋度達 33%（前瞻本益比僅 13%）",
+          "source": "Longbridge / BofA 報告解讀",
+          "url": "https://longbridge.com/zh-HK/news/307134089"
+        },
         {
           "date": "2026-10-29",
           "value": null,
@@ -467,6 +483,14 @@
           "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQT251bFhmT0lETGkybWhDZFN5elhRR0lQSkVLUUtrd2swbHR2YUJuTEFsUDhfVm43VXROby1SczcxZDkxNzhtVk5yd3pKN2RSUzVzZUdfSGdyM2s2cG9OX2FjaTNmY2FuOHdEMGMyWlJMM0w0SVNtZmlIemlxWEdFMU5IT2VnU3VFSWwtQXVTYXFLWGtnQmNDekFmcTcySlk?oc=5"
         },
         {
+          "date": "2026-10-23",
+          "value": 0.5,
+          "classification": "確切數值（科技 0.50／醫療 0.80）",
+          "title": "GEVI 各板塊快照：醫療 0.80、必需消費 0.74、能源 0.70、科技 0.50、NDX 0.30、Mag 7 0.25",
+          "source": "BofA GEVI (10/28 Substack 轉載)",
+          "url": "https://thedarksideoftheboom.substack.com/p/wall-streets-safety-trade-has-caught"
+        },
+        {
           "date": "2026-10-15",
           "value": null,
           "classification": "僅定性敘述（查無確切讀數）",
@@ -476,19 +500,11 @@
         },
         {
           "date": "2026-10-07",
-          "value": null,
-          "classification": "僅定性敘述（查無確切讀數）",
-          "title": "Bank of America Says Tech Bubble Signals Are Clear, Recommends QQQ Call Options to Ride the Rally - finance.biggo.com",
-          "source": "finance.biggo.com",
-          "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1Qc0JxbDF5QUYxTk9qVm10Z2QxWU5SWENkdGlWdWNCOWQ3eUxrVm9xcXhneVpaMWNrb1pTdEpOTmNBMUJvZVhsMVVscTF1M25QQXgyOWtRRlpJUEtmWU5iaVNJNkl1TEU1Y2Y0bmY0TGdOQ0twV3c?oc=5"
-        },
-        {
-          "date": "2026-10-06",
-          "value": null,
-          "classification": "僅定性敘述（查無確切讀數）",
-          "title": "BofA Analysts See Tech Bubble Brewing, Advise Clients to Pile In - Bloomberg",
-          "source": "Bloomberg",
-          "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPZHNZQnB4Mk5Ybnp1OG53ZnRucEQtTWlYMnJJcFRKSVVvZlBqbldkTmZlZXdQSDVudXY1ck1SUUhoVWNoWm1VNjJ5X210Q1FUeE5OUXNtMmVuczBOcS15WVZNNmdpUVhHakxjQnZpOWJTQXZwME5tWE1ZZ05NVG9saUR3cV9oX0tVREtWWE81eVFNaV9UeDU2S1p3S2J0X3k5MHh4NGtHZHhicU10eHdKdzluWTM?oc=5"
+          "value": 0.75,
+          "classification": "確切數值（AI 算力 0.75）",
+          "title": "GEVI 主題快照：AI 算力（US AI Compute）BRI 達 0.75，S&P 500 僅 13 檔 > 0.80",
+          "source": "Tickmill / BofA GEVI",
+          "url": "https://www.tickmill.com/blog/institutional-insights-bofa-low-breadth-a-feature-not-a-bug"
         }
       ]
     }

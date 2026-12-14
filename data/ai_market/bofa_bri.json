@@ -1,12 +1,31 @@
 {
   "records": [
     {
+      "date": "2026-12-01",
+      "title": "美銀 2027 全球展望：Ben Bowler 團隊指出 BRI 尚未跨過歷史泡沫警戒門檻（0.80）",
+      "source": "BofA Newsroom (官方新聞稿)",
+      "url": "https://newsroom.bankofamerica.com/content/newsroom/press-releases/2026/12/bofa-global-research-sees-steady-global-economic-growth-in-2027-",
+      "exact_value": null,
+      "classification": "官方定調（未跨過 0.80 門檻）",
+      "verified": true
+    },
+    {
+      "date": "2026-11-30",
+      "title": "《Attention Is All You Have》解讀：BRI 對最大回撤解釋度達 33%（前瞻本益比僅 13%）",
+      "source": "Longbridge / BofA 報告解讀",
+      "url": "https://longbridge.com/zh-HK/news/307134089",
+      "exact_value": null,
+      "classification": "方法論與回撤解釋度",
+      "verified": true
+    },
+    {
       "date": "2026-10-29",
       "title": "The stock market is flashing a bubble warning seen prior to dot-com crash, Bank of America warns - Business Insider",
       "source": "Business Insider",
       "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPbkFha0NHVjRWNHRXdzJfMlFXMXFpbFcwb2VDX05wc09Rc3d5VS1pbXNvaDdDWk9hbWxxLWYyc3hqX2ZvcDh0eHB2NUUwNG9DeGR5NWlwS0lQb25ZRUtheW95Y3BaNXhPNTFCc3RWdWhiMHh1UEFxZko2RU8xeDBzY25MbVNSOTV6b2NKWHNxUmxrNlhUQjB3?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-28",
@@ -14,7 +33,8 @@
       "source": "The Dark Side Of The Boom",
       "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOTDFZRXVMREYwamhueWU5VmI4VFB4LTRmSm5STGozNGlEUnozZ0ljckpkc2dqSEpkS3lJSC1vZFBVTDVHSWo4T2oxd1F0RkdIbmdJSGxOZjF0aHRJQm1OMi1kVElXb0lXdnF0NGZjdmRiMjdXV3l2TDF2dnpkaEdNU1BqSWIzVnc?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-28",
@@ -22,7 +42,17 @@
       "source": "富途牛牛",
       "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQT251bFhmT0lETGkybWhDZFN5elhRR0lQSkVLUUtrd2swbHR2YUJuTEFsUDhfVm43VXROby1SczcxZDkxNzhtVk5yd3pKN2RSUzVzZUdfSGdyM2s2cG9OX2FjaTNmY2FuOHdEMGMyWlJMM0w0SVNtZmlIemlxWEdFMU5IT2VnU3VFSWwtQXVTYXFLWGtnQmNDekFmcTcySlk?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
+    },
+    {
+      "date": "2026-10-23",
+      "title": "GEVI 各板塊快照：醫療 0.80、必需消費 0.74、能源 0.70、科技 0.50、NDX 0.30、Mag 7 0.25",
+      "source": "BofA GEVI (10/28 Substack 轉載)",
+      "url": "https://thedarksideoftheboom.substack.com/p/wall-streets-safety-trade-has-caught",
+      "exact_value": 0.5,
+      "classification": "確切數值（科技 0.50／醫療 0.80）",
+      "verified": true
     },
     {
       "date": "2026-10-15",
@@ -30,7 +60,17 @@
       "source": "36Kr",
       "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1DeXFSVEk3RERPdVh4OVVKNzliRjBzQTdZdEhQMlNhcWhXMFV2NWVTRmNQcmJyYVBQRjRNb3gtemR1S0IyUEE1Z3pGaW5VZkhDeHI0?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
+    },
+    {
+      "date": "2026-10-07",
+      "title": "GEVI 主題快照：AI 算力（US AI Compute）BRI 達 0.75，S&P 500 僅 13 檔 > 0.80",
+      "source": "Tickmill / BofA GEVI",
+      "url": "https://www.tickmill.com/blog/institutional-insights-bofa-low-breadth-a-feature-not-a-bug",
+      "exact_value": 0.75,
+      "classification": "確切數值（AI 算力 0.75）",
+      "verified": true
     },
     {
       "date": "2026-10-07",
@@ -38,7 +78,17 @@
       "source": "finance.biggo.com",
       "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1Qc0JxbDF5QUYxTk9qVm10Z2QxWU5SWENkdGlWdWNCOWQ3eUxrVm9xcXhneVpaMWNrb1pTdEpOTmNBMUJvZVhsMVVscTF1M25QQXgyOWtRRlpJUEtmWU5iaVNJNkl1TEU1Y2Y0bmY0TGdOQ0twV3c?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
+    },
+    {
+      "date": "2026-10-06",
+      "title": "美銀警示科技泡沫風險：Nasdaq 100 與科技板塊 BRI 升至 0.72–0.80（均值 0.76）",
+      "source": "PrimeXBT / BofA GEVI",
+      "url": "https://primexbt.com/news/bank-of-america-flags-tech-bubble-risk-tells-clients-to-stay-in-the-rally-with-c/",
+      "exact_value": 0.76,
+      "classification": "確切數值（區間 0.72–0.80）",
+      "verified": true
     },
     {
       "date": "2026-10-06",
@@ -46,7 +96,8 @@
       "source": "Bloomberg",
       "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPZHNZQnB4Mk5Ybnp1OG53ZnRucEQtTWlYMnJJcFRKSVVvZlBqbldkTmZlZXdQSDVudXY1ck1SUUhoVWNoWm1VNjJ5X210Q1FUeE5OUXNtMmVuczBOcS15WVZNNmdpUVhHakxjQnZpOWJTQXZwME5tWE1ZZ05NVG9saUR3cV9oX0tVREtWWE81eVFNaV9UeDU2S1p3S2J0X3k5MHh4NGtHZHhicU10eHdKdzluWTM?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-06",
@@ -54,7 +105,8 @@
       "source": "BigGo Finance",
       "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1pNmdGbFhKZE5EQzZQWkZtLWdRRnY5a3VKLXhzaUUzS092Z0VQNXJIbF96bTZSU1RoS19sSDNtUlVwV19xc3lKZGVDNFBMekZfWER4MnpWSUp0SWxLRVBoTzZ3c3YxeHZxWFJ3bTQ5VnRfU0swVnc?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-06",
@@ -62,7 +114,8 @@
       "source": "Crypto Briefing",
       "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE1TS1J4aWhiWUQ2ZVVTTS1vYzdlaFhYd2dZUWdOcXZaUWdVV0dOTkJocElRSWR0M01PekFwVHJFZkxxMW9iYm5TZTlKaW9SanBpZXBIeDIzclZ1UkktVGVtNFBWczJMNlp5c3FnZWUyQ2lvVFA5NnZz?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-06",
@@ -70,7 +123,8 @@
       "source": "Yahoo Finance",
       "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxPU0h3MDIwQm1UUXdESXJ5SmhBUWUtYzRkdUhnOS1CZTZMQlZVLTdGVWJHMDJWc0d4NnhKalVueGtrSW1ocXhDd0poMmZ5UUdlQlJCRU9GTFhJYnVyeU43WkxKNktMSUJZUWRWOEZab05QZTdGckRZZ0pOY2stRElOeHdIUzdpQmlZRUFNdmJkQWVKVmRhSFNaT1FabjBWVnVK?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-06",
@@ -78,7 +132,8 @@
       "source": "PrimeXBT",
       "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxPS2tHYUtnWlFSWHp5SkMwa05RMURxOWk3emRhSldqXzR3VzV0V0k4VHJkSC1HcmRxWW9JNjV0SGtYbTZ5M1VQYlhRTk5ZSFJ1ZVJBMjVIZk82TlZ6OV9HMXBWX010cWZTdWxWa3ltQWFXWTVMSm04MDgtUmsyX2ZaZmlqR3hLTzdiWlJyNlRUa2xfVUkxMFRxMTlTcG1Ob0MzQlFVMUdWd0JMMjQ?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-10-06",
@@ -86,15 +141,8 @@
       "source": "Moomoo",
       "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxPNldVcm5nR3h5Wk4wZGxLcHk4X1ZFNzBFM2lmSFhWbmh2bzZlT3pKMHd6RGRQZWwwVFdPdGlnSjg2bGxfYl94cEtzM1k4UVlaNWMzMFhId3JKRTVVZ3dObzNNTHZnSEtHSUlNZ1BkWFUwWlZGZTZPemF6SDg1emQxaVhfLWphb1p4YnFJX3pIbncydkMtb1RMU2dB?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
-    },
-    {
-      "date": "2026-10-06",
-      "title": "Is A Tech Bubble Brewing? BofA Analysts Think So; Advises To Buy QQQ Options As A Hedge - Stocktwits",
-      "source": "Stocktwits",
-      "url": "https://news.google.com/rss/articles/CBMi5AFBVV95cUxPYmNGY3RpZjBZcGstOG52WU9lUHdGc0pYZmN6bVpoeDRtcm5tLXlTOGxIY2ktekVsUE1Eb3ItM2xqdDFsNy1IT0JVOHdWbkFXak9IbEVOOE9WcjJKcVZaSEhJcE1xdVI2ZHJISkt4WHBWd2c0Q1ZBbk93UHVXZDhBSkNmaWtudHNLNmtCeGVaYXhsUGFFVDJIbVN2b1VTZFFWMTlqQ01mM3VncmpXamw0UW9QNkxMZGp0QkRfa3AwRHJFR21fVXpneWZ2TzB2aTBxZDVPUW1RSWZ3c2FMQ1loZW9Wdlc?oc=5",
-      "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-09-10",
@@ -102,7 +150,8 @@
       "source": "UA.NEWS",
       "url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxNN285V2JBVmJGUnJleE1La3VtcGFsYVNUelU1LW1BLUZIcDVBeVpHWWlLUEFMWkQ2X1BGMloxTmJrUzVLcnVXRW1TdUpoY2pnMFNNMXdmYnZUaGN2b3QxX0NEeENOZ3g0UW0zOUZ0S0FCdDlHTS1LNFNCQUpBMkJzMTI1Qi1zM1JuSzFhUVd6XzBEZlNKTUc3Z3JQdFRkclcxWFE?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-07-08",
@@ -110,7 +159,17 @@
       "source": "Gadget Review",
       "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxPZkdocXcxWGxqcVhhalIxZkVuUXNiQnlqU0NuNUlsMzFUXzZEYk9KN3JiUUMyYzQ2YjJCZE9YRVdQUVdSd24zRXdfNVFkRWFETGl4bVZ6VmlqTTZObWZyWkRzcE9oSF9YRmlYM00zWC1rRUpWd2o1RGRvam5mLWNRZzlnZXBFV2xiV0o0ME1ob3ItRmswMjN5SmIzWWw4VnlCZzlVTGFkN0VQQW0ybmVyVTFHRW1mU3JVRVg2RFF3YjFKQQ?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
+    },
+    {
+      "date": "2026-07-07",
+      "title": "Intel (INTC) Stock Price Prediction July 2026: Down 21% in 7 Days — HSBC Says $200, BofA Says Bubble - TradingKey",
+      "source": "TradingKey",
+      "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxQZU44bVhEYXVWTl90OWg0dzBNT3UzaHVEaXlNdk1ERkU1dEZtRkJ4RG9TZWhzWk5FTXhBalQwNVYxajV1ckRja0lkSzI2ckh1c00taXhvNmVJS1BNdnJ6b3I4UUk0NHJ5RTZiMmRqSEI5UUZPV3RXd2JtdUIwckNPZm05THU3M3lfQU9ZNlBBQ2RkTURseEVGMC1CYWdfM2I3Nk4xT18yVER6MnU2SmhVN1hvbmlUemdrWkItcGkzT1hjekEzdE9sU0k2eS0?oc=5",
+      "exact_value": null,
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-07-01",
@@ -118,7 +177,8 @@
       "source": "Yahoo Finance",
       "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxOUUNjSnM1LVhNQzVaWmZjSnAxdWJfQ19vXzhjNUF5Tm1xdERxempJSzkxYUoxZm1WNU5uUkdKRldYWUdGVUZhM0pSOUxmc0hobHQ0SEJSWWJqdXRGdFlWc3RPVGxBV2NfQkk5UDZ3UzA0MDRWNFVMX3c2dWh2eWZ2bS1namNONzRNZ19r?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-07-01",
@@ -126,7 +186,8 @@
       "source": "TradingView",
       "url": "https://news.google.com/rss/articles/CBMikAJBVV95cUxPcGRhVEREdXAxZ2x1WS1mVVI0SDc0YzZnREV3OURpbnY2eU9kbjdsRkw1RVNEMmp5MU1ULTBfU0R1UEZTWG1LcDRYLXZOanJFQ2tCTlZ2SDJrdDZLUEF2X3FJUUFWZnNBYkgwWWhocmlGSHkyYjRwaEFxd2I0OXhnRno1LWlhSjFhMDZnRzZVdHZEMk5VdDlIa2RGV3dpVTJNTWRTeUZYUnR2djEteG51ejhLRE50M0ltUEJFY1lENDI2anRsSTJtM1RudURyQWlvSm5NVTd1dnFMd2JENFRkNWduY3VVN09CaWFFRXVvbXNuZUVVekV5dHRTV0xxT1UwMmFDZ1VkRTBCcExiQlBycA?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-07-01",
@@ -142,7 +203,8 @@
       "source": "富途牛牛",
       "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQUDdaWVZqSGNpeG5WcFZ1NkU2cXpOTmtuVHlfdGJaV2dlekxuMEtOMEJkSnhGQ3R2Z0ZqeVBSRlExYTVBSTZmeFdZd191N2ZhOG96ejZMNE9ITmVyeHRHYktNMWdJeVBkcU84cXNRMExpVXFhUXJkTy1kRGl2dk9SaHVfdnB6MGx2b2UtZkRiR0VBUHFLSF95UTBoNTRmdUE?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-03-10",
@@ -150,7 +212,8 @@
       "source": "MarketWatch",
       "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxQNmtDNDFuSlFuSlgxMTVrbkVBcGpoTVhXaTd1R3BTcC0xOVN3em1VY1hCd2xzRE15QW52aWtfWmlGczRSUVpwUm9aZ3RETTFva280SDJHNW1DQ01YNkZsWGpNU3VIQTJ3N3VsaDRZaGRVSVNCLXoxelk1VTUwc2hQV01ENUg3ekprNTNRTkRRUzZTNkF3SXE5TGlnTTRsemt1R0o5b0VGX1BLUnZQLVN1MmFSVjR2b0FvWFFvaA?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     },
     {
       "date": "2026-02-04",
@@ -158,10 +221,49 @@
       "source": "Valor International",
       "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNSlZlWTNXMDdHdEJmLVpBRzBhUWZmMVB1ZklMNVFOd3FOOHoxdXZweURfSUloS09iSnRNQzJ1Wjh0a3gxc1dnS3VBakdiWTNKd3NEc0RnRjRvc3BKUXFZLVNvVUROUXU4SHVDeTd0dkZBREs5RmlnYlJ6Q3NsYjNMVEsxYl8wZzhiSWl5bXIxbkJNVERsUEhEOWdUWDFKUnZlc05JRnI3dXZ4dHZUcGVlcW5oWXk1UjNSdkhsb2VKMEpFWknSAdIBQVVfeXFMTjRycEtOX3VMSWtuMXRYQXQ5TnliUU9PRkxjQ0JrTmZPZVlVMndtVnBDTkdXN0U2QzlEVUpObWc2bzZkLU1nbk13ZHZaRWNJc0RnSkNpQlFBYmtMWkxCUXlzY0V5WWFudlNNdGxSVU1XV3ppVGxRdVlfajh3LVpHaGxNcUxhNGoyMkVQR0JXbVAtZVZ0OWdFYk5IYTEtR0JleW1HRTRlMC0tU2V6MVFtWnR2ak1WdFk2RXBHOUZ4a0R3RGtxTHh0QWdxbTNVSTl2Y3hn?oc=5",
       "exact_value": null,
-      "classification": "僅定性敘述（查無確切讀數）"
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
     }
   ],
-  "last_pdf_updated": "2026-12-14T15:06:29+08:00",
-  "last_checked_at": "2026-12-14T15:06:29+08:00",
-  "has_recent_7d": false
+  "last_pdf_updated": "2026-12-14T15:25:24+08:00",
+  "last_checked_at": "2026-12-14T15:25:24+08:00",
+  "has_recent_7d": false,
+  "sector_snapshot": {
+    "asof": "2026-10-23",
+    "published": "2026-10-28",
+    "source": "BofA GEVI (via The Dark Side of the Boom)",
+    "url": "https://thedarksideoftheboom.substack.com/p/wall-streets-safety-trade-has-caught",
+    "items": [
+      {
+        "name": "醫療保健 (Health Care)",
+        "value": 0.8,
+        "note": "觸及 0.80 警戒門檻"
+      },
+      {
+        "name": "必需消費 (Staples)",
+        "value": 0.74,
+        "note": "防禦交易擁擠"
+      },
+      {
+        "name": "能源 (Energy)",
+        "value": 0.7,
+        "note": "偏高區間"
+      },
+      {
+        "name": "科技板塊 (Tech)",
+        "value": 0.5,
+        "note": "從 10/06 高檔 0.72–0.80 回落"
+      },
+      {
+        "name": "Nasdaq 100",
+        "value": 0.3,
+        "note": "顯著降溫"
+      },
+      {
+        "name": "美股七雄 (Mag 7)",
+        "value": 0.25,
+        "note": "遠離泡沫門檻"
+      }
+    ]
+  }
 }
