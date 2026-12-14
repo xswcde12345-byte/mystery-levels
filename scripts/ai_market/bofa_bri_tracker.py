@@ -294,10 +294,10 @@ def generate_pdf(records: list[dict], checked_at: str, has_recent_7d: bool) -> N
         plt.close(fig)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BofA BRI 追蹤模組")
     parser.add_argument("--force", action="store_true", help="強制重建圖表與 PDF")
-    args = parser.parse_args()
+    args, _ = parser.parse_known_args(argv)
 
     store = C.load_json(DATA_PATH, default={"records": [], "last_pdf_updated": None})
     checked_at = C.now_taipei_iso()
