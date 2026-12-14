@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 """模組三：NVIDIA GPU 算力租賃價格追蹤（平日台北 10:00 更新）。
-- 實際成交價指數（Ornn OCPI，免 Key API）：
-  - 即時價：https://api.ornnai.com/api/gpu/H100%20SXM、H200、B200、B300
-  - 歷史序列：https://api.ornnai.com/api/h100-history
-  - 每日累積存入 data/ai_market/gpu_prices.json，缺漏日嚴格不插值。
-  - 計算 1D、1W、MTD（對上月底）、較 10/31 基準日漲跌幅。
-- 公開牌價並列參考（不與 Ornn 混比）：
-  - https://getdeploying.com/dataset/gpu-prices/weekly.csv
-  - 篩選 nvidia-h100、nvidia-h200、nvidia-b200、nvidia-b300 隨選價，並追蹤 Crusoe / Nebius / Lambda 公開牌價變動。
+- 實際成交價指數（Ornn OCPI，免 Key API）：H100 SXM、H200、B200、B300。
+- 公開牌價並列參考（不與 Ornn 混比）：GetDeploying weekly.csv。
 - 2 頁橫向向量 PDF：
-  - Page 1：2x2 獨立 Y 軸子圖（標示 10/31 與上月底垂直虛線、缺漏日不插值）
-  - Page 2：左圖公開隨選牌價對照（min / median / max）、右圖公開牌價近 8 週變動對比
+  Page 1：2x2 獨立 Y 軸子圖（標示 10/31 與上月底垂直虛線、單日收斂日期軸、缺漏日不插值）
+  Page 2：左圖公開隨選牌價對照（min / median / max）、右圖公開牌價近 12 週變動對比（右側留白防裁切）
 """
 from __future__ import annotations
 
@@ -20,7 +14,6 @@ import io
 import json
 import os
 import sys
-import urllib.parse
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -75,7 +68,6 @@ def fetch_getdeploying_weekly() -> dict[str, list[dict]]:
         if slug not in target_slugs:
             continue
         btype = (row.get("billing_type") or "").strip().upper()
-        # 優先採用 ON_DEMAND 隨選牌價；若該 GPU 尚無 ON_DEMAND 則退回最短租期 RESERVATION
         res_m = (row.get("reservation_months") or "").strip()
         d = (row.get("date") or "").strip()
         if not d:
@@ -95,7 +87,7 @@ def fetch_getdeploying_weekly() -> dict[str, list[dict]]:
             continue
 
         prev = by_slug[slug].get(d)
-        # 優先級：ON_DEMAND > 1個月預訂 > 其他
+
         def prio(r):
             if r["billing_type"] == "ON_DEMAND":
                 return 0
@@ -134,21 +126,16 @@ def compute_changes(series: dict[str, float]) -> dict:
     last_d = dt.date.fromisoformat(last_d_str)
     last_v = series[last_d_str]
 
-    # 1D: 對前一筆有效觀測（相距不超過 4 天）
     chg_1d = None
     if len(dates) >= 2:
         prev_d = dt.date.fromisoformat(dates[-2])
         if (last_d - prev_d).days <= 4 and series[dates[-2]] > 0:
             chg_1d = round((last_v / series[dates[-2]] - 1.0) * 100.0, 2)
 
-    # 1W: 對 7 天前（含以前最近一筆）
     chg_1w = pct_vs_date(series, last_d - dt.timedelta(days=7))
-
-    # MTD: 對上月底
     prev_month_end = last_d.replace(day=1) - dt.timedelta(days=1)
     chg_mtd = pct_vs_date(series, prev_month_end)
 
-    # 較 10/31 基準日（取最近一個 <= 今天的 10/31）
     oct31 = dt.date(last_d.year, 10, 31)
     if oct31 > last_d:
         oct31 = dt.date(last_d.year - 1, 10, 31)
@@ -168,8 +155,8 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
     C.setup_pdf_style()
     with PdfPages(PDF_PATH) as pdf:
         # ---------------- Page 1: 2x2 獨立 Y 軸子圖（Ornn OCPI 實際成交價指數） ----------------
-        fig1, axes = C.new_figure(2, 2, gridspec_kw={"hspace": 0.36, "wspace": 0.22})
-        fig1.subplots_adjust(left=0.07, right=0.95, top=0.85, bottom=0.10)
+        fig1, axes = C.new_figure(2, 2, gridspec_kw={"hspace": 0.36, "wspace": 0.24})
+        fig1.subplots_adjust(left=0.07, right=0.94, top=0.85, bottom=0.10)
 
         today = C.today_taipei()
         prev_m_end = today.replace(day=1) - dt.timedelta(days=1)
@@ -188,7 +175,6 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
                 vs = [ser[d] for d in ds_str]
                 latest_dates.append(ds_str[-1])
 
-                # 缺漏日嚴格不插值：相鄰觀測間隔 > 3 天時切斷線段
                 seg_x, seg_y = [ds[0]], [vs[0]]
                 for k in range(1, len(ds)):
                     if (ds[k] - ds[k - 1]).days > 3:
@@ -203,32 +189,34 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
                 if len(seg_x) >= 2:
                     ax.plot(seg_x, seg_y, color=col, linewidth=2.2)
                 else:
-                    ax.scatter(seg_x, seg_y, color=col, s=75, zorder=5)
+                    ax.scatter(seg_x, seg_y, color=col, s=80, zorder=5)
 
                 ax.scatter([ds[-1]], [vs[-1]], color=col, s=55, zorder=6)
                 ax.annotate(
                     f" ${vs[-1]:.2f}/hr\n ({ds_str[-1][5:]})",
-                    xy=(ds[-1], vs[-1]), xytext=(5, 0), textcoords="offset points",
+                    xy=(ds[-1], vs[-1]), xytext=(6, 0), textcoords="offset points",
                     va="center", fontsize=9.8, fontweight="bold", color=col,
                 )
 
-                # 若時間範圍涵蓋 10/31 或上月底則畫垂直虛線
+                if len(ds) == 1:
+                    ax.set_ylim(max(0, vs[0] * 0.8), vs[0] * 1.2)
+                    ax.text(0.03, 0.08, "註：公開 API 僅提供當日即時價，自即日起每日累積（不插值）", transform=ax.transAxes, fontsize=8.6, color="#64748B")
+
+                C.clamp_short_date_xlim(ax, ds, right_pad_ratio=0.14)
+                if (max(ds) - min(ds)).days >= 5:
+                    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
+
                 if ds[0].date() <= oct31 <= ds[-1].date():
                     ax.axvline(dt.datetime(oct31.year, oct31.month, oct31.day), color="#d97706", linestyle="--", linewidth=1.2, alpha=0.8)
                     ax.text(dt.datetime(oct31.year, oct31.month, oct31.day), ax.get_ylim()[1], " 10/31", color="#d97706", fontsize=8.5, va="top")
                 if ds[0].date() <= prev_m_end <= ds[-1].date():
                     ax.axvline(dt.datetime(prev_m_end.year, prev_m_end.month, prev_m_end.day), color="#64748B", linestyle=":", linewidth=1.2, alpha=0.8)
                     ax.text(dt.datetime(prev_m_end.year, prev_m_end.month, prev_m_end.day), ax.get_ylim()[1], f" {prev_m_end:%m/%d}", color="#64748B", fontsize=8.5, va="top")
-
-                if len(ds) == 1:
-                    ax.set_ylim(max(0, vs[0] * 0.8), vs[0] * 1.2)
-                    ax.text(0.03, 0.08, "註：公開 API 僅提供當日即時價，自即日起每日累積（不插值）", transform=ax.transAxes, fontsize=8.6, color="#64748B")
             else:
                 ax.text(0.5, 0.5, "查無資料", transform=ax.transAxes, ha="center", va="center", fontsize=12, color="#64748B")
 
             ax.set_title(f"{gpu_name}（Ornn OCPI 實際成交指數）", loc="left", fontsize=12)
             ax.set_ylabel("USD / GPU-hr")
-            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
             ax.grid(True, alpha=0.45)
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
@@ -244,10 +232,9 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
         plt.close(fig1)
 
         # ---------------- Page 2: 公開隨選牌價對照（不與 Ornn 混比） ----------------
-        fig2, (ax_l, ax_r) = C.new_figure(1, 2, gridspec_kw={"wspace": 0.25})
-        fig2.subplots_adjust(left=0.075, right=0.95, top=0.84, bottom=0.14)
+        fig2, (ax_l, ax_r) = C.new_figure(1, 2, gridspec_kw={"wspace": 0.24})
+        fig2.subplots_adjust(left=0.075, right=0.87, top=0.84, bottom=0.14)
 
-        # 左圖：GetDeploying 最新公開牌價區間（min / median / max）
         labels, meds, mins, maxs, gd_dates = [], [], [], [], []
         for gpu_name, _, slug in ORNN_GPUS:
             recs = gd_data.get(slug) or []
@@ -265,12 +252,12 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
                 maxs.append(0)
 
         x = list(range(len(labels)))
-        bars = ax_l.bar(x, meds, color="#1b5f8a", width=0.52, alpha=0.88, label="公開牌價中位數")
+        ax_l.bar(x, meds, color="#1b5f8a", width=0.52, alpha=0.88, label="公開牌價中位數")
         for xi, mn, md, mx in zip(x, mins, meds, maxs):
             if md > 0:
                 ax_l.plot([xi, xi], [mn, mx], color="#0F172A", linewidth=1.8, zorder=5)
                 ax_l.scatter([xi, xi], [mn, mx], color="#0F172A", s=26, zorder=6)
-                ax_l.text(xi, mx + 0.25, f"中位 ${md:.2f}\n(${mn:.2f}–${mx:.2f})", ha="center", va="bottom", fontsize=9.0, fontweight="bold", color="#0F172A")
+                ax_l.text(xi, mx + 0.30, f"中位 ${md:.2f}\n(${mn:.2f}–${mx:.2f})", ha="center", va="bottom", fontsize=9.0, fontweight="bold", color="#0F172A")
             else:
                 ax_l.text(xi, 0.3, "查無", ha="center", va="bottom", fontsize=10, color="#64748B")
         ax_l.set_xticks(x)
@@ -282,7 +269,8 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
         ax_l.spines["top"].set_visible(False)
         ax_l.spines["right"].set_visible(False)
 
-        # 右圖：GetDeploying 公開牌價近 12 週走勢（觀察雲商調價前後變化）
+        r_all_ds = []
+        r_label_items = []
         for idx, (gpu_name, _, slug) in enumerate(ORNN_GPUS):
             recs = (gd_data.get(slug) or [])[-12:]
             if not recs:
@@ -291,9 +279,19 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
             vs = [r["median"] for r in recs if r.get("median") is not None]
             if not ds:
                 continue
+            r_all_ds.extend(ds)
             col = C.PALETTE[idx % len(C.PALETTE)]
             ax_r.plot(ds, vs, color=col, linewidth=2.1, marker="o", markersize=4.5, label=gpu_name)
-            ax_r.annotate(f" {gpu_name} ${vs[-1]:.2f}", xy=(ds[-1], vs[-1]), xytext=(4, 0), textcoords="offset points", va="center", fontsize=9.2, fontweight="bold", color=col)
+            r_label_items.append({
+                "x": ds[-1],
+                "y": vs[-1],
+                "text": f"  {gpu_name} ${vs[-1]:.2f}",
+                "color": col,
+            })
+
+        if r_all_ds:
+            C.clamp_short_date_xlim(ax_r, r_all_ds, right_pad_ratio=0.06)
+        C.place_right_labels(ax_r, r_label_items, min_gap_frac=0.06, log_scale=False, fontsize=9.3)
 
         ax_r.set_title("公開牌價中位數近 12 週變動（調價前後對比）", loc="left", fontsize=12)
         ax_r.set_ylabel("USD / GPU-hr")
@@ -356,7 +354,6 @@ def main() -> int:
     generate_pdf(ornn_hist, gd_data)
     print(f"[OK] Saved {PDF_PATH}", flush=True)
 
-    # 網頁摘要表
     table_rows = []
     dates_seen = []
     for gpu_name, _, slug in ORNN_GPUS:

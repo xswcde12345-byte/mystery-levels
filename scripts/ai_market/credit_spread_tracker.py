@@ -6,7 +6,7 @@
 - 3 頁橫向向量 PDF：
   Page 1：12 家水平堆疊長條圖（美債基準 + 信用利差 = 總殖利率）
   Page 2：上下雙子圖 — 高收益級（CoreWeave）vs 投資級巨頭殖利率與歷史累積走勢
-  Page 3：左圖 FRED IG/HY OAS（對數 Y 軸）、右圖 2Y–30Y 美債殖利率曲線（最新 vs 1M vs 3M）
+  Page 3：左圖 FRED IG/HY OAS（對數 Y 軸整數刻度）、右圖 2Y–30Y 美債殖利率曲線（最新 vs 1M vs 3M）
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ import sys
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import Patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -63,12 +64,10 @@ def fetch_fred_series(series_id: str, start_date: str = "2024-01-01") -> dict[st
 
 
 def extract_bondterminal_rows(html: str) -> list[dict]:
-    """從 BondTerminal 頁面內嵌 JSON 擷取債券 rows 陣列。"""
     m = re.search(r'"rows"\s*:\s*(\[\{"isin":.*?\}\])', html, re.S)
     if not m:
         return []
     raw = m.group(1)
-    # 使用 JSONDecoder 精準讀出第一個完整陣列
     try:
         arr, _ = json.JSONDecoder().raw_decode(raw)
         if isinstance(arr, list):
@@ -79,7 +78,6 @@ def extract_bondterminal_rows(html: str) -> list[dict]:
 
 
 def pick_representative_bond(rows: list[dict]) -> dict | None:
-    """挑選距離 5–10 年到期、有有效 ytwPct 與 gspreadBps 的代表性公募債。"""
     valid = []
     for r in rows:
         ytw = r.get("ytwPct")
@@ -97,7 +95,6 @@ def pick_representative_bond(rows: list[dict]) -> dict | None:
             continue
         stale = bool((r.get("price") or {}).get("stale"))
         asof = (r.get("price") or {}).get("asOf") or (r.get("outstanding") or {}).get("asOf")
-        # 優先選非過期、最接近 7 年期（5-10Y 區間）
         score = (0 if not stale else 100) + abs(wal_f - 7.0)
         valid.append((score, {
             "isin": r.get("isin"),
@@ -131,11 +128,10 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
         fig1.subplots_adjust(left=0.14, right=0.86, top=0.85, bottom=0.11)
 
         order = [c for c, *_ in ISSUERS_12]
-        # 依總殖利率由高到低排，查無放最底
         order.sort(key=lambda c: (issuers.get(c, {}).get("ytw_pct") is not None, issuers.get(c, {}).get("ytw_pct") or -1), reverse=True)
 
         y_pos = list(range(len(order)))
-        max_x = max([issuers[c]["ytw_pct"] for c in order if issuers.get(c, {}).get("ytw_pct") is not None] + [8.0]) * 1.28
+        max_x = max([issuers[c]["ytw_pct"] for c in order if issuers.get(c, {}).get("ytw_pct") is not None] + [8.0]) * 1.48
         ax1.set_xlim(0, max_x)
 
         dates_seen = []
@@ -148,25 +144,30 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
                 sp_pct = sp_bps / 100.0
                 if info.get("date"):
                     dates_seen.append(info["date"])
-                ax1.barh(i, tr, color="#64748B", height=0.58, label="同年期美債基準 (%)" if i == 0 else "")
+                ax1.barh(i, tr, color="#64748B", height=0.58)
                 bar_col = "#c62828" if sp_bps >= 300 else "#1f5f54"
-                ax1.barh(i, sp_pct, left=tr, color=bar_col, height=0.58, label="信用利差 (%)" if i == 0 else "")
+                ax1.barh(i, sp_pct, left=tr, color=bar_col, height=0.58)
                 bond_lbl = info.get("name") or ""
                 ax1.text(
-                    ytw + 0.15, i,
+                    ytw + 0.18, i,
                     f"{ytw:.2f}%（美債 {tr:.2f}% + 利差 {sp_bps:.0f} bps｜{bond_lbl}）",
                     va="center", ha="left", fontsize=9.5, fontweight="bold", color="#0F172A",
                 )
             else:
                 reason = info.get("note") or "查無"
-                ax1.text(0.2, i, f"【查無】{reason}", va="center", ha="left", fontsize=9.8, color="#64748B", style="italic")
+                ax1.text(0.2, i, f"【查無】{reason}", va="center", ha="left", fontsize=9.8, color="#64748B")
 
         ax1.set_yticks(y_pos)
         ax1.set_yticklabels(order, fontsize=11, fontweight="bold")
-        ax1.invert_yaxis()
+        ax1.set_ylim(len(order) - 0.35, -0.65)
         ax1.set_xlabel("年化殖利率 YTW（%）＝ 同年期美債基準 ＋ 信用利差")
         ax1.grid(True, axis="x", alpha=0.45)
-        ax1.legend(loc="lower right", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1")
+        legend_handles = [
+            Patch(facecolor="#64748B", label="同年期美債基準 (%)"),
+            Patch(facecolor="#1f5f54", label="信用利差 <300 bps（深綠）"),
+            Patch(facecolor="#c62828", label="高信用利差 ≥300 bps（紅）"),
+        ]
+        ax1.legend(handles=legend_handles, loc="lower right", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9.5)
         ax1.spines["top"].set_visible(False)
         ax1.spines["right"].set_visible(False)
 
@@ -181,55 +182,69 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
         plt.close(fig1)
 
         # ---------------- Page 2: 上下子圖（高收益級 CoreWeave vs 投資級巨頭） ----------------
-        fig2, (ax_top, ax_bot) = C.new_figure(2, 1, gridspec_kw={"height_ratios": [1, 1.35], "hspace": 0.36})
-        fig2.subplots_adjust(left=0.08, right=0.84, top=0.85, bottom=0.10)
+        fig2, (ax_top, ax_bot) = C.new_figure(2, 1, gridspec_kw={"height_ratios": [0.9, 1.55], "hspace": 0.38})
+        fig2.subplots_adjust(left=0.08, right=0.80, top=0.85, bottom=0.10)
 
-        # 上圖：CoreWeave 歷史累積殖利率（若目前僅 1 天則以大圓點＋水平參考線標示，絕不插值）
         cw_hist = hist.get("CoreWeave") or {}
         if cw_hist:
-            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in sorted(cw_hist.keys())]
-            vs = [cw_hist[d] for d in sorted(cw_hist.keys())]
+            cw_keys = sorted(cw_hist.keys())
+            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in cw_keys]
+            vs = [cw_hist[d] for d in cw_keys]
             if len(ds) >= 2:
                 ax_top.plot(ds, vs, color="#c62828", linewidth=2.4, marker="o", markersize=5, label="CoreWeave (HY)")
             else:
-                ax_top.scatter(ds, vs, color="#c62828", s=90, zorder=5, label="CoreWeave (HY)")
-                ax_top.axhline(vs[-1], color="#c62828", linestyle=":", alpha=0.5)
+                ax_top.scatter(ds, vs, color="#c62828", s=95, zorder=5, label="CoreWeave (HY)")
+                ax_top.axhline(vs[-1], color="#c62828", linestyle=":", alpha=0.45)
+            ax_top.set_ylim(max(0, min(vs) - 1.5), max(vs) + 1.5)
+            C.clamp_short_date_xlim(ax_top, ds, right_pad_ratio=0.08)
             ax_top.annotate(
-                f"  CoreWeave {vs[-1]:.2f}%（{sorted(cw_hist.keys())[-1]}）",
-                xy=(ds[-1], vs[-1]), xytext=(6, 0), textcoords="offset points",
+                f"  CoreWeave {vs[-1]:.2f}%（{cw_keys[-1]}）",
+                xy=(ds[-1], vs[-1]), xytext=(8, 0), textcoords="offset points",
                 va="center", fontsize=10.5, fontweight="bold", color="#c62828",
             )
-            ax_top.set_ylim(max(0, min(vs) - 2.0), max(vs) + 2.0)
         ax_top.set_title("高收益級（HY）：CoreWeave 代表性公募債殖利率歷史累積", loc="left", fontsize=12.5)
         ax_top.set_ylabel("YTW (%)")
-        ax_top.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d"))
         ax_top.grid(True, alpha=0.45)
         ax_top.spines["top"].set_visible(False)
         ax_top.spines["right"].set_visible(False)
 
-        # 下圖：投資級巨頭殖利率歷史累積
-        ig_list = ["Oracle", "Intel", "Meta", "Broadcom", "Alphabet", "NVIDIA", "Amazon", "Microsoft"]
+        ig_list = ["Oracle", "Intel", "Broadcom", "Meta", "NVIDIA", "Amazon", "Alphabet", "Microsoft"]
+        ig_all_ds = []
+        ig_all_vs = []
+        ig_labels = []
         for idx, comp in enumerate(ig_list):
             ch = hist.get(comp) or {}
             if not ch:
                 continue
-            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in sorted(ch.keys())]
-            vs = [ch[d] for d in sorted(ch.keys())]
+            keys = sorted(ch.keys())
+            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in keys]
+            vs = [ch[d] for d in keys]
+            ig_all_ds.extend(ds)
+            ig_all_vs.extend(vs)
             col = C.PALETTE[idx % len(C.PALETTE)]
             if len(ds) >= 2:
                 ax_bot.plot(ds, vs, color=col, linewidth=2.0, marker="o", markersize=4, label=comp)
             else:
-                ax_bot.scatter(ds, vs, color=col, s=65, label=comp)
-            ax_bot.annotate(
-                f" {comp} {vs[-1]:.2f}%",
-                xy=(ds[-1], vs[-1]), xytext=(4, 0), textcoords="offset points",
-                va="center", fontsize=9.2, fontweight="bold", color=col,
-            )
+                ax_bot.scatter(ds, vs, color=col, s=68, zorder=5, label=comp)
+            ig_labels.append({
+                "x": ds[-1],
+                "y": vs[-1],
+                "text": f"  {comp} {vs[-1]:.2f}%",
+                "color": col,
+            })
+
+        if ig_all_vs:
+            span_v = max(ig_all_vs) - min(ig_all_vs)
+            pad_v = max(0.35, span_v * 0.14)
+            ax_bot.set_ylim(min(ig_all_vs) - pad_v, max(ig_all_vs) + pad_v)
+        if ig_all_ds:
+            C.clamp_short_date_xlim(ax_bot, ig_all_ds, right_pad_ratio=0.08)
+        C.place_right_labels(ax_bot, ig_labels, min_gap_frac=0.085, log_scale=False, fontsize=9.3, x_offset_pts=10)
+
         ax_bot.set_title("投資級巨頭（IG）：代表性公募債殖利率歷史累積", loc="left", fontsize=12.5)
         ax_bot.set_ylabel("YTW (%)")
-        ax_bot.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d"))
         ax_bot.grid(True, alpha=0.45)
-        ax_bot.legend(loc="upper left", ncol=4, frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9)
+        ax_bot.legend(loc="upper right", ncol=2, frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9)
         ax_bot.spines["top"].set_visible(False)
         ax_bot.spines["right"].set_visible(False)
 
@@ -243,37 +258,45 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
         plt.close(fig2)
 
         # ---------------- Page 3: 左圖 FRED IG/HY OAS（對數 Y 軸）、右圖美債殖利率曲線 ----------------
-        fig3, (ax_l, ax_r) = C.new_figure(1, 2, gridspec_kw={"wspace": 0.24})
+        fig3, (ax_l, ax_r) = C.new_figure(1, 2, gridspec_kw={"wspace": 0.25})
         fig3.subplots_adjust(left=0.07, right=0.95, top=0.84, bottom=0.12)
 
         ig_oas = fred.get("BAMLC0A0CM") or {}
         hy_oas = fred.get("BAMLH0A0HYM2") or {}
+        oas_ds = []
+        oas_vs = []
         for ser, lbl, col in [
             (hy_oas, "美國高收益債 HY OAS (BAMLH0A0HYM2)", "#c62828"),
             (ig_oas, "美國投資級債 IG OAS (BAMLC0A0CM)", "#1f5f54"),
         ]:
             if not ser:
                 continue
-            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in sorted(ser.keys())]
-            vs = [ser[d] * 100.0 for d in sorted(ser.keys())]  # FRED 為百分點，轉 bps
+            keys = sorted(ser.keys())
+            ds = [dt.datetime.strptime(d, "%Y-%m-%d") for d in keys]
+            vs = [ser[d] * 100.0 for d in keys]
+            oas_ds.extend(ds)
+            oas_vs.extend(vs)
             ax_l.plot(ds, vs, color=col, linewidth=2.0, label=lbl)
             ax_l.scatter([ds[-1]], [vs[-1]], color=col, s=40, zorder=5)
             ax_l.annotate(
-                f" {vs[-1]:.0f} bps\n ({sorted(ser.keys())[-1][5:]})",
-                xy=(ds[-1], vs[-1]), xytext=(4, 0), textcoords="offset points",
+                f" {vs[-1]:.0f} bps\n ({keys[-1][5:]})",
+                xy=(ds[-1], vs[-1]), xytext=(5, 0), textcoords="offset points",
                 va="center", fontsize=9.3, fontweight="bold", color=col,
             )
         ax_l.set_yscale("log")
-        ax_l.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:g}"))
+        if oas_vs:
+            ax_l.set_ylim(min(oas_vs) * 0.85, max(oas_vs) * 1.45)  # 拉高上限避免圖例壓到尖峰
+        if oas_ds:
+            C.clamp_short_date_xlim(ax_l, oas_ds, right_pad_ratio=0.14)
+        C.format_log_axis(ax_l, axis="y", ticks=[50, 75, 100, 150, 200, 300, 400, 500, 600])
         ax_l.set_title("FRED 美國公司債 OAS 利差（對數 Y 軸）", loc="left", fontsize=12.5)
         ax_l.set_ylabel("OAS（bps）")
         ax_l.xaxis.set_major_formatter(mdates.DateFormatter("%y-%m"))
-        ax_l.grid(True, which="both", alpha=0.45)
-        ax_l.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9.2)
+        ax_l.grid(True, which="major", alpha=0.45)
+        ax_l.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9.0)
         ax_l.spines["top"].set_visible(False)
         ax_l.spines["right"].set_visible(False)
 
-        # 右圖：2Y-30Y 美債殖利率曲線（最新 vs 1M vs 3M）
         tenors = [("2Y", "DGS2"), ("5Y", "DGS5"), ("7Y", "DGS7"), ("10Y", "DGS10"), ("20Y", "DGS20"), ("30Y", "DGS30")]
         dgs10 = fred.get("DGS10") or {}
         if dgs10:
@@ -284,14 +307,27 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
                 ("3 個月前", latest_d - dt.timedelta(days=90), "#94A3B8", ":", 1.8),
             ]
             x_idx = list(range(len(tenors)))
+            all_y = []
             for lbl, tgt_d, col, ls, lw in curves:
                 ys = [val_on_or_before(fred.get(sid) or {}, tgt_d) for _, sid in tenors]
-                if any(y is not None for y in ys):
+                valid_y = [y for y in ys if y is not None]
+                all_y.extend(valid_y)
+                if valid_y:
                     ax_r.plot(x_idx, ys, color=col, linestyle=ls, linewidth=lw, marker="o", markersize=5, label=lbl)
                     if ls == "-":
                         for xi, yv in zip(x_idx, ys):
                             if yv is not None:
-                                ax_r.annotate(f"{yv:.2f}%", xy=(xi, yv), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=9.2, fontweight="bold", color=col)
+                                # 2Y 在上方、其餘標在實線下方＋純白底框，完全避開 1M/3M 虛線
+                                y_off = 9 if xi == 0 else -16
+                                ax_r.annotate(
+                                    f"{yv:.2f}%",
+                                    xy=(xi, yv), xytext=(0, y_off), textcoords="offset points",
+                                    ha="center", va="center", fontsize=9.0, fontweight="bold", color=col,
+                                    bbox=dict(boxstyle="round,pad=0.18", facecolor="#FFFFFF", edgecolor="none", alpha=0.88),
+                                )
+            if all_y:
+                span = max(all_y) - min(all_y)
+                ax_r.set_ylim(min(all_y) - span * 0.14, max(all_y) + span * 0.12)
             ax_r.set_xticks(x_idx)
             ax_r.set_xticklabels([t[0] for t in tenors])
         ax_r.set_title("美國公債殖利率曲線（2Y–30Y）", loc="left", fontsize=12.5)
@@ -359,7 +395,6 @@ def main() -> int:
     generate_pdf(fred_store, issuer_store, hist_store)
     print(f"[OK] Saved {PDF_PATH}", flush=True)
 
-    # 網頁摘要表
     table_rows = []
     dates_seen = []
     for comp, ticker, slug, tier in ISSUERS_12:

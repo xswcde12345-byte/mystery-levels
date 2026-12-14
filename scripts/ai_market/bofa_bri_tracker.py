@@ -17,6 +17,7 @@ from email.utils import parsedate_to_datetime
 
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import FancyBboxPatch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -33,7 +34,6 @@ QUERIES = [
 
 
 def extract_bri_number(text: str) -> float | None:
-    """嚴格擷取 0.00–1.00 區間明確與 BRI / Bubble Risk Indicator 相關的確切讀數。"""
     patterns = [
         r"(?:BRI|Bubble Risk Indicator)[^0-9]{0,25}(0\.\d{1,3}|1\.0{1,2})\b",
         r"\b(0\.\d{2})\s*(?:on|out of)\s*1(?:\.0)?\b",
@@ -91,54 +91,73 @@ def fetch_bri_news() -> list[dict]:
 
 def generate_pdf(records: list[dict], checked_at: str, has_recent_7d: bool) -> None:
     C.setup_pdf_style()
-    with PdfPages(PDF_PATH) as pdf:
-        fig, (ax_top, ax_bot) = C.new_figure(2, 1, gridspec_kw={"height_ratios": [1.0, 1.35], "hspace": 0.35})
-        fig.subplots_adjust(left=0.07, right=0.95, top=0.84, bottom=0.10)
+    exact_recs = [r for r in records if r.get("exact_value") is not None]
 
-        # 上圖：僅繪製「有確切 0–1 讀數」的點位，絕不補值
-        exact_recs = [r for r in records if r.get("exact_value") is not None]
+    with PdfPages(PDF_PATH) as pdf:
+        ratios = [1.0, 1.35] if exact_recs else [0.55, 1.85]
+        fig, (ax_top, ax_bot) = C.new_figure(2, 1, gridspec_kw={"height_ratios": ratios, "hspace": 0.28})
+        fig.subplots_adjust(left=0.055, right=0.955, top=0.84, bottom=0.09)
+
         if exact_recs:
             exact_sorted = sorted(exact_recs, key=lambda r: r["date"])
             xs = list(range(len(exact_sorted)))
             ys = [r["exact_value"] for r in exact_sorted]
             ax_top.plot(xs, ys, color="#c62828", marker="o", linewidth=2.2, markersize=7)
             for xi, r in zip(xs, exact_sorted):
-                ax_top.annotate(f"{r['exact_value']:.2f}\n({r['date']})", xy=(xi, r["exact_value"]), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9.5, fontweight="bold", color="#c62828")
+                ax_top.annotate(
+                    f"{r['exact_value']:.2f}\n({r['date']})",
+                    xy=(xi, r["exact_value"]), xytext=(0, 8), textcoords="offset points",
+                    ha="center", fontsize=9.8, fontweight="bold", color="#c62828",
+                )
             ax_top.set_xticks(xs)
             ax_top.set_xticklabels([r["date"] for r in exact_sorted])
             ax_top.set_ylim(0, 1.05)
             ax_top.axhline(0.7, color="#d97706", linestyle="--", linewidth=1.1, alpha=0.8)
+            ax_top.set_title("美銀 BRI 確切數值紀錄（0–1 刻度；僅繪具明確公開讀數之日期）", loc="left", fontsize=12.5)
+            ax_top.set_ylabel("BRI 讀數")
+            ax_top.grid(True, alpha=0.4)
+            ax_top.spines["top"].set_visible(False)
+            ax_top.spines["right"].set_visible(False)
         else:
-            ax_top.set_xlim(0, 10)
-            ax_top.set_ylim(0, 1)
-            ax_top.text(
-                5.0, 0.52,
-                "公開新聞／RSS 近期查無美銀 GEVI 確切 BRI 數值讀數（僅有定性報導，依規範嚴格不補值）",
-                ha="center", va="center", fontsize=12, fontweight="bold", color="#64748B",
+            ax_top.axis("off")
+            card = FancyBboxPatch(
+                (0.0, 0.08), 1.0, 0.84,
+                boxstyle="round,pad=0.02,rounding_size=0.03",
+                facecolor="#F8FAFC", edgecolor="#CBD5E1", linewidth=1.2,
+                transform=ax_top.transAxes,
             )
-            ax_top.set_xticks([])
-        ax_top.set_title("美銀 BRI 確切數值紀錄（0–1 刻度；僅繪具明確公開讀數之日期）", loc="left", fontsize=12.5)
-        ax_top.set_ylabel("BRI 讀數")
-        ax_top.grid(True, alpha=0.4)
-        ax_top.spines["top"].set_visible(False)
-        ax_top.spines["right"].set_visible(False)
+            ax_top.add_patch(card)
+            ax_top.text(
+                0.025, 0.68,
+                "最新狀態：公開新聞／RSS 近期查無美銀 GEVI 確切 BRI 數值讀數（0–1 刻度）",
+                ha="left", va="center", fontsize=12.5, fontweight="bold", color="#0F172A",
+                transform=ax_top.transAxes,
+            )
+            ax_top.text(
+                0.025, 0.30,
+                "目前僅檢索到定性評論轉載，依真實數據規範嚴格標註「查無」且不補值；待公開報導揭露確切讀數後將自動繪製走勢。",
+                ha="left", va="center", fontsize=10.2, color="#334155",
+                transform=ax_top.transAxes,
+            )
 
-        # 下圖：公開報導追蹤明細（嚴格標註分類：確切數值 vs 僅定性敘述）
         ax_bot.axis("off")
-        ax_bot.set_title("近月公開新聞／分析師轉載紀錄（最多列 8 筆，依日期新到舊）", loc="left", fontsize=12.5, pad=6)
+        ax_bot.set_title("近月公開新聞／分析師轉載紀錄（最多列 8 筆，依日期新到舊）", loc="left", fontsize=12.5, pad=8, color="#0F172A")
         show_recs = records[:8]
         if show_recs:
-            y = 0.90
+            y = 0.93
             for r in show_recs:
-                badge = f"【確切讀數 {r['exact_value']:.2f}】" if r["exact_value"] is not None else "【僅定性敘述／查無讀數】"
-                col = "#c62828" if r["exact_value"] is not None else "#475569"
-                t_short = r["title"][:92] + ("…" if len(r["title"]) > 92 else "")
-                ax_bot.text(0.0, y, f"{r['date']}  {badge}  {t_short}  （{r['source']}）", fontsize=9.8, color=col, va="top", transform=ax_bot.transAxes)
-                y -= 0.115
+                is_exact = r["exact_value"] is not None
+                badge = f"【確切讀數 {r['exact_value']:.2f}】" if is_exact else "【僅定性敘述／查無讀數】"
+                badge_col = "#c62828" if is_exact else "#1f5f54"
+                t_short = r["title"][:84] + ("…" if len(r["title"]) > 84 else "")
+                ax_bot.text(0.0, y, f"{r['date']}", fontsize=10.2, fontweight="bold", color="#0F172A", va="top", transform=ax_bot.transAxes)
+                ax_bot.text(0.095, y, badge, fontsize=10.0, fontweight="bold", color=badge_col, va="top", transform=ax_bot.transAxes)
+                ax_bot.text(0.295, y, f"{t_short}（{r['source']}）", fontsize=10.0, color="#1E293B", va="top", transform=ax_bot.transAxes)
+                y -= 0.118
         else:
-            ax_bot.text(0.0, 0.7, "目前查無相關公開新聞紀錄。", fontsize=11, color="#64748B", transform=ax_bot.transAxes)
+            ax_bot.text(0.0, 0.7, "目前查無相關公開新聞紀錄。", fontsize=11, color="#475569", transform=ax_bot.transAxes)
 
-        status_txt = "過去 7 天內偵測到新報導" if has_recent_7d else "過去 7 天內無新報導（首次建置快照）"
+        status_txt = "過去 7 天內偵測到新報導" if has_recent_7d else "過去 7 天內無新報導（維持最新快照）"
         C.add_page_header_footer(
             fig,
             "美銀泡沫風險指標（BofA Bubble Risk Indicator, BRI）追蹤",
@@ -157,7 +176,6 @@ def main() -> int:
 
     print("=== [BRI] Checking public RSS for BofA GEVI / BRI ===", flush=True)
     fetched = fetch_bri_news()
-    # 合併去重保留歷史紀錄
     by_key = {(r["date"], r["title"]): r for r in store.get("records") or []}
     for r in fetched:
         by_key[(r["date"], r["title"])] = r
@@ -172,7 +190,7 @@ def main() -> int:
     if has_recent_7d or not pdf_exists:
         generate_pdf(records, checked_at, has_recent_7d)
         store["last_pdf_updated"] = checked_at
-        pdf_action = "已更新向量 PDF" if has_recent_7d else "首次建置向量 PDF（過去 7 天無新讀數）"
+        pdf_action = "已更新向量 PDF" if has_recent_7d else "重建清晰版向量 PDF（過去 7 天無新讀數）"
         print(f"[OK] {pdf_action}: {PDF_PATH}", flush=True)
     else:
         pdf_action = "過去 7 天無新更新，保留既有 PDF 不覆蓋"

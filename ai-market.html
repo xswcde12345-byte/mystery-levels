@@ -215,7 +215,7 @@
     </table></div>`;
   }
 
-  function cardHtml(id, mod, tableHtml) {
+  function cardHtml(id, mod, tableHtml, cacheVer) {
     if (!mod) return `<section class="card" id="${id}"><h2>尚無資料</h2></section>`;
     const bullets = (mod.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('');
     const asof = mod.asof ? `最新資料：${esc(mod.asof)}` : '資料更新中';
@@ -224,7 +224,7 @@
         <div>
           <h2>${esc(mod.title)}<span class="badge">${asof}</span></h2>
         </div>
-        <a class="pdf-btn" href="${esc(mod.pdf)}" target="_blank" rel="noopener">開啟最新向量 PDF 報告 ↗</a>
+        <a class="pdf-btn" href="${esc(mod.pdf)}${cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : ''}" target="_blank" rel="noopener">開啟最新向量 PDF 報告 ↗</a>
       </div>
       <ul class="bullets">${bullets}</ul>
       <div class="caveat">${esc(mod.caveat || '')}</div>
@@ -241,10 +241,10 @@
       document.getElementById('meta').textContent = upd ? `最後彙整更新：${upd}（台北時間）` : '已載入最新公開資料';
       const m = doc.modules || {};
       document.getElementById('root').innerHTML = [
-        cardHtml('mod-cds', m.cds, renderCdsTable(m.cds && m.cds.rows)),
-        cardHtml('mod-credit', m.credit_spread, renderCreditTable(m.credit_spread && m.credit_spread.rows)),
-        cardHtml('mod-gpu', m.gpu_price, renderGpuTable(m.gpu_price && m.gpu_price.rows)),
-        cardHtml('mod-bri', m.bofa_bri, renderBriTable(m.bofa_bri && m.bofa_bri.rows)),
+        cardHtml('mod-cds', m.cds, renderCdsTable(m.cds && m.cds.rows), doc.updated_at),
+        cardHtml('mod-credit', m.credit_spread, renderCreditTable(m.credit_spread && m.credit_spread.rows), doc.updated_at),
+        cardHtml('mod-gpu', m.gpu_price, renderGpuTable(m.gpu_price && m.gpu_price.rows), doc.updated_at),
+        cardHtml('mod-bri', m.bofa_bri, renderBriTable(m.bofa_bri && m.bofa_bri.rows), doc.updated_at),
       ].join('');
     } catch (e) {
       document.getElementById('meta').textContent = '資料讀取失敗，請稍後重新整理。';
