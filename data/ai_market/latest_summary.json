@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-14T15:28:45+08:00",
+  "updated_at": "2026-12-14T15:32:30+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
       "asof": "2026-12-10",
-      "updated_at": "2026-12-14T15:05:47+08:00",
+      "updated_at": "2026-12-14T15:32:12+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "charts": [
         {
@@ -35,7 +35,7 @@
         {
           "company": "CoreWeave",
           "ticker": "CRWV",
-          "latest_bps": 1000,
+          "latest_bps": 1000.0,
           "date": "2026-10-15",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
@@ -58,7 +58,7 @@
         {
           "company": "SpaceX",
           "ticker": "SPCX",
-          "latest_bps": 277,
+          "latest_bps": 277.0,
           "date": "2026-12-10",
           "chg_1w_pct": 4.37,
           "chg_1m_pct": 2.7,
@@ -80,7 +80,7 @@
         {
           "company": "AMD",
           "ticker": "AMD",
-          "latest_bps": 146,
+          "latest_bps": 146.0,
           "date": "2026-12-10",
           "chg_1w_pct": -1.56,
           "chg_1m_pct": 3.24,
