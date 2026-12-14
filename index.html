@@ -858,7 +858,16 @@
       const ver = data.verification || {};
       let vtxt = "";
       if (ver.passed && ver.checked) vtxt = ` · 驗證：${ver.passed}/${ver.checked} 個樣本五個點位 0 誤差`;
-      $("meta").textContent = `資料日期 ${data.date}（台北時間收盤）· 全市場 ${n} 檔${vtxt}`;
+      // 資料未齊（上櫃／台指期尚未公布）時明講，不要把半套寫成全市場
+      const missing = data.missing || [
+        ...((data.counts && data.counts.tpex) ? [] : ["TPEX"]),
+        ...["TX", "TXF"].filter((s) => !(data.indices || []).some((r) => r.symbol === s)),
+      ];
+      const missLabel = { TPEX: "上櫃", TX: "台指期近月", TXF: "台指期全盤", TAIEX: "加權指數", OTC: "櫃買指數" };
+      const scope = missing.length
+        ? `上市 ${(data.counts && data.counts.twse) || n} 檔 · ⚠ ${missing.map((s) => missLabel[s] || s).join("、")}資料待更新（稍後自動補齊）`
+        : `全市場 ${n} 檔`;
+      $("meta").textContent = `資料日期 ${data.date}（台北時間收盤）· ${scope}${vtxt}`;
       if (data.generated_at) {
         $("meta").textContent += ` · 計算於 ${taipeiLabel(data.generated_at)}`;
       }

@@ -937,14 +937,32 @@ POS_LABEL = {
 }
 
 
+def post_split_window(bars: list[dict]) -> list[dict]:
+    """Drop bars from before a split / reverse-split discontinuity.
+
+    A close-to-close jump beyond ±30% cannot be a normal TWSE/TPEx session
+    (10% price limit), so it marks a split (e.g. 0053 in 2026-12, ~215 → ~25).
+    Week/month extremes must not mix pre-split prices with post-split ones,
+    otherwise 週守/月守 land on the old price scale. Only the bars after the
+    last discontinuity are kept; no split factor is guessed.
+    """
+    bars = sorted(bars, key=lambda b: b["date"])
+    start = 0
+    for i in range(1, len(bars)):
+        prev, cur = bars[i - 1].get("close"), bars[i].get("close")
+        if prev and cur and not (0.7 <= cur / prev <= 1.43):
+            start = i
+    return bars[start:]
+
+
 def compute_one(last: dict, history: list[dict], asof: date, use_vwap: bool) -> dict:
     h, l, c = last["high"], last["low"], last["close"]
     _, upper, lower = center_bands(h, l, c)
     middle = middle_value(h, l, c, last.get("amount"), last.get("volume"), use_vwap)
     mon, fri = week_monday(asof), asof
     ms = month_start(asof)
-    week = [b for b in history if mon <= b["date"] <= fri]
-    month = [b for b in history if ms <= b["date"] <= asof]
+    week = post_split_window([b for b in history if mon <= b["date"] <= fri])
+    month = post_split_window([b for b in history if ms <= b["date"] <= asof])
     if not week:
         week = [last]
     if not month:
@@ -1212,8 +1230,23 @@ def slim_row(r: dict) -> dict:
     return o
 
 
+def payload_missing(stocks: list[dict], indices: list[dict]) -> list[str]:
+    """Parts of a complete close payload that are absent (upstream not yet out)."""
+    missing = []
+    if not any(r["market"] == "TPEX" for r in stocks):
+        missing.append("TPEX")
+    syms = {r["symbol"] for r in indices}
+    for sym in ("TAIEX", "TX", "TXF", "OTC"):
+        if sym not in syms:
+            missing.append(sym)
+    return missing
+
+
 def build_payload(asof: date, stocks: list[dict], indices: list[dict], ver: dict) -> dict:
+    missing = payload_missing(stocks, indices)
     return {
+        "complete": not missing,
+        "missing": missing,
         "date": iso(asof),
         "generated_at": datetime.now(TAIPEI).isoformat(timespec="seconds"),
         "timezone": "Asia/Taipei",
@@ -1467,8 +1500,6 @@ def _run(args, use_cache: bool, out: Path) -> int:
             if c.get("ok") is False:
                 log(f"  {c}")
 
-    if write_day_file(asof, stocks, indices):
-        log(f"wrote {DAYS_DIR.name}/{iso(asof)}.json (chart history)")
     payload = build_payload(asof, stocks, indices, ver)
     existing = None
     if out.exists():
@@ -1476,6 +1507,21 @@ def _run(args, use_cache: bool, out: Path) -> int:
             existing = json.loads(out.read_text(encoding="utf-8"))
         except Exception:
             existing = None
+    # Never regress a same-day payload: an early run may publish TWSE-only
+    # data before TPEx/TAIFEX are out, but a later flaky run must not replace
+    # a more complete same-day file (or its day file) with a thinner one.
+    if existing and existing.get("date") == payload["date"]:
+        def _score(p: dict) -> tuple:
+            miss = p.get("missing")
+            if miss is None:  # payload from before complete/missing existed
+                miss = payload_missing(p.get("stocks") or [], p.get("indices") or [])
+            return (-len(miss), (p.get("counts") or {}).get("stocks") or 0)
+        if _score(existing) > _score(payload):
+            log(f"keeping existing {out}: same date but more complete "
+                f"(existing missing={existing.get('missing')}, new missing={payload['missing']})")
+            return 0
+    if write_day_file(asof, stocks, indices):
+        log(f"wrote {DAYS_DIR.name}/{iso(asof)}.json (chart history)")
     if payload_equal(existing, payload):
         # 若既有檔是在 19:00 前產生、而現在已過 19:00 覆核確認無異動，仍更新一次 generated_at，
         # 避免 should_run.py 因小時 < 19 在 19:07–22:37 反覆空轉。

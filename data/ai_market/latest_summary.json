@@ -18,7 +18,7 @@
       ],
       "highlights": [
         "Investing.com 6 檔穩定標的最新高點為 Oracle 380.5 bps、SpaceX 277.0 bps，最低為 Microsoft 47.4 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
-        "主流媒體揭露 CoreWeave 5Y CDS 約 1000 bps（與 Investing.com 不同口徑，僅觀察方向）",
+        "主流媒體揭露 CoreWeave 5Y CDS 約 1000 bps（2026-10-15 報價，與 Investing.com 不同口徑，僅觀察方向）",
         "已嚴格排除凍結的 GOOG5YUSAX 與空白的 AVGE5YUSAX，Super Micro 等無公開 CDS 報價者一律標註「查無」。"
       ],
       "caveat": "口徑與延遲限制：Investing.com 日線通常落後美股收盤 1–2 個交易日；Page 2 跨來源媒體報價不可與 Investing.com 直接硬比。",
@@ -42,7 +42,7 @@
           "chg_3m_pct": null,
           "source": "Startup Fortune",
           "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxObWtPbXRldmh0SnB0MmRrZDR1QnpNdldBeENMNVdqMmV5NFRuNF91U2F4U3ZSUXhJdHBGQ0NKLWNqeHpHdmZ4R0YzZm5GYXBXWHk5c0JOMmFTY19PYVBuMUpsY2o4eXdmdXpMWjhxdVhhMjJqWC05MjRCbVIydkNGYU0wcjktR3R3eF9TcE1aRDNPUnhtSUtCRmRCbTZldldmV0ZudjBB?oc=5",
-          "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）（2026-10-15 舊報價，已逾 30 天，僅供參考）"
         },
         {
           "company": "Oracle",
@@ -92,13 +92,13 @@
           "company": "NVIDIA",
           "ticker": "NVDA",
           "latest_bps": null,
-          "date": "2026-07-28",
+          "date": "查無",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "Yahoo Finance",
-          "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
-          "note": "主流媒體僅定性提及，查無確切 bps 報價"
+          "source": "查無",
+          "url": "",
+          "note": "查無"
         },
         {
           "company": "Broadcom",
@@ -459,14 +459,6 @@
           "url": "https://longbridge.com/zh-HK/news/307134089"
         },
         {
-          "date": "2026-11-02",
-          "value": null,
-          "classification": "僅定性敘述（查無確切讀數）",
-          "title": "Panthers bring back three-time Pro Bowler DeAngelo Hall to coach cornerbacks - Queen City News",
-          "source": "Queen City News",
-          "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNRmJVR2JPTzQ5bmVDVEdpZGxNN3Y4bTJQblFtYi1hSV81ckZDNDNfUjhoQlBEdWpmZHlQdTduWDhTdHREUkhXNy1xd191aFhNdHNyMFRpcmFUcWRpdm1tRUlGclY2em9mVjBNVUJBMHFDdDdvRHE2UTVIOXd4OEhzUFU4TkxpalRXdFRyUkxkUVJ6M1NEYURoRWY5a3RRWjg2UjA0X2E0dUZXMmZiTWNVaWJyNk9QY3FXQllrdDFYUQ?oc=5"
-        },
-        {
           "date": "2026-10-29",
           "value": null,
           "classification": "僅定性敘述（查無確切讀數）",
@@ -505,6 +497,14 @@
           "title": "Bank of America Warns AI Bubble Burst Could Trigger Simultaneous U.S. Stocks & Treasury Yields Decline – OpenAI Revenue Incident Serves as Early Preview - 36Kr",
           "source": "36Kr",
           "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1DeXFSVEk3RERPdVh4OVVKNzliRjBzQTdZdEhQMlNhcWhXMFV2NWVTRmNQcmJyYVBQRjRNb3gtemR1S0IyUEE1Z3pGaW5VZkhDeHI0?oc=5"
+        },
+        {
+          "date": "2026-10-07",
+          "value": 0.75,
+          "classification": "確切數值（AI 算力 0.75）",
+          "title": "GEVI 主題快照：AI 算力（US AI Compute）BRI 達 0.75，S&P 500 僅 13 檔 > 0.80",
+          "source": "Tickmill / BofA GEVI",
+          "url": "https://www.tickmill.com/blog/institutional-insights-bofa-low-breadth-a-feature-not-a-bug"
         }
       ]
     }

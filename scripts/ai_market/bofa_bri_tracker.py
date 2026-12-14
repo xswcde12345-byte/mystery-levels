@@ -123,6 +123,20 @@ def extract_bri_number(text: str) -> float | None:
     return None
 
 
+_BRI_TOPIC_RE = re.compile(r"\b(?:bri|gevi)\b|bubble", re.I)
+_BOFA_RE = re.compile(r"\bbofa\b|bank of america|\bben bowler\b", re.I)
+
+
+def is_bri_news(text: str) -> bool:
+    """True only for BofA bubble-risk items.
+
+    Word boundaries matter: plain substring matching let a US football item
+    through ("Panthers bring back three-time Pro Bowler ..." contains both
+    "bri" in "bring" and "bowler" in "Pro Bowler").
+    """
+    return bool(_BOFA_RE.search(text or "") and _BRI_TOPIC_RE.search(text or ""))
+
+
 def fetch_bri_news() -> list[dict]:
     seen_titles = set()
     items = []
@@ -141,10 +155,7 @@ def fetch_bri_news() -> list[dict]:
                 continue
             desc = strip_html(it.findtext("description") or "")
             combined = f"{title} {desc}"
-            low = combined.lower()
-            has_bofa = ("bofa" in low or "bank of america" in low or "bowler" in low)
-            has_topic = ("bubble" in low or "bri" in low or "gevi" in low)
-            if not (has_bofa and has_topic):
+            if not is_bri_news(combined):
                 continue
             seen_titles.add(title)
             link = (it.findtext("link") or "").strip()
@@ -310,8 +321,10 @@ def main(argv: list[str] | None = None) -> int:
     # 合併既有紀錄、RSS 新抓取與已驗證公開紀錄（已驗證紀錄優先覆蓋同鍵值）
     by_key: dict[tuple[str, str], dict] = {}
     for r in (store.get("records") or []):
-        low_t = (r.get("title") or "").lower()
-        if r.get("verified") or ("bubble" in low_t or "bri" in low_t or "gevi" in low_t):
+        # Re-filter stored records by title topic (word boundaries), so past
+        # false positives like "bring back ... Pro Bowler" drop out. Titles
+        # alone may not name BofA, so the BofA check is fetch-time only.
+        if r.get("verified") or _BRI_TOPIC_RE.search(r.get("title") or ""):
             by_key[(r["date"], r["title"])] = r
     for r in fetched:
         key = (r["date"], r["title"])
