@@ -335,3 +335,11 @@ def today_taipei() -> dt.date:
 
 def now_taipei_iso() -> str:
     return dt.datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def save_chart(pdf, fig, png_name: str, dpi: int = 180) -> str:
+    """同時寫入向量 PDF 頁面與高解析度網頁內嵌 PNG 圖表。"""
+    pdf.savefig(fig)
+    out_path = os.path.join(REPORT_DIR, png_name)
+    fig.savefig(out_path, dpi=dpi, facecolor="#FFFFFF", edgecolor="none")
+    return out_path

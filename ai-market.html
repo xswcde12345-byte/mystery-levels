@@ -66,12 +66,31 @@
       background: var(--accent-soft); padding: 2px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle;
     }
     .pdf-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 10px;
-      background: var(--accent); color: #f7fffc; text-decoration: none; font-weight: 650; font-size: .92rem;
-      border: 1px solid var(--accent); transition: opacity .15s;
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 10px;
+      background: var(--bg); color: var(--accent); text-decoration: none; font-weight: 650; font-size: .86rem;
+      border: 1px solid var(--line); transition: border-color .15s, background .15s;
     }
-    .pdf-btn:hover { opacity: .88; }
-    @media (prefers-color-scheme: dark) { .pdf-btn { color: #0f201b; } }
+    .pdf-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .chart-box {
+      margin: 12px 0 14px; padding: 12px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--line);
+    }
+    .chart-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .chart-tab {
+      font-family: var(--font); font-size: .88rem; font-weight: 600; color: var(--ink-soft);
+      background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px;
+      padding: 6px 13px; cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+    }
+    .chart-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .chart-tab.active {
+      background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700;
+    }
+    .chart-stage {
+      background: #ffffff; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+    }
+    .chart-stage a { display: block; line-height: 0; }
+    .chart-img { width: 100%; height: auto; display: block; }
+    .chart-hint { margin: 6px 0 0; font-size: .8rem; color: var(--muted); text-align: right; }
     ul.bullets { margin: 8px 0 10px; padding-left: 1.25em; color: var(--ink-soft); font-size: .96rem; }
     ul.bullets li { margin: 4px 0; }
     .caveat {
@@ -215,21 +234,60 @@
     </table></div>`;
   }
 
+  function renderCharts(id, charts, cacheVer) {
+    if (!charts || !charts.length) return '';
+    const q = cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : '';
+    const first = charts[0];
+    const tabsHtml = charts.length > 1
+      ? `<div class="chart-tabs" role="tablist">${charts.map((c, i) => `<button type="button" class="chart-tab${i === 0 ? ' active' : ''}" data-src="${esc(c.src + q)}" data-alt="${esc(c.label)}" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}">${esc(c.label)}</button>`).join('')}</div>`
+      : '';
+    return `<div class="chart-box" data-chart-box="${id}">
+      ${tabsHtml}
+      <div class="chart-stage">
+        <a href="${esc(first.src + q)}" target="_blank" rel="noopener" title="點擊開啟高解析原圖">
+          <img class="chart-img" src="${esc(first.src + q)}" alt="${esc(first.label)}" loading="lazy">
+        </a>
+      </div>
+      <p class="chart-hint">點擊圖表可另開高解析原圖放大檢視；每次排程更新將自動刷新</p>
+    </div>`;
+  }
+
   function cardHtml(id, mod, tableHtml, cacheVer) {
     if (!mod) return `<section class="card" id="${id}"><h2>尚無資料</h2></section>`;
     const bullets = (mod.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('');
     const asof = mod.asof ? `最新資料：${esc(mod.asof)}` : '資料更新中';
+    const chartHtml = renderCharts(id, mod.charts, cacheVer);
     return `<section class="card" id="${id}">
       <div class="card-head">
         <div>
           <h2>${esc(mod.title)}<span class="badge">${asof}</span></h2>
         </div>
-        <a class="pdf-btn" href="${esc(mod.pdf)}${cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : ''}" target="_blank" rel="noopener">開啟最新向量 PDF 報告 ↗</a>
+        <a class="pdf-btn" href="${esc(mod.pdf)}${cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : ''}" target="_blank" rel="noopener">完整向量 PDF ↗</a>
       </div>
       <ul class="bullets">${bullets}</ul>
+      ${chartHtml}
       <div class="caveat">${esc(mod.caveat || '')}</div>
       ${tableHtml}
     </section>`;
+  }
+
+  function bindChartTabs() {
+    document.querySelectorAll('.chart-box').forEach((box) => {
+      const img = box.querySelector('.chart-img');
+      const link = box.querySelector('.chart-stage a');
+      const tabs = box.querySelectorAll('.chart-tab');
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabs.forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          const src = btn.getAttribute('data-src');
+          const alt = btn.getAttribute('data-alt');
+          if (img) { img.src = src; img.alt = alt; }
+          if (link) { link.href = src; }
+        });
+      });
+    });
   }
 
   async function init() {
@@ -246,6 +304,7 @@
         cardHtml('mod-gpu', m.gpu_price, renderGpuTable(m.gpu_price && m.gpu_price.rows), doc.updated_at),
         cardHtml('mod-bri', m.bofa_bri, renderBriTable(m.bofa_bri && m.bofa_bri.rows), doc.updated_at),
       ].join('');
+      bindChartTabs();
     } catch (e) {
       document.getElementById('meta').textContent = '資料讀取失敗，請稍後重新整理。';
       document.getElementById('root').innerHTML = `<section class="card"><p class="na">無法讀取 data/ai_market/latest_summary.json（${esc(e.message)}）。</p></section>`;

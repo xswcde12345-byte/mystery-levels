@@ -228,7 +228,7 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
             f"資料截至 {asof} ｜ 垂直虛線標示 10/31 基準與上月底 ｜ 缺漏日嚴格不插值",
             "資料來源：Ornn OCPI API（api.ornnai.com）",
         )
-        pdf.savefig(fig1)
+        C.save_chart(pdf, fig1, "gpu_p1.png")
         plt.close(fig1)
 
         # ---------------- Page 2: 公開隨選牌價對照（不與 Ornn 混比） ----------------
@@ -308,7 +308,7 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
             f"GetDeploying 週報資料截至 {gd_asof} ｜ 涵蓋 Crusoe / Nebius / Lambda 等雲商公開隨選／短約牌價",
             "資料來源：GetDeploying weekly.csv（getdeploying.com）",
         )
-        pdf.savefig(fig2)
+        C.save_chart(pdf, fig2, "gpu_p2.png")
         plt.close(fig2)
 
 
@@ -382,6 +382,10 @@ def main() -> int:
         "asof": max(dates_seen) if dates_seen else C.today_taipei().isoformat(),
         "updated_at": store["updated_at"],
         "pdf": "reports/ai_market/gpu_price_report.pdf",
+        "charts": [
+            {"src": "reports/ai_market/gpu_p1.png", "label": "Ornn 實際成交指數"},
+            {"src": "reports/ai_market/gpu_p2.png", "label": "雲商公開牌價對照"},
+        ],
         "highlights": [
             f"Ornn OCPI 實際成交指數：H100 SXM ${h100_r['ornn_usd']}/hr（1W {h100_r['chg_1w']}%、較 10/31 {h100_r['chg_oct31']}%），世代旗艦 B300 ${b300_r['ornn_usd']}/hr。" if h100_r["ornn_usd"] else "Ornn OCPI 即時價更新完成。",
             "H200 / B200 / B300 公開 API 僅提供即時價，本系統自建每日累積序列於 gpu_prices.json，缺漏日嚴格不插值。",

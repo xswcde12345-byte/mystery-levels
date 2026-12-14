@@ -178,7 +178,7 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
             f"報價截至 {asof} ｜ 優先選取 5–10 年期美元公募債 ｜ 紅色為高利差（≥300 bps），Super Micro 僅有可轉債標註「查無」",
             "資料來源：BondTerminal（美債基準＝YTW − G-Spread）",
         )
-        pdf.savefig(fig1)
+        C.save_chart(pdf, fig1, "credit_p1.png")
         plt.close(fig1)
 
         # ---------------- Page 2: 上下子圖（高收益級 CoreWeave vs 投資級巨頭） ----------------
@@ -254,7 +254,7 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
             "每日累積儲存於 data/ai_market/credit_spreads.json（單日初建僅繪真實觀測點，不補值插值）",
             "資料來源：BondTerminal 發行人公募債即時殖利率",
         )
-        pdf.savefig(fig2)
+        C.save_chart(pdf, fig2, "credit_p2.png")
         plt.close(fig2)
 
         # ---------------- Page 3: 左圖 FRED IG/HY OAS（對數 Y 軸）、右圖美債殖利率曲線 ----------------
@@ -344,7 +344,7 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
             f"FRED 最新資料日：{fred_asof} ｜ 美債殖利率作為個股信用利差拆解基準",
             "資料來源：Federal Reserve Economic Data (FRED) — BAMLC0A0CM, BAMLH0A0HYM2, DGS2–DGS30",
         )
-        pdf.savefig(fig3)
+        C.save_chart(pdf, fig3, "credit_p3.png")
         plt.close(fig3)
 
 
@@ -427,6 +427,11 @@ def main() -> int:
         "asof": max(dates_seen) if dates_seen else C.today_taipei().isoformat(),
         "updated_at": store["updated_at"],
         "pdf": "reports/ai_market/credit_spread_report.pdf",
+        "charts": [
+            {"src": "reports/ai_market/credit_p1.png", "label": "12 家公募債拆解"},
+            {"src": "reports/ai_market/credit_p2.png", "label": "高收益 vs 投資級"},
+            {"src": "reports/ai_market/credit_p3.png", "label": "FRED 基準與美債曲線"},
+        ],
         "highlights": [
             f"總經基準：FRED 美國 IG OAS 為 {ig_last:.0f} bps、HY OAS 為 {hy_last:.0f} bps、10 年期美債殖利率 {t10_last:.2f}%。" if (ig_last and hy_last and t10_last) else "FRED 總經基準資料更新完成。",
             f"個股利差分化明顯：高收益級 CoreWeave 代表債 YTW {cw_info.get('ytw_pct')}%（利差 {cw_info.get('spread_bps')} bps）；Oracle 代表債 YTW {orcl_info.get('ytw_pct')}%（利差 {orcl_info.get('spread_bps')} bps）。" if cw_info.get("ytw_pct") else "已拆解 11 家發行人代表性公募債之美債基準與信用利差。",

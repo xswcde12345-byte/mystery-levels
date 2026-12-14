@@ -164,7 +164,7 @@ def generate_pdf(records: list[dict], checked_at: str, has_recent_7d: bool) -> N
             f"檢查時間：{checked_at[:16]} ｜ 狀態：{status_txt} ｜ 嚴格區分確切數值與定性敘述",
             "資料來源：Google News RSS 公開轉載（Bank of America Global Equity Volatility Insights）",
         )
-        pdf.savefig(fig)
+        C.save_chart(pdf, fig, "bofa_bri_p1.png")
         plt.close(fig)
 
 
@@ -183,7 +183,8 @@ def main() -> int:
 
     recent_7d = [r for r in records if r["date"] >= cutoff_7d]
     has_recent_7d = len(recent_7d) > 0
-    pdf_exists = os.path.exists(PDF_PATH)
+    png_path = os.path.join(C.REPORT_DIR, "bofa_bri_p1.png")
+    pdf_exists = os.path.exists(PDF_PATH) and os.path.exists(png_path)
 
     print(f"  total records={len(records)}, recent_7d={len(recent_7d)}, pdf_exists={pdf_exists}", flush=True)
 
@@ -219,6 +220,9 @@ def main() -> int:
         "updated_at": checked_at,
         "last_checked_at": checked_at,
         "pdf": "reports/ai_market/bofa_bri_report.pdf",
+        "charts": [
+            {"src": "reports/ai_market/bofa_bri_p1.png", "label": "美銀 BRI 追蹤快照"},
+        ],
         "highlights": [
             f"本次檢查狀態：{pdf_action}（檢查時間 {checked_at[:16]}）。",
             f"最新確切數值：{exact_latest['exact_value']:.2f}（{exact_latest['date']}，{exact_latest['source']}）。" if exact_latest else "近期公開新聞／RSS 查無確切 BRI 數值讀數（僅有定性評論，依規範嚴格標註「查無」不補值）。",

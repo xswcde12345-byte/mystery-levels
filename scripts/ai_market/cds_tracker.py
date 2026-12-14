@@ -260,7 +260,7 @@ def generate_pdf(investing_data: dict, news_data: dict) -> None:
             f"資料截至 {asof} ｜ 對數 Y 軸整數刻度 ｜ 已排除凍結的 GOOG5YUSAX 與空白的 AVGE5YUSAX{spike_note}",
             "資料來源：Investing.com 歷史日線 API（ORCL / SPEE / AMD / INTC / AMZN / MSFT 5Y USD CDS）",
         )
-        pdf.savefig(fig)
+        C.save_chart(pdf, fig, "cds_p1.png")
         plt.close(fig)
 
         # ---------------- Page 2: 跨來源公開新聞／機構揭露報價（對數 X 軸） ----------------
@@ -320,7 +320,7 @@ def generate_pdf(investing_data: dict, news_data: dict) -> None:
             "僅限 Reuters / Bloomberg / CNBC / FT / WSJ / S&P / ICE 等主流來源明確 bps 數字；查無者誠實標註「查無」",
             "資料來源：Google News RSS 主流財經媒體白名單（與 Investing.com 不同口徑，僅供方向觀察）",
         )
-        pdf.savefig(fig2)
+        C.save_chart(pdf, fig2, "cds_p2.png")
         plt.close(fig2)
 
 
@@ -416,6 +416,10 @@ def main() -> int:
         "asof": max(latest_dates) if latest_dates else C.today_taipei().isoformat(),
         "updated_at": store["updated_at"],
         "pdf": "reports/ai_market/cds_report.pdf",
+        "charts": [
+            {"src": "reports/ai_market/cds_p1.png", "label": "6 檔 CDS 走勢"},
+            {"src": "reports/ai_market/cds_p2.png", "label": "跨來源媒體對照"},
+        ],
         "highlights": [
             f"Investing.com 6 檔穩定標的最新高點為 {top_str}，最低為 {low_str}，反映市場對高資本支出與資產負債表槓桿的定價分化。",
             cw_str,
