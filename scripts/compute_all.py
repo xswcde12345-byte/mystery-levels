@@ -925,7 +925,42 @@ POS_LABEL = {
 }
 
 
+def _adjust_splits(history: list[dict]) -> list[dict]:
+    """偵測並等比還原同週／同月內的股票或 ETF 分割／反分割（減資）跳空。
+    台股單日漲跌幅 ±10%，若相鄰交易日價差比 >= 1.60 或 <= 0.625 必為分割或減資，
+    從最新一日往回累積縮放因子，確保週守／月守與當日收盤價處於同一口徑。
+    """
+    if len(history) < 2:
+        return history
+    bars = sorted(history, key=lambda b: b["date"])
+    out = [dict(b) for b in bars]
+    cum_factor = 1.0
+    for i in range(len(out) - 1, 0, -1):
+        curr_raw = bars[i]
+        prev_raw = bars[i - 1]
+        c_ref = curr_raw.get("open") or curr_raw.get("close")
+        p_ref = prev_raw.get("close")
+        if c_ref and p_ref and c_ref > 0 and p_ref > 0:
+            ratio = p_ref / c_ref
+            if ratio >= 1.60 or ratio <= 0.625:
+                # 若接近整數分割（如 1 拆 2/4/5/10）取整數比，否則取實際比例
+                if ratio >= 1.60:
+                    nearest = round(ratio)
+                    step = (1.0 / nearest) if (nearest >= 2 and abs(ratio - nearest) / nearest <= 0.12) else (c_ref / p_ref)
+                else:
+                    inv = 1.0 / ratio
+                    nearest = round(inv)
+                    step = float(nearest) if (nearest >= 2 and abs(inv - nearest) / nearest <= 0.12) else (c_ref / p_ref)
+                cum_factor *= step
+        if cum_factor != 1.0:
+            for k in ("open", "high", "low", "close"):
+                if out[i - 1].get(k) is not None:
+                    out[i - 1][k] = round(out[i - 1][k] * cum_factor, 4)
+    return out
+
+
 def compute_one(last: dict, history: list[dict], asof: date, use_vwap: bool) -> dict:
+    history = _adjust_splits(history)
     h, l, c = last["high"], last["low"], last["close"]
     _, upper, lower = center_bands(h, l, c)
     middle = middle_value(h, l, c, last.get("amount"), last.get("volume"), use_vwap)
