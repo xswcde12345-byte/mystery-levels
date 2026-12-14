@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c2422">
+  <meta name="description" content="AI 市場四大結構追蹤：美股 AI 公司 5 年期 CDS、公司債信用利差、NVIDIA GPU 算力租賃價格、美銀泡沫風險指標 BRI。每日自動更新並提供可放大向量 PDF 報告。">
+  <title>AI 市場追蹤｜CDS・信用利差・GPU 租賃・美銀 BRI</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
+      --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40;
+      --pick-bg: #e2f5ea; --warn-bg: #f8edd4; --warn: #8c5f0d;
+      --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
+      --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
+        --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0;
+        --pick-bg: #153627; --warn-bg: #3d3014; --warn: #f4ca76;
+        --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font); background: var(--bg); color: var(--ink);
+      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
+      text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    }
+    @media (max-width: 480px) { body { font-size: 16px; } }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a {
+      color: var(--accent); text-decoration: none; font-weight: 650;
+      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
+      transition: border-color .15s, background .15s;
+    }
+    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
+    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
+    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
+    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
+    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
+    h2 { font-size: 1.2rem; line-height: 1.4; margin: 0; font-weight: 700; }
+    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 10px; }
+    .lede { margin: 0; max-width: 48rem; font-size: 1.02rem; line-height: 1.78; color: var(--ink-soft); }
+    .jumpbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+    .jumpbar a {
+      font-size: .88rem; color: var(--ink-soft); text-decoration: none; padding: 4px 12px;
+      border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); font-weight: 600;
+    }
+    .jumpbar a:hover { border-color: var(--accent); color: var(--accent); }
+    section.card {
+      background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 18px 18px 16px; margin: 18px 0; box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+    }
+    .badge {
+      display: inline-block; font-size: .82rem; font-weight: 650; color: var(--accent);
+      background: var(--accent-soft); padding: 2px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle;
+    }
+    .pdf-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 10px;
+      background: var(--accent); color: #f7fffc; text-decoration: none; font-weight: 650; font-size: .92rem;
+      border: 1px solid var(--accent); transition: opacity .15s;
+    }
+    .pdf-btn:hover { opacity: .88; }
+    @media (prefers-color-scheme: dark) { .pdf-btn { color: #0f201b; } }
+    ul.bullets { margin: 8px 0 10px; padding-left: 1.25em; color: var(--ink-soft); font-size: .96rem; }
+    ul.bullets li { margin: 4px 0; }
+    .caveat {
+      background: var(--bg); border-left: 3px solid var(--warn); border-radius: 8px;
+      padding: 8px 12px; margin: 10px 0 14px; font-size: .88rem; color: var(--muted);
+    }
+    .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 620px; }
+    th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 650; font-size: .8rem; background: var(--bg-elev); }
+    th:first-child, td:first-child { text-align: left; }
+    td.left, th.left { text-align: left; white-space: normal; }
+    .code { font-weight: 700; }
+    .tk { color: var(--muted); font-size: .78rem; margin-left: 5px; }
+    .up { color: var(--up); font-weight: 600; }
+    .down { color: var(--down); font-weight: 600; }
+    .na { color: var(--muted); }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .76rem; font-weight: 650; }
+    .tag.exact { color: var(--up); border: 1px solid var(--up); }
+    .tag.qual { color: var(--muted); border: 1px solid var(--line); }
+    a.src { color: var(--accent); text-decoration: none; }
+    a.src:hover { text-decoration: underline; }
+    .callout { margin: 20px 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; }
+    footer { color: var(--muted); font-size: .86rem; margin-top: 8px; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <nav class="sitenav" aria-label="網站導覽">
+        <a href="./">點位速查</a>
+        <a href="picks.html">選股回查</a>
+        <a href="fear.html">恐慌指數</a>
+        <a href="news.html">快訊</a>
+        <a href="gamma.html">Gamma</a>
+        <a href="bonds.html">美債雷達</a>
+        <a href="ai-market.html" aria-current="page">AI 市場追蹤</a>
+      </nav>
+      <h1>AI 市場追蹤</h1>
+      <p class="meta" id="meta">讀取最新資料中…</p>
+      <p class="lede">追蹤美股 AI 基建與信用風險四大面向：5 年期 CDS、公司債信用利差、NVIDIA GPU 算力租賃成交價與美銀泡沫風險指標（BRI）。嚴格只採用真實公開數據，查無者明確標註「查無」，不編造亦不跨口徑插值；每個模組皆提供高解析向量 PDF 報告供手機放大檢視。</p>
+      <div class="jumpbar">
+        <a href="#mod-cds">① 5 年期 CDS</a>
+        <a href="#mod-credit">② 公司債信用利差</a>
+        <a href="#mod-gpu">③ GPU 租賃價格</a>
+        <a href="#mod-bri">④ 美銀 BRI 指標</a>
+      </div>
+    </header>
+
+    <main id="root">
+      <section class="card"><p class="meta">正在載入四大追蹤模組資料…</p></section>
+    </main>
+
+    <div class="callout">僅供資訊參考，非投資建議。所有數據皆來自公開來源，存在 T+1/T+2 延遲與不同報價口徑差異，請勿跨口徑直接比較。</div>
+    <footer>由 GitHub Actions 平日台北 10:00（CDS／公司債／GPU）與每週一台北 09:00（美銀 BRI 條件檢查）自動更新。<a href="./">回點位速查</a></footer>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmtPct = (v) => v == null ? '<span class="na">查無</span>' : `<span class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%</span>`;
+  const fmtNum = (v, d = 1, unit = '') => v == null ? '<span class="na">查無</span>' : `${Number(v).toFixed(d)}${unit}`;
+
+  function renderCdsTable(rows) {
+    if (!rows || !rows.length) return '<p class="na">尚無資料</p>';
+    const body = rows.map((r) => {
+      const srcHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : `<span class="na">${esc(r.source || '查無')}</span>`;
+      const valHtml = r.latest_bps == null ? '<span class="na">查無</span>' : `<b>${Number(r.latest_bps).toFixed(1)}</b>`;
+      return `<tr>
+        <td><span class="code">${esc(r.company)}</span><span class="tk">${esc(r.ticker)}</span></td>
+        <td>${valHtml}</td>
+        <td>${esc(r.date || '查無')}</td>
+        <td>${fmtPct(r.chg_1w_pct)}</td>
+        <td>${fmtPct(r.chg_1m_pct)}</td>
+        <td>${fmtPct(r.chg_3m_pct)}</td>
+        <td class="left">${srcHtml}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="tbl"><table>
+      <thead><tr><th>公司</th><th>最新 CDS (bps)</th><th>報價日</th><th>1W</th><th>1M</th><th>3M</th><th class="left">來源</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  function renderCreditTable(rows) {
+    if (!rows || !rows.length) return '<p class="na">尚無資料</p>';
+    const body = rows.map((r) => {
+      const bondHtml = r.url && r.bond !== '查無'
+        ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.bond)}</a>`
+        : `<span class="na">${esc(r.note || '查無')}</span>`;
+      return `<tr>
+        <td><span class="code">${esc(r.company)}</span><span class="tk">${esc(r.ticker)}</span></td>
+        <td class="left">${bondHtml}</td>
+        <td>${fmtNum(r.treasury_pct, 2, '%')}</td>
+        <td>${r.spread_bps == null ? '<span class="na">查無</span>' : `<span class="${r.spread_bps >= 300 ? 'up' : ''}">${Number(r.spread_bps).toFixed(0)} bps</span>`}</td>
+        <td>${r.ytw_pct == null ? '<span class="na">查無</span>' : `<b>${Number(r.ytw_pct).toFixed(2)}%</b>`}</td>
+        <td>${esc(r.date || '查無')}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="tbl"><table>
+      <thead><tr><th>公司</th><th class="left">代表公募債</th><th>美債基準</th><th>信用利差</th><th>總殖利率 YTW</th><th>報價日</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  function renderGpuTable(rows) {
+    if (!rows || !rows.length) return '<p class="na">尚無資料</p>';
+    const body = rows.map((r) => `<tr>
+      <td><span class="code">${esc(r.gpu)}</span></td>
+      <td>${r.ornn_usd == null ? '<span class="na">查無</span>' : `<b>$${Number(r.ornn_usd).toFixed(2)}/hr</b>`}</td>
+      <td>${fmtPct(r.chg_1d)}</td>
+      <td>${fmtPct(r.chg_1w)}</td>
+      <td>${fmtPct(r.chg_mtd)}</td>
+      <td>${fmtPct(r.chg_oct31)}</td>
+      <td>${r.gd_median_usd == null ? '<span class="na">查無</span>' : `$${Number(r.gd_median_usd).toFixed(2)}/hr <span class="na">(${esc(r.gd_date)})</span>`}</td>
+    </tr>`).join('');
+    return `<div class="tbl"><table>
+      <thead><tr><th>GPU 型號</th><th>Ornn 實際成交指數</th><th>1D</th><th>1W</th><th>MTD</th><th>較 10/31</th><th>公開牌價中位 (GetDeploying)</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  function renderBriTable(rows) {
+    if (!rows || !rows.length) return '<p class="na">近期查無公開轉載報導。</p>';
+    const body = rows.map((r) => {
+      const valHtml = r.value == null ? '<span class="na">查無</span>' : `<b>${Number(r.value).toFixed(2)}</b>`;
+      const clsTag = r.value == null ? '<span class="tag qual">僅定性敘述</span>' : '<span class="tag exact">確切數值</span>';
+      const titleHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title);
+      return `<tr>
+        <td>${esc(r.date)}</td>
+        <td>${valHtml}</td>
+        <td>${clsTag}</td>
+        <td class="left">${titleHtml} <span class="na">（${esc(r.source)}）</span></td>
+      </tr>`;
+    }).join('');
+    return `<div class="tbl"><table>
+      <thead><tr><th>日期</th><th>BRI 讀數</th><th>口徑分類</th><th class="left">公開轉載標題與來源</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  function cardHtml(id, mod, tableHtml) {
+    if (!mod) return `<section class="card" id="${id}"><h2>尚無資料</h2></section>`;
+    const bullets = (mod.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('');
+    const asof = mod.asof ? `最新資料：${esc(mod.asof)}` : '資料更新中';
+    return `<section class="card" id="${id}">
+      <div class="card-head">
+        <div>
+          <h2>${esc(mod.title)}<span class="badge">${asof}</span></h2>
+        </div>
+        <a class="pdf-btn" href="${esc(mod.pdf)}" target="_blank" rel="noopener">開啟最新向量 PDF 報告 ↗</a>
+      </div>
+      <ul class="bullets">${bullets}</ul>
+      <div class="caveat">${esc(mod.caveat || '')}</div>
+      ${tableHtml}
+    </section>`;
+  }
+
+  async function init() {
+    try {
+      const res = await fetch('data/ai_market/latest_summary.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const doc = await res.json();
+      const upd = doc.updated_at ? new Date(doc.updated_at).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
+      document.getElementById('meta').textContent = upd ? `最後彙整更新：${upd}（台北時間）` : '已載入最新公開資料';
+      const m = doc.modules || {};
+      document.getElementById('root').innerHTML = [
+        cardHtml('mod-cds', m.cds, renderCdsTable(m.cds && m.cds.rows)),
+        cardHtml('mod-credit', m.credit_spread, renderCreditTable(m.credit_spread && m.credit_spread.rows)),
+        cardHtml('mod-gpu', m.gpu_price, renderGpuTable(m.gpu_price && m.gpu_price.rows)),
+        cardHtml('mod-bri', m.bofa_bri, renderBriTable(m.bofa_bri && m.bofa_bri.rows)),
+      ].join('');
+    } catch (e) {
+      document.getElementById('meta').textContent = '資料讀取失敗，請稍後重新整理。';
+      document.getElementById('root').innerHTML = `<section class="card"><p class="na">無法讀取 data/ai_market/latest_summary.json（${esc(e.message)}）。</p></section>`;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

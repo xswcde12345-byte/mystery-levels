@@ -1,0 +1,118 @@
+name: AI market update
+
+# AI 市場追蹤自動排程（UTC = 台北 − 8 小時）：
+# - 平日台北 10:00（UTC 02:00）：更新模組 1（CDS）、2（公司債信用利差）、3（GPU 租賃價格）
+# - 每週一台北 09:00（UTC 01:00）：條件檢查模組 4（美銀 BRI，7 日無新報導不覆蓋舊 PDF）
+on:
+  schedule:
+    - cron: "0 2 * * 1-5"
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      module:
+        description: "執行模組（all / daily / cds / credit / gpu / bri）"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - daily
+          - cds
+          - credit
+          - gpu
+          - bri
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Noto CJK font (Traditional Chinese vector PDF)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -q matplotlib curl_cffi beautifulsoup4
+
+      - name: Determine module to run
+        id: mod
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "target=${{ github.event.inputs.module || 'all' }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 1 * * 1" ]; then
+            echo "target=bri" >> "$GITHUB_OUTPUT"
+          else
+            echo "target=daily" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run AI market trackers (${{ steps.mod.outputs.target }})
+        run: python scripts/ai_market/run_all.py --module "${{ steps.mod.outputs.target }}"
+
+      - name: Commit and push if changed
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ai_market reports/ai_market ai-market.html
+          if git diff --staged --quiet; then
+            echo "No AI market data changes."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            NOW=$(TZ=Asia/Taipei date +"%Y-%m-%d %H:%M")
+            git commit -m "chore(ai-market): update ${{ steps.mod.outputs.target }} (${NOW} CST)"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+              sleep 5
+            done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stage site
+        id: stage
+        if: github.event_name == 'workflow_dispatch' || steps.commit.outputs.changed == 'true'
+        run: bash scripts/stage_site.sh
+
+      - name: Configure Pages
+        if: steps.stage.outcome == 'success'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: steps.stage.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deploy1
+        if: steps.stage.outcome == 'success'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Retry deploy after a short wait
+        if: steps.stage.outcome == 'success' && steps.deploy1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages (retry)
+        if: steps.stage.outcome == 'success' && steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4

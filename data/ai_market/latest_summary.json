@@ -1,0 +1,456 @@
+{
+  "updated_at": "2026-12-14T11:07:48+08:00",
+  "modules": {
+    "cds": {
+      "title": "美股 AI 公司 5 年期 CDS",
+      "asof": "2026-12-10",
+      "updated_at": "2026-12-14T11:07:22+08:00",
+      "pdf": "reports/ai_market/cds_report.pdf",
+      "highlights": [
+        "Investing.com 6 檔穩定標的最新高點為 Oracle 380.5 bps、SpaceX 277.0 bps，最低為 Microsoft 47.4 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
+        "公開新聞揭露 CoreWeave 5Y CDS 約 1194 bps（與 Investing.com 不同口徑，僅觀察方向）",
+        "已嚴格排除凍結的 GOOG5YUSAX 與空白的 AVGE5YUSAX，Super Micro 等無公開 CDS 報價者一律標註「查無」。"
+      ],
+      "caveat": "口徑與延遲限制：Investing.com 日線通常落後美股收盤 1–2 個交易日；Page 2 跨來源新聞報價不可與 Investing.com 直接硬比。",
+      "columns": [
+        "公司",
+        "最新 CDS (bps)",
+        "報價日",
+        "1W",
+        "1M",
+        "3M",
+        "來源"
+      ],
+      "rows": [
+        {
+          "company": "CoreWeave",
+          "ticker": "CRWV",
+          "latest_bps": 1194.0,
+          "date": "2026-12-13",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "scanx.trade",
+          "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNVjJwSmhlQ09vT3BqcU1ZSXBfTldMT2tPZm10VExBZ1gxUnNGSHkxX2RSRkQ5djM1RFRoU29xZlNLOHIwaVhxdDBtVGxFam9nYV9OTEllaGFTSHpOdEE3M2RaLWhzbDBRZk9pcEJYVXlHdkM5bTdvZHZoVjVScjRhVVVaSHdqUXNZOER4a2xWcTBvNzVJRHp6RkxBTnJUMlFPYWJzNW1DS2duRUFUS3dZag?oc=5",
+          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+        },
+        {
+          "company": "Oracle",
+          "ticker": "ORCL",
+          "latest_bps": 380.5,
+          "date": "2026-12-10",
+          "chg_1w_pct": 4.25,
+          "chg_1m_pct": 26.31,
+          "chg_3m_pct": 107.92,
+          "source": "Investing.com (ORCL5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"
+        },
+        {
+          "company": "SpaceX",
+          "ticker": "SPCX",
+          "latest_bps": 277.0,
+          "date": "2026-12-10",
+          "chg_1w_pct": 4.37,
+          "chg_1m_pct": 2.7,
+          "chg_3m_pct": 75.19,
+          "source": "Investing.com (SPEE5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"
+        },
+        {
+          "company": "Intel",
+          "ticker": "INTC",
+          "latest_bps": 141.6,
+          "date": "2026-12-10",
+          "chg_1w_pct": 1.42,
+          "chg_1m_pct": -5.34,
+          "chg_3m_pct": 92.94,
+          "source": "Investing.com (INTC5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
+        },
+        {
+          "company": "AMD",
+          "ticker": "AMD",
+          "latest_bps": 146.0,
+          "date": "2026-12-10",
+          "chg_1w_pct": -1.56,
+          "chg_1m_pct": 3.24,
+          "chg_3m_pct": 71.77,
+          "source": "Investing.com (AMD5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"
+        },
+        {
+          "company": "NVIDIA",
+          "ticker": "NVDA",
+          "latest_bps": 139.0,
+          "date": "2026-11-08",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "FourWeekMBA",
+          "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNQl9IMVRNUUxaUWtaOUVvVGdvMjJ5VE1fc3ZfOVREaEc0N0d4eFg2clhuZ3llUUhDdV96M3FnYWdLSHd1cUM1YVh2YlNENWpBd3JDa21kTmoyb1J0NkpHZEg1N2tqdW1wVldRUXVKVS1CU3V4aFc1dGRoYm9qdkpaMlpsZ3hSVjdZU2NF?oc=5",
+          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+        },
+        {
+          "company": "Broadcom",
+          "ticker": "AVGO",
+          "latest_bps": 122.0,
+          "date": "2026-08-21",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "Crypto Briefing",
+          "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5ZR1VsME5kMmZobkYwMXdFbFY4aFFGclRrMEViVUQ5cklFNTZ4UWRsdzVGcHp4ZDRfTDZlaWdCdjdEMUJVME51eVd2QTR3c3JHQmt5blluMXVmR214N1NqeER4aGZjblFf?oc=5",
+          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+        },
+        {
+          "company": "Meta",
+          "ticker": "META",
+          "latest_bps": 114.8,
+          "date": "2026-10-22",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "shattered.io",
+          "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFB6VUpQc0hRV3lHQzhoZXN5UFg4RjZDU1lDc1pQU0NQdElUdnQ4eHlqbEdkZEZiZmpmSmt6SVMzRVZTUWF6SV93WnVkd1JGVzBRT2NvRGZ6cmpTTGpyMEVnZVRBTFp5dktDcXJkdUxNOWpPS181Q2lVZ0pFdw?oc=5",
+          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+        },
+        {
+          "company": "Alphabet",
+          "ticker": "GOOGL",
+          "latest_bps": 69.0,
+          "date": "2026-07-27",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "Crypto Briefing",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9xc2VkSThJRTB5ZjJtYzZMVWt2RldPY0I2UmJpd2k0XzZtc3E3NW1DZUJxMlhKVEgtS3RQMTI4alJWdEplTVVuZk4yU3BCNC1aNzZqUzY4MXF6cS1lRFAtR2hUTnZVcS1pYlBXMnV3?oc=5",
+          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+        },
+        {
+          "company": "Amazon",
+          "ticker": "AMZN",
+          "latest_bps": 90.9,
+          "date": "2026-12-10",
+          "chg_1w_pct": -0.55,
+          "chg_1m_pct": -7.3,
+          "chg_3m_pct": 42.6,
+          "source": "Investing.com (AMZN5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"
+        },
+        {
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "latest_bps": 47.4,
+          "date": "2026-12-10",
+          "chg_1w_pct": 1.64,
+          "chg_1m_pct": -6.23,
+          "chg_3m_pct": 16.23,
+          "source": "Investing.com (MSFT5YUSAX)",
+          "url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"
+        },
+        {
+          "company": "Super Micro",
+          "ticker": "SMCI",
+          "latest_bps": null,
+          "date": "查無",
+          "chg_1w_pct": null,
+          "chg_1m_pct": null,
+          "chg_3m_pct": null,
+          "source": "查無",
+          "url": "",
+          "note": "查無公開報價"
+        }
+      ]
+    },
+    "credit_spread": {
+      "title": "美股 AI 公司債信用利差",
+      "asof": "2026-12-10",
+      "updated_at": "2026-12-14T11:07:37+08:00",
+      "pdf": "reports/ai_market/credit_spread_report.pdf",
+      "highlights": [
+        "總經基準：FRED 美國 IG OAS 為 97 bps、HY OAS 為 376 bps、10 年期美債殖利率 4.93%。",
+        "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 15.62%（利差 1082.0 bps）；Oracle 代表債 YTW 8.78%（利差 394.0 bps）。",
+        "Super Micro（SMCI）僅發行可轉債、無普通公募債，依真實口徑標註「查無」。"
+      ],
+      "caveat": "口徑與延遲限制：BondTerminal 債券成交報價與 FRED OAS 通常落後 1–2 個交易日；代表債優先取 5–10 年期美元公募債。",
+      "columns": [
+        "公司",
+        "代表債券",
+        "美債基準",
+        "信用利差",
+        "總殖利率 YTW",
+        "報價日"
+      ],
+      "rows": [
+        {
+          "company": "CoreWeave",
+          "ticker": "CRWV",
+          "bond": "CRWV 9.625 32",
+          "treasury_pct": 4.8,
+          "spread_bps": 1082.0,
+          "ytw_pct": 15.62,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/coreweave-inc",
+          "note": ""
+        },
+        {
+          "company": "Oracle",
+          "ticker": "ORCL",
+          "bond": "ORCL 7.85 33",
+          "treasury_pct": 4.84,
+          "spread_bps": 394.0,
+          "ytw_pct": 8.78,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/oracle-corporation",
+          "note": ""
+        },
+        {
+          "company": "SpaceX",
+          "ticker": "SPCX",
+          "bond": "SPCX 5.65 33",
+          "treasury_pct": 4.83,
+          "spread_bps": 299.0,
+          "ytw_pct": 7.82,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/space-exploration-technologies-corp",
+          "note": ""
+        },
+        {
+          "company": "Intel",
+          "ticker": "INTC",
+          "bond": "INTC 5.3 36",
+          "treasury_pct": 4.91,
+          "spread_bps": 154.0,
+          "ytw_pct": 6.45,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/intel-corporation",
+          "note": ""
+        },
+        {
+          "company": "AMD",
+          "ticker": "AMD",
+          "bond": "AMD 5.25 33",
+          "treasury_pct": 4.83,
+          "spread_bps": 73.0,
+          "ytw_pct": 5.56,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/advanced-micro-devices-inc",
+          "note": ""
+        },
+        {
+          "company": "NVIDIA",
+          "ticker": "NVDA",
+          "bond": "NVDA 4.75 33",
+          "treasury_pct": 4.82,
+          "spread_bps": 111.0,
+          "ytw_pct": 5.93,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/nvidia-corporation",
+          "note": ""
+        },
+        {
+          "company": "Broadcom",
+          "ticker": "AVGO",
+          "bond": "AVGO 5.2 35",
+          "treasury_pct": 4.88,
+          "spread_bps": 141.0,
+          "ytw_pct": 6.29,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/broadcom-inc",
+          "note": ""
+        },
+        {
+          "company": "Meta",
+          "ticker": "META",
+          "bond": "META 6.25 33",
+          "treasury_pct": 4.83,
+          "spread_bps": 113.0,
+          "ytw_pct": 5.96,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/meta-platforms-inc",
+          "note": ""
+        },
+        {
+          "company": "Alphabet",
+          "ticker": "GOOGL",
+          "bond": "GOOGL 4.375 32",
+          "treasury_pct": 4.8,
+          "spread_bps": 53.0,
+          "ytw_pct": 5.33,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/alphabet-inc",
+          "note": ""
+        },
+        {
+          "company": "Amazon",
+          "ticker": "AMZN",
+          "bond": "AMZN 4.7 32",
+          "treasury_pct": 4.81,
+          "spread_bps": 55.0,
+          "ytw_pct": 5.36,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/amazon-com-inc",
+          "note": ""
+        },
+        {
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "bond": "MSFT 5.35 33",
+          "treasury_pct": 4.84,
+          "spread_bps": 46.0,
+          "ytw_pct": 5.3,
+          "date": "2026-12-10",
+          "url": "https://bondterminal.com/issuers/microsoft-corporation",
+          "note": ""
+        },
+        {
+          "company": "Super Micro",
+          "ticker": "SMCI",
+          "bond": "查無",
+          "treasury_pct": null,
+          "spread_bps": null,
+          "ytw_pct": null,
+          "date": "查無",
+          "url": "",
+          "note": "僅有可轉債，無普通公募債"
+        }
+      ]
+    },
+    "gpu_price": {
+      "title": "NVIDIA GPU 算力租賃價格",
+      "asof": "2026-12-14",
+      "updated_at": "2026-12-14T11:07:42+08:00",
+      "pdf": "reports/ai_market/gpu_price_report.pdf",
+      "highlights": [
+        "Ornn OCPI 實際成交指數：H100 SXM $2.58/hr（1W -12.84%、較 10/31 -14.0%），世代旗艦 B300 $10.57/hr。",
+        "H200 / B200 / B300 公開 API 僅提供即時價，本系統自建每日累積序列於 gpu_prices.json，缺漏日嚴格不插值。",
+        "Page 2 並列 GetDeploying 週報公開牌價（涵蓋 Crusoe / Nebius / Lambda 等雲商），與 Ornn 實際成交口徑分開呈現不混比。"
+      ],
+      "caveat": "口徑與延遲限制：Ornn OCPI 為實際成交加權指數（日更新），GetDeploying 為雲商公開牌價（週更新），兩者口徑不同僅並列對照。",
+      "columns": [
+        "GPU 型號",
+        "Ornn 成交價",
+        "1D",
+        "1W",
+        "MTD",
+        "較 10/31",
+        "公開牌價中位"
+      ],
+      "rows": [
+        {
+          "gpu": "H100 SXM",
+          "ornn_usd": 2.58,
+          "ornn_date": "2026-12-14",
+          "chg_1d": -14.57,
+          "chg_1w": -12.84,
+          "chg_mtd": -17.57,
+          "chg_oct31": -14.0,
+          "gd_median_usd": 4.1,
+          "gd_date": "2026-12-07"
+        },
+        {
+          "gpu": "H200",
+          "ornn_usd": 5.53,
+          "ornn_date": "2026-12-14",
+          "chg_1d": null,
+          "chg_1w": null,
+          "chg_mtd": null,
+          "chg_oct31": null,
+          "gd_median_usd": 4.67,
+          "gd_date": "2026-12-07"
+        },
+        {
+          "gpu": "B200",
+          "ornn_usd": 8.47,
+          "ornn_date": "2026-12-14",
+          "chg_1d": null,
+          "chg_1w": null,
+          "chg_mtd": null,
+          "chg_oct31": null,
+          "gd_median_usd": 8.16,
+          "gd_date": "2026-12-07"
+        },
+        {
+          "gpu": "B300",
+          "ornn_usd": 10.57,
+          "ornn_date": "2026-12-14",
+          "chg_1d": null,
+          "chg_1w": null,
+          "chg_mtd": null,
+          "chg_oct31": null,
+          "gd_median_usd": 9.5,
+          "gd_date": "2026-12-07"
+        }
+      ]
+    },
+    "bofa_bri": {
+      "title": "美銀泡沫風險指標（BofA BRI）",
+      "asof": "2026-10-29",
+      "updated_at": "2026-12-14T11:07:44+08:00",
+      "last_checked_at": "2026-12-14T11:07:44+08:00",
+      "pdf": "reports/ai_market/bofa_bri_report.pdf",
+      "highlights": [
+        "本次檢查狀態：首次建置向量 PDF（過去 7 天無新讀數）（檢查時間 2026-12-14T11:07）。",
+        "近期公開新聞／RSS 查無確切 BRI 數值讀數（僅有定性評論，依規範嚴格標註「查無」不補值）。",
+        "目前累積收錄 19 則美銀泡沫風險相關公開轉載報導，涵蓋 GEVI 與科技股泡沫風險討論。"
+      ],
+      "caveat": "口徑與延遲限制：BofA GEVI 原報告屬機構付費研報，本頁僅追蹤公開新聞／分析師轉載；每週一 09:00 條件檢查，無新報導不覆蓋舊 PDF。",
+      "columns": [
+        "日期",
+        "BRI 讀數",
+        "口徑分類",
+        "來源與標題"
+      ],
+      "rows": [
+        {
+          "date": "2026-10-29",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "The stock market is flashing a bubble warning seen prior to dot-com crash, Bank of America warns - Business Insider",
+          "source": "Business Insider",
+          "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPbkFha0NHVjRWNHRXdzJfMlFXMXFpbFcwb2VDX05wc09Rc3d5VS1pbXNvaDdDWk9hbWxxLWYyc3hqX2ZvcDh0eHB2NUUwNG9DeGR5NWlwS0lQb25ZRUtheW95Y3BaNXhPNTFCc3RWdWhiMHh1UEFxZko2RU8xeDBzY25MbVNSOTV6b2NKWHNxUmxrNlhUQjB3?oc=5"
+        },
+        {
+          "date": "2026-10-28",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "Wall Street's Safety Trade Has Caught the Fever: BofA Finds Bubble Risk Hiding in the Defensives - The Dark Side Of The Boom",
+          "source": "The Dark Side Of The Boom",
+          "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOTDFZRXVMREYwamhueWU5VmI4VFB4LTRmSm5STGozNGlEUnozZ0ljckpkc2dqSEpkS3lJSC1vZFBVTDVHSWo4T2oxd1F0RkdIbmdJSGxOZjF0aHRJQm1OMi1kVElXb0lXdnF0NGZjdmRiMjdXV3l2TDF2dnpkaEdNU1BqSWIzVnc?oc=5"
+        },
+        {
+          "date": "2026-10-28",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "“Safe havens are no longer safe, reminiscent of 1999”: Bank of America states that the bubble in US defensive sectors has quietly surpassed that of technology stocks. - 富途牛牛",
+          "source": "富途牛牛",
+          "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQT251bFhmT0lETGkybWhDZFN5elhRR0lQSkVLUUtrd2swbHR2YUJuTEFsUDhfVm43VXROby1SczcxZDkxNzhtVk5yd3pKN2RSUzVzZUdfSGdyM2s2cG9OX2FjaTNmY2FuOHdEMGMyWlJMM0w0SVNtZmlIemlxWEdFMU5IT2VnU3VFSWwtQXVTYXFLWGtnQmNDekFmcTcySlk?oc=5"
+        },
+        {
+          "date": "2026-10-15",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "Bank of America Warns AI Bubble Burst Could Trigger Simultaneous U.S. Stocks & Treasury Yields Decline – OpenAI Revenue Incident Serves as Early Preview - 36Kr",
+          "source": "36Kr",
+          "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1DeXFSVEk3RERPdVh4OVVKNzliRjBzQTdZdEhQMlNhcWhXMFV2NWVTRmNQcmJyYVBQRjRNb3gtemR1S0IyUEE1Z3pGaW5VZkhDeHI0?oc=5"
+        },
+        {
+          "date": "2026-10-07",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "Bank of America Says Tech Bubble Signals Are Clear, Recommends QQQ Call Options to Ride the Rally - finance.biggo.com",
+          "source": "finance.biggo.com",
+          "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1Qc0JxbDF5QUYxTk9qVm10Z2QxWU5SWENkdGlWdWNCOWQ3eUxrVm9xcXhneVpaMWNrb1pTdEpOTmNBMUJvZVhsMVVscTF1M25QQXgyOWtRRlpJUEtmWU5iaVNJNkl1TEU1Y2Y0bmY0TGdOQ0twV3c?oc=5"
+        },
+        {
+          "date": "2026-10-06",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "BofA Analysts See Tech Bubble Brewing, Advise Clients to Pile In - Bloomberg",
+          "source": "Bloomberg",
+          "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPZHNZQnB4Mk5Ybnp1OG53ZnRucEQtTWlYMnJJcFRKSVVvZlBqbldkTmZlZXdQSDVudXY1ck1SUUhoVWNoWm1VNjJ5X210Q1FUeE5OUXNtMmVuczBOcS15WVZNNmdpUVhHakxjQnZpOWJTQXZwME5tWE1ZZ05NVG9saUR3cV9oX0tVREtWWE81eVFNaV9UeDU2S1p3S2J0X3k5MHh4NGtHZHhicU10eHdKdzluWTM?oc=5"
+        }
+      ]
+    }
+  }
+}
