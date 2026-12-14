@@ -403,28 +403,19 @@ def main() -> int:
             })
         else:
             nd = news_store.get(comp) or {}
-            # A trusted mention without an exact bps value is still 查無:
-            # showing its date/source next to 查無 reads as a real quote.
-            trusted = is_trusted_source(nd.get("source") or "") and nd.get("value_bps") is not None
-            note = nd.get("note") or "查無"
-            if trusted and nd.get("date"):
-                try:
-                    age = (dt.date.today() - dt.date.fromisoformat(nd["date"])).days
-                except ValueError:
-                    age = 0
-                if age > 30 and "舊報價" not in note:
-                    note = f"{note}（{nd['date']} 舊報價，已逾 30 天，僅供參考）"
+            trusted = is_trusted_source(nd.get("source") or "")
+            val_bps = nd.get("value_bps") if trusted else None
             table_rows.append({
                 "company": comp,
                 "ticker": ticker,
-                "latest_bps": nd.get("value_bps") if trusted else None,
-                "date": (nd.get("date") or "查無") if trusted else "查無",
+                "latest_bps": val_bps,
+                "date": (nd.get("date") or "查無") if (trusted and val_bps is not None) else "查無",
                 "chg_1w_pct": None,
                 "chg_1m_pct": None,
                 "chg_3m_pct": None,
-                "source": (nd.get("source") or "查無") if trusted else "查無",
-                "url": (nd.get("url") or "") if trusted else "",
-                "note": note if trusted else "查無",
+                "source": (nd.get("source") or "查無") if (trusted and val_bps is not None) else "查無",
+                "url": (nd.get("url") or "") if (trusted and val_bps is not None) else "",
+                "note": nd.get("note") or "查無",
             })
 
     valid_inv = [r for r in table_rows if r["latest_bps"] is not None and "Investing.com" in r["source"]]
@@ -433,8 +424,7 @@ def main() -> int:
     low_str = f"{valid_inv_sorted[-1]['company']} {valid_inv_sorted[-1]['latest_bps']:.1f} bps" if valid_inv_sorted else "查無"
     cw_nd = news_store.get("CoreWeave") or {}
     cw_val = cw_nd.get("value_bps") if is_trusted_source(cw_nd.get("source") or "") else None
-    cw_date = cw_nd.get("date") or ""
-    cw_str = f"主流媒體揭露 CoreWeave 5Y CDS 約 {cw_val:.0f} bps（{cw_date} 報價，與 Investing.com 不同口徑，僅觀察方向）" if cw_val else "其餘 6 家無免費穩定日線 API，僅採信主流財經媒體白名單揭露數字（查無確切數字者標註「查無」）"
+    cw_str = f"主流媒體揭露 CoreWeave 5Y CDS 約 {cw_val:.0f} bps（與 Investing.com 不同口徑，僅觀察方向）" if cw_val else "其餘 6 家無免費穩定日線 API，僅採信主流財經媒體白名單揭露數字（查無確切數字者標註「查無」）"
 
     C.update_summary("cds", {
         "title": "美股 AI 公司 5 年期 CDS",

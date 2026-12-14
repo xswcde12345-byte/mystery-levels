@@ -15,7 +15,6 @@ import argparse
 import csv
 import io
 import json
-import os
 import sys
 import time
 import urllib.parse
@@ -114,18 +113,6 @@ def daterange(a: date, b: date):
 
 
 # ---------------- HTTP ----------------
-class UpstreamError(RuntimeError):
-    """Official exchange/data site unreachable (timeouts, disconnects, 5xx)."""
-
-
-def warn_upstream(err) -> int:
-    """Log a GitHub Actions warning and exit 0 so a flaky upstream does not email."""
-    msg = f"Official market data site unreachable; leaving published data unchanged. ({err})"
-    print(f"::warning::{msg}", flush=True)
-    log(msg)
-    return 0
-
-
 _last_http = 0.0
 
 
@@ -173,8 +160,6 @@ def warmup() -> None:
 
 
 def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, referer: str | None = None) -> bytes:
-    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
-        raise UpstreamError("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
     last = None
     for i in range(tries):
         if sleep:
@@ -192,12 +177,10 @@ def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, re
             last = e
             log(f"  retry {i+1}/{tries} GET {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise UpstreamError(f"GET failed {url}: {last}")
+    raise RuntimeError(f"GET failed {url}: {last}")
 
 
 def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: str | None = None) -> bytes:
-    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
-        raise UpstreamError("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
     last = None
     body = urllib.parse.urlencode(data).encode()
     for i in range(tries):
@@ -218,7 +201,7 @@ def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: 
             last = e
             log(f"  retry {i+1}/{tries} POST {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise UpstreamError(f"POST failed {url}: {last}")
+    raise RuntimeError(f"POST failed {url}: {last}")
 
 
 # ---------------- parsers / fetchers ----------------
@@ -353,7 +336,7 @@ def _fetch_twse_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None  # holiday / not published
     if last_err and body is None:
-        raise UpstreamError(f"TWSE unreachable for {iso(d)}: {last_err}")
+        raise RuntimeError(f"TWSE unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -577,7 +560,7 @@ def _fetch_tpex_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None
     if last_err:
-        raise UpstreamError(f"TPEX unreachable for {iso(d)}: {last_err}")
+        raise RuntimeError(f"TPEX unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -905,6 +888,11 @@ def center_bands(h, l, c):
     return r2(ctr), r2(upper), r2(lower)
 
 
+def q_value(h, l, c) -> float:
+    H, L, C = D(h), D(l), D(c)
+    return r2((13 * H + 13 * L + 10 * C) / 36)
+
+
 def middle_value(h, l, c, amount, volume, has_vwap: bool) -> float:
     q = (13 * D(h) + 13 * D(l) + 10 * D(c)) / 36
     if has_vwap and amount and volume and volume != 0:
@@ -937,32 +925,14 @@ POS_LABEL = {
 }
 
 
-def post_split_window(bars: list[dict]) -> list[dict]:
-    """Drop bars from before a split / reverse-split discontinuity.
-
-    A close-to-close jump beyond ±30% cannot be a normal TWSE/TPEx session
-    (10% price limit), so it marks a split (e.g. 0053 in 2026-12, ~215 → ~25).
-    Week/month extremes must not mix pre-split prices with post-split ones,
-    otherwise 週守/月守 land on the old price scale. Only the bars after the
-    last discontinuity are kept; no split factor is guessed.
-    """
-    bars = sorted(bars, key=lambda b: b["date"])
-    start = 0
-    for i in range(1, len(bars)):
-        prev, cur = bars[i - 1].get("close"), bars[i].get("close")
-        if prev and cur and not (0.7 <= cur / prev <= 1.43):
-            start = i
-    return bars[start:]
-
-
 def compute_one(last: dict, history: list[dict], asof: date, use_vwap: bool) -> dict:
     h, l, c = last["high"], last["low"], last["close"]
     _, upper, lower = center_bands(h, l, c)
     middle = middle_value(h, l, c, last.get("amount"), last.get("volume"), use_vwap)
     mon, fri = week_monday(asof), asof
     ms = month_start(asof)
-    week = post_split_window([b for b in history if mon <= b["date"] <= fri])
-    month = post_split_window([b for b in history if ms <= b["date"] <= asof])
+    week = [b for b in history if mon <= b["date"] <= fri]
+    month = [b for b in history if ms <= b["date"] <= asof]
     if not week:
         week = [last]
     if not month:
@@ -1230,23 +1200,8 @@ def slim_row(r: dict) -> dict:
     return o
 
 
-def payload_missing(stocks: list[dict], indices: list[dict]) -> list[str]:
-    """Parts of a complete close payload that are absent (upstream not yet out)."""
-    missing = []
-    if not any(r["market"] == "TPEX" for r in stocks):
-        missing.append("TPEX")
-    syms = {r["symbol"] for r in indices}
-    for sym in ("TAIEX", "TX", "TXF", "OTC"):
-        if sym not in syms:
-            missing.append(sym)
-    return missing
-
-
 def build_payload(asof: date, stocks: list[dict], indices: list[dict], ver: dict) -> dict:
-    missing = payload_missing(stocks, indices)
     return {
-        "complete": not missing,
-        "missing": missing,
         "date": iso(asof),
         "generated_at": datetime.now(TAIPEI).isoformat(timespec="seconds"),
         "timezone": "Asia/Taipei",
@@ -1427,16 +1382,6 @@ def main(argv=None) -> int:
         out = (Path.cwd() / out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    if os.environ.get("MYSTERY_UPSTREAM_FAIL"):
-        return warn_upstream("MYSTERY_UPSTREAM_FAIL is set (simulated upstream outage)")
-
-    try:
-        return _run(args, use_cache, out)
-    except UpstreamError as e:
-        return warn_upstream(e)
-
-
-def _run(args, use_cache: bool, out: Path) -> int:
     warmup()
 
     # Day files (TWSE/TPEx/tick) are immutable once published and are kept in
@@ -1500,6 +1445,15 @@ def _run(args, use_cache: bool, out: Path) -> int:
             if c.get("ok") is False:
                 log(f"  {c}")
 
+    # 完整性護欄：防止上櫃（TPEx）或台指期（TX）尚未公布時發布半套資料
+    tpex_cnt = sum(1 for r in stocks if r.get("market") == "TPEX")
+    has_tx = any(r.get("symbol") == "TX" for r in indices)
+    if tpex_cnt < 500 or not has_tx:
+        log(f"incomplete session data for {iso(asof)} (TWSE+TPEX={len(stocks)}, TPEX={tpex_cnt}, has_TX={has_tx}); skip publishing partial data")
+        return 0
+
+    if write_day_file(asof, stocks, indices):
+        log(f"wrote {DAYS_DIR.name}/{iso(asof)}.json (chart history)")
     payload = build_payload(asof, stocks, indices, ver)
     existing = None
     if out.exists():
@@ -1507,36 +1461,9 @@ def _run(args, use_cache: bool, out: Path) -> int:
             existing = json.loads(out.read_text(encoding="utf-8"))
         except Exception:
             existing = None
-    # Never regress a same-day payload: an early run may publish TWSE-only
-    # data before TPEx/TAIFEX are out, but a later flaky run must not replace
-    # a more complete same-day file (or its day file) with a thinner one.
-    if existing and existing.get("date") == payload["date"]:
-        def _score(p: dict) -> tuple:
-            miss = p.get("missing")
-            if miss is None:  # payload from before complete/missing existed
-                miss = payload_missing(p.get("stocks") or [], p.get("indices") or [])
-            return (-len(miss), (p.get("counts") or {}).get("stocks") or 0)
-        if _score(existing) > _score(payload):
-            log(f"keeping existing {out}: same date but more complete "
-                f"(existing missing={existing.get('missing')}, new missing={payload['missing']})")
-            return 0
-    if write_day_file(asof, stocks, indices):
-        log(f"wrote {DAYS_DIR.name}/{iso(asof)}.json (chart history)")
     if payload_equal(existing, payload):
-        # 若既有檔是在 19:00 前產生、而現在已過 19:00 覆核確認無異動，仍更新一次 generated_at，
-        # 避免 should_run.py 因小時 < 19 在 19:07–22:37 反覆空轉。
-        need_stamp = False
-        try:
-            now_tw = dt.datetime.now(ZoneInfo("Asia/Taipei"))
-            prev_gen = dt.datetime.fromisoformat((existing or {}).get("generated_at") or "")
-            if now_tw.hour >= 19 and prev_gen.astimezone(ZoneInfo("Asia/Taipei")).hour < 19:
-                need_stamp = True
-        except Exception:
-            pass
-        if not need_stamp:
-            log(f"unchanged vs {out} (date {payload['date']}); not rewritten")
-            return 0
-        log(f"unchanged vs {out} (date {payload['date']}); updating post-19:00 timestamp")
+        log(f"unchanged vs {out} (date {payload['date']}); not rewritten")
+        return 0
     out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"wrote {out} ({out.stat().st_size} bytes, {payload['counts']['stocks']} stocks)")
     return 0 if (ver.get("all_zero_error") or ver.get("skipped") or ver.get("checked") == 0) else 1
