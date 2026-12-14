@@ -1,17 +1,17 @@
 {
-  "updated_at": "2026-12-14T11:10:46+08:00",
+  "updated_at": "2026-12-14T11:57:20+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
       "asof": "2026-12-10",
-      "updated_at": "2026-12-14T11:10:32+08:00",
+      "updated_at": "2026-12-14T11:56:46+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "highlights": [
         "Investing.com 6 檔穩定標的最新高點為 Oracle 380.5 bps、SpaceX 277.0 bps，最低為 Microsoft 47.4 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
-        "公開新聞揭露 CoreWeave 5Y CDS 約 1314 bps（與 Investing.com 不同口徑，僅觀察方向）",
+        "主流媒體揭露 CoreWeave 5Y CDS 約 1000 bps（與 Investing.com 不同口徑，僅觀察方向）",
         "已嚴格排除凍結的 GOOG5YUSAX 與空白的 AVGE5YUSAX，Super Micro 等無公開 CDS 報價者一律標註「查無」。"
       ],
-      "caveat": "口徑與延遲限制：Investing.com 日線通常落後美股收盤 1–2 個交易日；Page 2 跨來源新聞報價不可與 Investing.com 直接硬比。",
+      "caveat": "口徑與延遲限制：Investing.com 日線通常落後美股收盤 1–2 個交易日；Page 2 跨來源媒體報價不可與 Investing.com 直接硬比。",
       "columns": [
         "公司",
         "最新 CDS (bps)",
@@ -25,14 +25,14 @@
         {
           "company": "CoreWeave",
           "ticker": "CRWV",
-          "latest_bps": 1314.0,
-          "date": "2026-12-07",
+          "latest_bps": 1000.0,
+          "date": "2026-10-15",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "scanx.trade",
-          "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPc3ZwNEplelF5SXd4V0NyWEFxS3VBWWZzN1pIMS0zcFhmNHRlSTJ3UFR0WldqT1pWUU1peWc2bzZ1NV91d3V6ZVVXOEYzWHVfeUU5emZBQlpXZnNWYnZkN0JzY3VuNHpabFVGWTJia1NQWnNsZ2dxWk5oLTBvWDd4NWRDek1ZdlIyZFJ0eXdPaGFXaXlSaUlqUnA3ZFVZLWMtZDd2dTlEd1F1QU93OEVqUzMySGtWeDg?oc=5",
-          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "source": "Startup Fortune",
+          "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxObWtPbXRldmh0SnB0MmRrZDR1QnpNdldBeENMNVdqMmV5NFRuNF91U2F4U3ZSUXhJdHBGQ0NKLWNqeHpHdmZ4R0YzZm5GYXBXWHk5c0JOMmFTY19PYVBuMUpsY2o4eXdmdXpMWjhxdVhhMjJqWC05MjRCbVIydkNGYU0wcjktR3R3eF9TcE1aRDNPUnhtSUtCRmRCbTZldldmV0ZudjBB?oc=5",
+          "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
         },
         {
           "company": "Oracle",
@@ -81,50 +81,50 @@
         {
           "company": "NVIDIA",
           "ticker": "NVDA",
-          "latest_bps": 139.0,
-          "date": "2026-11-08",
+          "latest_bps": null,
+          "date": "2026-07-28",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "FourWeekMBA",
-          "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNQl9IMVRNUUxaUWtaOUVvVGdvMjJ5VE1fc3ZfOVREaEc0N0d4eFg2clhuZ3llUUhDdV96M3FnYWdLSHd1cUM1YVh2YlNENWpBd3JDa21kTmoyb1J0NkpHZEg1N2tqdW1wVldRUXVKVS1CU3V4aFc1dGRoYm9qdkpaMlpsZ3hSVjdZU2NF?oc=5",
-          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "source": "Yahoo Finance",
+          "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
+          "note": "主流媒體僅定性提及，查無確切 bps 報價"
         },
         {
           "company": "Broadcom",
           "ticker": "AVGO",
-          "latest_bps": 122.0,
-          "date": "2026-08-21",
+          "latest_bps": null,
+          "date": "查無",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "Crypto Briefing",
-          "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5ZR1VsME5kMmZobkYwMXdFbFY4aFFGclRrMEViVUQ5cklFNTZ4UWRsdzVGcHp4ZDRfTDZlaWdCdjdEMUJVME51eVd2QTR3c3JHQmt5blluMXVmR214N1NqeER4aGZjblFf?oc=5",
-          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "source": "查無",
+          "url": "",
+          "note": "查無權威公開報價"
         },
         {
           "company": "Meta",
           "ticker": "META",
-          "latest_bps": 114.8,
-          "date": "2026-10-22",
+          "latest_bps": null,
+          "date": "查無",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "shattered.io",
-          "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFB6VUpQc0hRV3lHQzhoZXN5UFg4RjZDU1lDc1pQU0NQdElUdnQ4eHlqbEdkZEZiZmpmSmt6SVMzRVZTUWF6SV93WnVkd1JGVzBRT2NvRGZ6cmpTTGpyMEVnZVRBTFp5dktDcXJkdUxNOWpPS181Q2lVZ0pFdw?oc=5",
-          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "source": "查無",
+          "url": "",
+          "note": "查無權威公開報價"
         },
         {
           "company": "Alphabet",
           "ticker": "GOOGL",
-          "latest_bps": 69.0,
-          "date": "2026-07-27",
+          "latest_bps": null,
+          "date": "查無",
           "chg_1w_pct": null,
           "chg_1m_pct": null,
           "chg_3m_pct": null,
-          "source": "Crypto Briefing",
-          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9xc2VkSThJRTB5ZjJtYzZMVWt2RldPY0I2UmJpd2k0XzZtc3E3NW1DZUJxMlhKVEgtS3RQMTI4alJWdEplTVVuZk4yU3BCNC1aNzZqUzY4MXF6cS1lRFAtR2hUTnZVcS1pYlBXMnV3?oc=5",
-          "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+          "source": "查無",
+          "url": "",
+          "note": "查無權威公開報價"
         },
         {
           "company": "Amazon",
@@ -158,14 +158,14 @@
           "chg_3m_pct": null,
           "source": "查無",
           "url": "",
-          "note": "查無公開報價"
+          "note": "查無權威公開報價"
         }
       ]
     },
     "credit_spread": {
       "title": "美股 AI 公司債信用利差",
       "asof": "2026-12-10",
-      "updated_at": "2026-12-14T11:10:40+08:00",
+      "updated_at": "2026-12-14T11:57:16+08:00",
       "pdf": "reports/ai_market/credit_spread_report.pdf",
       "highlights": [
         "總經基準：FRED 美國 IG OAS 為 97 bps、HY OAS 為 376 bps、10 年期美債殖利率 4.93%。",
@@ -319,7 +319,7 @@
     "gpu_price": {
       "title": "NVIDIA GPU 算力租賃價格",
       "asof": "2026-12-14",
-      "updated_at": "2026-12-14T11:10:42+08:00",
+      "updated_at": "2026-12-14T11:57:18+08:00",
       "pdf": "reports/ai_market/gpu_price_report.pdf",
       "highlights": [
         "Ornn OCPI 實際成交指數：H100 SXM $2.58/hr（1W -12.84%、較 10/31 -14.0%），世代旗艦 B300 $10.57/hr。",
@@ -386,11 +386,11 @@
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
       "asof": "2026-10-29",
-      "updated_at": "2026-12-14T11:10:44+08:00",
-      "last_checked_at": "2026-12-14T11:10:44+08:00",
+      "updated_at": "2026-12-14T11:57:19+08:00",
+      "last_checked_at": "2026-12-14T11:57:19+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "highlights": [
-        "本次檢查狀態：過去 7 天無新更新，保留既有 PDF 不覆蓋（檢查時間 2026-12-14T11:10）。",
+        "本次檢查狀態：過去 7 天無新更新，保留既有 PDF 不覆蓋（檢查時間 2026-12-14T11:57）。",
         "近期公開新聞／RSS 查無確切 BRI 數值讀數（僅有定性評論，依規範嚴格標註「查無」不補值）。",
         "目前累積收錄 20 則美銀泡沫風險相關公開轉載報導，涵蓋 GEVI 與科技股泡沫風險討論。"
       ],

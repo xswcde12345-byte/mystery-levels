@@ -833,57 +833,57 @@
   "news": {
     "CoreWeave": {
       "company": "CoreWeave",
-      "value_bps": 1314.0,
-      "date": "2026-12-07",
-      "title": "CoreWeave CDS hit 1,314 bps as 4.8% borrowing gap widens vs Amazon - scanx.trade",
-      "source": "scanx.trade",
-      "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPc3ZwNEplelF5SXd4V0NyWEFxS3VBWWZzN1pIMS0zcFhmNHRlSTJ3UFR0WldqT1pWUU1peWc2bzZ1NV91d3V6ZVVXOEYzWHVfeUU5emZBQlpXZnNWYnZkN0JzY3VuNHpabFVGWTJia1NQWnNsZ2dxWk5oLTBvWDd4NWRDek1ZdlIyZFJ0eXdPaGFXaXlSaUlqUnA3ZFVZLWMtZDd2dTlEd1F1QU93OEVqUzMySGtWeDg?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": 1000.0,
+      "date": "2026-10-15",
+      "title": "CoreWeave default odds hit 60 percent as credit swaps top 1,000 basis points - Startup Fortune",
+      "source": "Startup Fortune",
+      "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxObWtPbXRldmh0SnB0MmRrZDR1QnpNdldBeENMNVdqMmV5NFRuNF91U2F4U3ZSUXhJdHBGQ0NKLWNqeHpHdmZ4R0YzZm5GYXBXWHk5c0JOMmFTY19PYVBuMUpsY2o4eXdmdXpMWjhxdVhhMjJqWC05MjRCbVIydkNGYU0wcjktR3R3eF9TcE1aRDNPUnhtSUtCRmRCbTZldldmV0ZudjBB?oc=5",
+      "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
     },
     "Oracle": {
       "company": "Oracle",
-      "value_bps": 384.9,
-      "date": "2026-12-05",
-      "title": "Oracle's Five-Year CDS Widens to a Record High of 384.87 bps as 2031 Bond Yield Hits 8.47% on OpenAI Concerns - Kotak Neo",
-      "source": "Kotak Neo",
-      "url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxPbUhtbXFBVW8xUF9tTU9XaUVFUWV4U2t1b1Rld1NnUGV1QWppLTlaYkR5ZVFmcl9fU0VOdnBDSkhrcHJCNU80MVd1b1E5Wm9uTVdqMUhrN1UyTk5oTHpubDJZc0xhSGVtQlM1cjlYeXpWeWZreUJfR1cwejIzR0gwRW9rMWxtVVdUM2YxRXVBV2p6Qi1VeEpLM1lYV280R19mT19wNG4xeXpWSGNMOElyUVFLRFJtbTdzN1A2Yzgtb2NmS0pIX2pJS1hlUW5tMGJkcGJEUENiWDVFQU9vSEZRNmZBTV9YVjViNXJaUU00Q2RjUEE?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": 200.0,
+      "date": "2026-07-29",
+      "title": "Oracle Stock Drops 2.3% as Default Insurance Hits 200 Basis Points - Yahoo Finance",
+      "source": "Yahoo Finance",
+      "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxNV0g1SklaV1BqdmU4eFJlRXhkRXB2LTNQcWJTZjBZRkM2OHB6ek1USnVsNnBvQmVoRnJ2OUhpOERLWjR0M2RaRmpMb1haV2lvOEFxRVFxUGlPSEhCdGFzWU91WEs1NDA3aW9RUVcxd0xZcnJlMngzRXVKNjhuRGhKcU9pa29QUkI3bFVmM0FCOU0?oc=5",
+      "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
     },
     "Broadcom": {
       "company": "Broadcom",
-      "value_bps": 122.0,
-      "date": "2026-08-21",
-      "title": "Broadcom CDS surges to record 122 basis points amid massive off-balance-sheet AI chip debt deal - Crypto Briefing",
-      "source": "Crypto Briefing",
-      "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5ZR1VsME5kMmZobkYwMXdFbFY4aFFGclRrMEViVUQ5cklFNTZ4UWRsdzVGcHp4ZDRfTDZlaWdCdjdEMUJVME51eVd2QTR3c3JHQmt5blluMXVmR214N1NqeER4aGZjblFf?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": null,
+      "date": null,
+      "title": null,
+      "source": null,
+      "url": null,
+      "note": "查無權威公開報價"
     },
     "NVIDIA": {
       "company": "NVIDIA",
-      "value_bps": 139.0,
-      "date": "2026-11-08",
-      "title": "Nvidia CDS Up 76% to 139bp, Priced Like a Double-B Credit - FourWeekMBA",
-      "source": "FourWeekMBA",
-      "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNQl9IMVRNUUxaUWtaOUVvVGdvMjJ5VE1fc3ZfOVREaEc0N0d4eFg2clhuZ3llUUhDdV96M3FnYWdLSHd1cUM1YVh2YlNENWpBd3JDa21kTmoyb1J0NkpHZEg1N2tqdW1wVldRUXVKVS1CU3V4aFc1dGRoYm9qdkpaMlpsZ3hSVjdZU2NF?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": null,
+      "date": "2026-07-28",
+      "title": "Nvidia’s rising CDS the talk of Wall Street amid circular financing fears - Yahoo Finance",
+      "source": "Yahoo Finance",
+      "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
+      "note": "主流媒體僅定性提及，查無確切 bps 報價"
     },
     "Meta": {
       "company": "Meta",
-      "value_bps": 114.8,
-      "date": "2026-10-22",
-      "title": "Meta Credit Risk Hits Record 114.79 bps on AI Plan [2026] - shattered.io",
-      "source": "shattered.io",
-      "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFB6VUpQc0hRV3lHQzhoZXN5UFg4RjZDU1lDc1pQU0NQdElUdnQ4eHlqbEdkZEZiZmpmSmt6SVMzRVZTUWF6SV93WnVkd1JGVzBRT2NvRGZ6cmpTTGpyMEVnZVRBTFp5dktDcXJkdUxNOWpPS181Q2lVZ0pFdw?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": null,
+      "date": null,
+      "title": null,
+      "source": null,
+      "url": null,
+      "note": "查無權威公開報價"
     },
     "Alphabet": {
       "company": "Alphabet",
-      "value_bps": 69.0,
-      "date": "2026-07-27",
-      "title": "Nvidia’s credit risk now exceeds Google’s as CDS spreads widen to 69 basis points - Crypto Briefing",
-      "source": "Crypto Briefing",
-      "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9xc2VkSThJRTB5ZjJtYzZMVWt2RldPY0I2UmJpd2k0XzZtc3E3NW1DZUJxMlhKVEgtS3RQMTI4alJWdEplTVVuZk4yU3BCNC1aNzZqUzY4MXF6cS1lRFAtR2hUTnZVcS1pYlBXMnV3?oc=5",
-      "note": "新聞揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）"
+      "value_bps": null,
+      "date": null,
+      "title": null,
+      "source": null,
+      "url": null,
+      "note": "查無權威公開報價"
     },
     "Super Micro": {
       "company": "Super Micro",
@@ -892,8 +892,8 @@
       "title": null,
       "source": null,
       "url": null,
-      "note": "查無公開報價"
+      "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-14T11:10:32+08:00"
+  "updated_at": "2026-12-14T11:56:46+08:00"
 }
