@@ -153,7 +153,7 @@
 (function () {
   'use strict';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmtPct = (v) => v == null ? '<span class="na">查無</span>' : `<span class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%</span>`;
+  const fmtPct = (v, emptyLabel = '查無') => v == null ? `<span class="na">${esc(emptyLabel)}</span>` : `<span class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%</span>`;
   const fmtNum = (v, d = 1, unit = '') => v == null ? '<span class="na">查無</span>' : `${Number(v).toFixed(d)}${unit}`;
 
   function renderCdsTable(rows) {
@@ -161,13 +161,15 @@
     const body = rows.map((r) => {
       const srcHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : `<span class="na">${esc(r.source || '查無')}</span>`;
       const valHtml = r.latest_bps == null ? '<span class="na">查無</span>' : `<b>${Number(r.latest_bps).toFixed(1)}</b>`;
+      const isDaily = (r.source || '').startsWith('Investing.com');
+      const dash = isDaily ? '查無' : '—';
       return `<tr>
         <td><span class="code">${esc(r.company)}</span><span class="tk">${esc(r.ticker)}</span></td>
         <td>${valHtml}</td>
         <td>${esc(r.date || '查無')}</td>
-        <td>${fmtPct(r.chg_1w_pct)}</td>
-        <td>${fmtPct(r.chg_1m_pct)}</td>
-        <td>${fmtPct(r.chg_3m_pct)}</td>
+        <td>${fmtPct(r.chg_1w_pct, dash)}</td>
+        <td>${fmtPct(r.chg_1m_pct, dash)}</td>
+        <td>${fmtPct(r.chg_3m_pct, dash)}</td>
         <td class="left">${srcHtml}</td>
       </tr>`;
     }).join('');
@@ -203,10 +205,10 @@
     const body = rows.map((r) => `<tr>
       <td><span class="code">${esc(r.gpu)}</span></td>
       <td>${r.ornn_usd == null ? '<span class="na">查無</span>' : `<b>$${Number(r.ornn_usd).toFixed(2)}/hr</b>`}</td>
-      <td>${fmtPct(r.chg_1d)}</td>
-      <td>${fmtPct(r.chg_1w)}</td>
-      <td>${fmtPct(r.chg_mtd)}</td>
-      <td>${fmtPct(r.chg_oct31)}</td>
+      <td>${fmtPct(r.chg_1d, '累積中')}</td>
+      <td>${fmtPct(r.chg_1w, '累積中')}</td>
+      <td>${fmtPct(r.chg_mtd, '累積中')}</td>
+      <td>${fmtPct(r.chg_oct31, '累積中')}</td>
       <td>${r.gd_median_usd == null ? '<span class="na">查無</span>' : `$${Number(r.gd_median_usd).toFixed(2)}/hr <span class="na">(${esc(r.gd_date)})</span>`}</td>
     </tr>`).join('');
     return `<div class="tbl"><table>

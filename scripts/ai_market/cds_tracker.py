@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
 import os
 import re
@@ -137,6 +138,12 @@ def parse_bps_from_text(text: str, lo: float, hi: float) -> float | None:
     return None
 
 
+def strip_html(raw: str) -> str:
+    txt = html.unescape(raw or "")
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    return re.sub(r"\s+", " ", txt).strip()
+
+
 def fetch_news_cds(company: str, query: str, lo: float, hi: float) -> dict:
     url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=en-US&gl=US&ceid=US:en"
     try:
@@ -148,6 +155,7 @@ def fetch_news_cds(company: str, query: str, lo: float, hi: float) -> dict:
     items = []
     for it in root.findall(".//item")[:35]:
         title = (it.findtext("title") or "").strip()
+        desc = strip_html(it.findtext("description") or "")
         link = (it.findtext("link") or "").strip()
         pub = (it.findtext("pubDate") or "").strip()
         src = (it.findtext("source") or "").strip()
@@ -158,13 +166,15 @@ def fetch_news_cds(company: str, query: str, lo: float, hi: float) -> dict:
             d_str = pdt.strftime("%Y-%m-%d")
         except Exception:
             d_str = ""
-        items.append((d_str, title, src, link))
+        items.append((d_str, title, desc, src, link))
 
     items.sort(key=lambda x: x[0], reverse=True)
-    for d_str, title, src, link in items:
-        if company.lower().split()[0] not in title.lower() and not (company == "Alphabet" and "google" in title.lower()):
+    for d_str, title, desc, src, link in items:
+        combined = f"{title} {desc}"
+        low_c = combined.lower()
+        if company.lower().split()[0] not in low_c and not (company == "Alphabet" and "google" in low_c):
             continue
-        val = parse_bps_from_text(title, lo, hi)
+        val = parse_bps_from_text(combined, lo, hi)
         if val is not None:
             return {
                 "company": company,
@@ -175,7 +185,7 @@ def fetch_news_cds(company: str, query: str, lo: float, hi: float) -> dict:
                 "url": link,
                 "note": "主流財經媒體揭露值（僅觀察方向，不與 Investing.com 跨口徑硬比）",
             }
-    for d_str, title, src, link in items:
+    for d_str, title, desc, src, link in items:
         if company.lower().split()[0] in title.lower() and "cds" in title.lower():
             return {
                 "company": company,
@@ -358,7 +368,11 @@ def main() -> int:
     for comp, query, lo, hi in NEWS_TARGETS:
         res = fetch_news_cds(comp, query, lo, hi)
         prev = news_store.get(comp) or {}
-        if res.get("value_bps") is not None or not (prev.get("value_bps") and is_trusted_source(prev.get("source") or "")):
+        prev_valid = prev.get("value_bps") is not None and is_trusted_source(prev.get("source") or "")
+        if res.get("value_bps") is not None:
+            if not prev_valid or (res.get("date") or "") >= (prev.get("date") or ""):
+                news_store[comp] = res
+        elif not prev_valid:
             news_store[comp] = res
         print(f"  {comp:<12}: bps={news_store[comp].get('value_bps')} src={news_store[comp].get('source')} date={news_store[comp].get('date')}", flush=True)
 
