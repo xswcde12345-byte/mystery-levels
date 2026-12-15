@@ -99,8 +99,23 @@ def fetch_fred(sid: str, years: int | None = None) -> dict:
     return {"d": d, "v": v}
 
 
+def _fetch_index_closes(symbol: str, start_date: str) -> dict[str, float]:
+    import yfinance as yf
+
+    def go():
+        df = yf.Ticker(symbol).history(start=start_date, interval="1d", auto_adjust=False)
+        if df is None or df.empty:
+            raise ValueError("empty history")
+        out = {ts.date().isoformat(): round(float(c), 1) for ts, c in df["Close"].items() if c is not None and c == c and c > 0}
+        if len(out) < 500:
+            raise ValueError(f"{symbol}: only {len(out)} closes")
+        return out
+
+    return retry(go, tries=3, wait=3)
+
+
 def update_yield_inversion() -> None:
-    """抓取 FRED T10Y2Y 與 T10Y3M 完整歷史並輸出靜態 JSON（data/yield_inversion.json）。"""
+    """抓取 FRED T10Y2Y／T10Y3M 與美股 ^GSPC／^IXIC 完整歷史，對齊輸出 data/yield_inversion.json。"""
     try:
         old = json.loads(INVERSION_OUT.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -111,12 +126,16 @@ def update_yield_inversion() -> None:
         "T10Y2Y": {d: v for d, v in zip(old_d, old.get("y2") or []) if v is not None},
         "T10Y3M": {d: v for d, v in zip(old_d, old.get("y3m") or []) if v is not None},
     }
+    eq_maps = {
+        "spx": {d: v for d, v in zip(old_d, old.get("spx") or []) if v is not None},
+        "ixic": {d: v for d, v in zip(old_d, old.get("ixic") or []) if v is not None},
+    }
     ok = 0
     for sid in ("T10Y2Y", "T10Y3M"):
         try:
             ser = fetch_fred(sid, None)
             maps[sid] = {d: round(v, 2) for d, v in zip(ser["d"], ser["v"])}
-            print(f"FRED FULL {sid}: {len(ser['d'])} obs, {ser['d'][0]}..{ser['d'][-1]} = {ser['v'][-1]}")
+            print(f"FRED FULL {sid}: {len(ser['d'])} obs, {ser['d'][0]}..{ser['d'][-1]} = {round(ser['v'][-1], 2)}")
             ok += 1
         except Exception as e:  # noqa: BLE001
             warn(f"FRED full {sid} fetch failed, keeping old data: {e}")
@@ -129,8 +148,19 @@ def update_yield_inversion() -> None:
     if not all_dates:
         return
 
+    for key, sym in (("spx", "^GSPC"), ("ixic", "^IXIC")):
+        try:
+            got = _fetch_index_closes(sym, all_dates[0])
+            eq_maps[key] = got
+            ld = max(got)
+            print(f"INDEX FULL {sym}: {len(got)} obs, {min(got)}..{ld} = {got[ld]}")
+        except Exception as e:  # noqa: BLE001
+            warn(f"INDEX {sym} fetch failed, keeping old data: {e}")
+
     y2 = [maps["T10Y2Y"].get(d) for d in all_dates]
     y3m = [maps["T10Y3M"].get(d) for d in all_dates]
+    spx = [eq_maps["spx"].get(d) for d in all_dates]
+    ixic = [eq_maps["ixic"].get(d) for d in all_dates]
 
     def _latest(m: dict[str, float]) -> dict | None:
         if not m:
@@ -143,6 +173,8 @@ def update_yield_inversion() -> None:
         "d": all_dates,
         "y2": y2,
         "y3m": y3m,
+        "spx": spx,
+        "ixic": ixic,
     }
     body_new = json.dumps(new, sort_keys=True)
     body_old = json.dumps({k: v for k, v in old.items() if k != "generated_at"}, sort_keys=True) if old else ""

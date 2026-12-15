@@ -108,11 +108,16 @@
     .inv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
     .inv-rng { display: flex; flex-wrap: wrap; gap: 6px; }
     .inv-rng button { font-size: .84rem; padding: 4px 12px; }
+    .inv-subhead { font-size: .82rem; font-weight: 650; color: var(--muted); padding: 2px 4px 4px; }
+    .inv-divider { border-top: 1px dashed var(--line); margin: 8px 0 6px; }
+    .inv-chart-eq { width: 100%; height: 230px; }
+    .inv-chart-sp { width: 100%; height: 280px; }
     .inv-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
     .inv-guide-item { padding: 13px 14px; }
     .inv-guide-item h3 { font-size: .95rem; font-weight: 700; margin: 0 0 5px; color: var(--ink); }
     .inv-guide-item p { margin: 0; font-size: .88rem; line-height: 1.65; color: var(--ink-soft); }
     @media (max-width: 760px) { .inv-guide { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .inv-chart-eq { height: 210px; } .inv-chart-sp { height: 250px; } }
     @media (max-width: 480px) { .inv-kpi-val { font-size: 1.55rem; } .inv-rng button { padding: 6px 11px; font-size: .82rem; } }
     @media (prefers-color-scheme: dark) {
       .banner { background: #7a2a12; border-color: #ff6b3d; color: #ffe6dc; }
@@ -216,11 +221,15 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3" id="inv-cards"></div>
 
       <div class="inv-bar">
-        <span class="meta" style="font-size:.84rem">紅底＝倒掛警戒區（&lt; 0%）｜灰底＝美國官方經濟衰退期</span>
+        <span class="meta" style="font-size:.84rem">紅底＝倒掛區｜灰底＝美國官方衰退期</span>
         <div class="rng inv-rng" id="inv-rng" role="group" aria-label="利差圖表時間區間"></div>
       </div>
-      <div class="chart-box mt-2 p-2 sm:p-3">
-        <div id="c-inv" class="chart" role="img" aria-label="美債 10Y-2Y 與 10Y-3M 殖利率利差歷史曲線圖"></div>
+      <div class="chart-box mt-2 p-2 sm:p-3" id="inv-chart-wrap">
+        <div class="inv-subhead" id="inv-eq-head">美股走勢對照（區間起點＝100）</div>
+        <div id="c-inv-eq" class="inv-chart-eq" role="img" aria-label="標普 500 與納斯達克歷史走勢對照圖"></div>
+        <div class="inv-divider" id="inv-eq-div"></div>
+        <div class="inv-subhead">美債長短利差（紅虛線＝0.00% 倒掛警戒線）</div>
+        <div id="c-inv" class="inv-chart-sp" role="img" aria-label="美債 10Y-2Y 與 10Y-3M 殖利率利差歷史曲線圖"></div>
       </div>
 
       <div class="inv-guide">
@@ -602,11 +611,13 @@
     });
 
     if (!INV || !INV.d || !INV.d.length) {
+      $("inv-eq-head").hidden = true; $("c-inv-eq").hidden = true; $("inv-eq-div").hidden = true;
+      if (charts["c-inv-eq"]) { echarts.disconnect("inv-sync"); charts["c-inv-eq"].dispose(); delete charts["c-inv-eq"]; }
       $("c-inv").innerHTML = '<p class="err p-3">暫無倒掛利差資料</p>';
       return;
     }
-    $("c-inv").parentNode.hidden = false;
-    var allD = INV.d, all2 = INV.y2 || [], all3 = INV.y3m || [];
+    $("inv-chart-wrap").hidden = false;
+    var allD = INV.d, all2 = INV.y2 || [], all3 = INV.y3m || [], allSpx = INV.spx || [], allIxic = INV.ixic || [];
     var cfg = INV_RANGES.filter(function (r) { return r.v === invState.rng; })[0] || INV_RANGES[3];
     var i0 = 0;
     if (cfg.y > 0) {
@@ -615,6 +626,17 @@
       while (i0 < allD.length - 1 && allD[i0] < cut) i0++;
     }
     var xs = allD.slice(i0), s2 = all2.slice(i0), s3 = all3.slice(i0);
+    var rSpx = allSpx.slice(i0), rIxic = allIxic.slice(i0);
+
+    function normIndex(arr) {
+      var base = null;
+      for (var i = 0; i < arr.length; i++) { if (arr[i] != null && arr[i] > 0) { base = arr[i]; break; } }
+      if (!base) return { base: null, data: arr.map(function () { return null; }) };
+      return { base: base, data: arr.map(function (v) { return v != null && v > 0 ? Math.round(v / base * 10000) / 100 : null; }) };
+    }
+    var nSpx = normIndex(rSpx), nIxic = normIndex(rIxic);
+    var hasEq = !!(nSpx.base || nIxic.base);
+
     function calcNeg(show2, show3) {
       return xs.map(function (_, i) {
         var a = show2 ? s2[i] : null, b = show3 ? s3[i] : null;
@@ -637,15 +659,76 @@
       if (a >= 0 && b > a) recAreas.push([{ name: r[2], xAxis: xs[a] }, { xAxis: xs[b] }]);
     });
 
-    var c2y = C_ACCENT, c3m = C_LONG;
+    var c2y = C_ACCENT, c3m = C_LONG, cSpx = C_OK, cIxic = C_FIXED;
     var redArea = IS_DARK ? "rgba(255, 69, 58, 0.24)" : "rgba(215, 0, 21, 0.16)";
     var recBg = IS_DARK ? "rgba(255, 255, 255, 0.10)" : "rgba(110, 110, 115, 0.16)";
     var showRecLabel = invState.rng !== "all" && window.innerWidth >= 520;
-    var inst = ch(null, "c-inv");
+    var useLog = cfg.v === "10y" || cfg.v === "all";
 
+    $("inv-eq-head").hidden = !hasEq;
+    $("c-inv-eq").hidden = !hasEq;
+    $("inv-eq-div").hidden = !hasEq;
+
+    var instEq = null;
+    if (hasEq) {
+      $("inv-eq-head").textContent = "美股走勢對照（區間起點＝100" + (useLog ? "，對數座標" : "") + "）";
+      instEq = ch(null, "c-inv-eq");
+      function fmtPt(v) { return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+      instEq.setOption({
+        backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+        grid: { left: 56, right: 26, top: 34, bottom: 10 },
+        legend: { top: 0, textStyle: { color: TXT }, data: ["標普 500", "納斯達克"] },
+        tooltip: {
+          trigger: "axis", confine: true, backgroundColor: TIPBG, borderColor: GRID,
+          textStyle: { color: INK, fontSize: 13 },
+          formatter: function (params) {
+            if (!params || !params.length) return "";
+            var idx = params[0].dataIndex, dtStr = xs[idx];
+            var inRec = INV_RECESSIONS.some(function (r) { return dtStr >= r[0] && dtStr <= r[1]; });
+            function eqRow(label, color, raw, norm) {
+              if (raw == null || norm == null) return '<div style="margin-top:3px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + label + '：<span style="color:' + MUTED + '">無資料</span></div>';
+              var pct = norm - 100;
+              var pc = pct >= 0 ? C_UP : C_DOWN;
+              return '<div style="display:flex;justify-content:space-between;gap:14px;margin-top:3px"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + label + '</span><span><b>' + fmtPt(raw) + '</b> <span style="color:' + pc + ';font-weight:650">(' + sg(pct, 1) + '%)</span></span></div>';
+            }
+            return '<div style="font-weight:700;margin-bottom:4px">' + esc(dtStr) + (inRec ? ' <span style="font-size:11px;color:' + MUTED + '">· 官方經濟衰退期</span>' : '') + '</div>' +
+              eqRow("標普 500", cSpx, rSpx[idx], nSpx.data[idx]) + eqRow("納斯達克", cIxic, rIxic[idx], nIxic.data[idx]);
+          }
+        },
+        xAxis: {
+          type: "category", data: xs, boundaryGap: false,
+          axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false }, axisLabel: { show: false }
+        },
+        yAxis: {
+          type: useLog ? "log" : "value", logBase: 2, scale: true,
+          axisLabel: { color: TXT, formatter: function (v) { return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(Math.round(v)); } },
+          splitLine: { lineStyle: { color: GRID } }
+        },
+        series: [
+          {
+            name: "衰退區", type: "line", silent: true, showSymbol: false, legendHoverLink: false,
+            tooltip: { show: false }, lineStyle: { width: 0 }, itemStyle: { opacity: 0 }, data: [100], z: 1,
+            markLine: { silent: true, symbol: "none", lineStyle: { color: GRID, width: 1, type: "dashed" }, label: { show: false }, data: [{ yAxis: 100 }] },
+            markArea: recAreas.length ? {
+              silent: true, itemStyle: { color: recBg },
+              label: { show: showRecLabel, position: "insideTop", color: MUTED, fontSize: 11, distance: 4 },
+              data: recAreas
+            } : undefined
+          },
+          { name: "標普 500", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2.0, color: cSpx }, itemStyle: { color: cSpx }, data: nSpx.data, z: 3 },
+          { name: "納斯達克", type: "line", showSymbol: false, connectNulls: true, lineStyle: { width: 2.0, color: cIxic }, itemStyle: { color: cIxic }, data: nIxic.data, z: 2 }
+        ]
+      }, true);
+    } else if (charts["c-inv-eq"]) {
+      echarts.disconnect("inv-sync");
+      charts["c-inv-eq"].dispose();
+      delete charts["c-inv-eq"];
+    }
+
+    var inst = ch(null, "c-inv");
     inst.setOption({
       backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
-      grid: { left: 6, right: 18, top: 44, bottom: 26, containLabel: true },
+      grid: { left: 56, right: 26, top: 34, bottom: 26 },
       legend: { top: 0, textStyle: { color: TXT }, data: ["10Y − 2Y 利差", "10Y − 3M 利差"] },
       tooltip: {
         trigger: "axis", confine: true, backgroundColor: TIPBG, borderColor: GRID,
@@ -682,12 +765,12 @@
           markLine: {
             silent: true, symbol: "none",
             lineStyle: { color: C_DANGER, width: 1.5, type: "dashed" },
-            label: { color: C_DANGER, fontWeight: 650, fontSize: 11, formatter: "0.00% 倒掛警戒線", position: "insideEndTop" },
+            label: { show: false },
             data: [{ yAxis: 0 }]
           },
           markArea: recAreas.length ? {
             silent: true, itemStyle: { color: recBg },
-            label: { show: showRecLabel, position: "insideTop", color: MUTED, fontSize: 11, distance: 4 },
+            label: { show: !hasEq && showRecLabel, position: "insideTop", color: MUTED, fontSize: 11, distance: 4 },
             data: recAreas
           } : undefined
         },
@@ -706,6 +789,14 @@
       var sel = ev.selected || {};
       inst.setOption({ series: [{ name: "倒掛警戒區", data: calcNeg(sel["10Y − 2Y 利差"] !== false, sel["10Y − 3M 利差"] !== false) }] });
     });
+
+    if (instEq) {
+      instEq.group = "inv-sync";
+      inst.group = "inv-sync";
+      echarts.connect("inv-sync");
+    } else {
+      inst.group = "";
+    }
   }
 
   function renderInversion() {
@@ -724,7 +815,7 @@
   getJSON("./data/yield_inversion.json").then(function (d) { INV = d; renderInversion(); }).catch(function (e) {
     $("inv-date").textContent = "資料尚未更新";
     $("inv-cards").innerHTML = '<p class="err sm:col-span-2">暫時無法載入倒掛利差資料（' + esc(e.message || e) + '）</p>';
-    $("c-inv").parentNode.hidden = true;
+    $("inv-chart-wrap").hidden = true;
   });
   if (window.matchMedia) {
     var mq = window.matchMedia("(prefers-color-scheme: dark)");
