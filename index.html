@@ -1165,5 +1165,6 @@
   $("sort").addEventListener("change", (e) => { sortKey = e.target.value; page = 0; render(); });
   $("ascbtn").addEventListener("click", () => { asc = !asc; render(); });
   </script>
+<script>document.querySelector('.sitenav a[aria-current="page"]')?.scrollIntoView({inline:'center',block:'nearest'});</script>
 </body>
 </html>

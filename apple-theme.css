@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Mystery Levels — Apple Minimalist Glass Design System
+   Mystery Levels — Apple Minimalist Glass Design System (v2 Refined)
    Inspired by apple-design (WWDC Fluid Interfaces & Materials) + ui-ux-pro-max
    100% non-destructive: preserves all existing data, charts, IDs & JS logic.
    ========================================================================== */
@@ -7,8 +7,9 @@
 :root {
   /* Apple Light Mode Palette */
   --bg: #f5f5f7;
-  --bg-elev: rgba(255, 255, 255, 0.78);
+  --bg-elev: rgba(255, 255, 255, 0.94); /* high-legibility surface for tooltips/popovers */
   --bg-solid: #ffffff;
+  --bg-nested: rgba(0, 0, 0, 0.028);    /* flat subtle fill for inner sub-blocks */
   --ink: #1d1d1f;
   --ink-soft: #424245;
   --muted: #6e6e73;
@@ -37,16 +38,16 @@
   --pos-bg: rgba(27, 138, 75, 0.10);
 
   /* Apple Glass Material & Depth */
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-nav: rgba(255, 255, 255, 0.76);
-  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-nav: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.80);
   --glass-blur: blur(20px) saturate(180%);
   --shadow:
     0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 30px rgba(0, 0, 0, 0.05);
+    0 10px 28px rgba(0, 0, 0, 0.05);
   --shadow-hover:
     0 2px 6px rgba(0, 0, 0, 0.05),
-    0 16px 38px rgba(0, 0, 0, 0.08);
+    0 16px 36px rgba(0, 0, 0, 0.08);
   --radius: 20px;
   --radius-sm: 12px;
   --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
@@ -60,12 +61,13 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
-    --bg-elev: rgba(28, 28, 30, 0.76);
+    --bg-elev: rgba(28, 28, 30, 0.94);    /* crisp dark tooltip/popover surface */
     --bg-solid: #1c1c1e;
+    --bg-nested: rgba(255, 255, 255, 0.045);
     --ink: #f5f5f7;
     --ink-soft: #d2d2d7;
-    --muted: #86868b;
-    --line: rgba(255, 255, 255, 0.11);
+    --muted: #a1a1a6;                     /* Apple Dark Secondary Label — high legibility for charts */
+    --line: rgba(255, 255, 255, 0.10);
     --line-strong: rgba(255, 255, 255, 0.18);
 
     --accent: #2997ff;
@@ -87,9 +89,9 @@
     --pos: #30d158;
     --pos-bg: rgba(48, 209, 88, 0.16);
 
-    --glass-bg: rgba(28, 28, 30, 0.72);
-    --glass-nav: rgba(22, 22, 24, 0.78);
-    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-bg: rgba(28, 28, 30, 0.74);
+    --glass-nav: rgba(22, 22, 24, 0.80);
+    --glass-border: rgba(255, 255, 255, 0.11);
     --shadow:
       0 1px 2px rgba(0, 0, 0, 0.45),
       0 12px 32px rgba(0, 0, 0, 0.38);
@@ -103,19 +105,21 @@
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font);
   background-color: var(--bg);
   background-image:
-    radial-gradient(900px 500px at 12% -10%, rgba(0, 113, 227, 0.06), transparent 60%),
-    radial-gradient(700px 420px at 88% 0%, rgba(94, 92, 230, 0.05), transparent 58%);
+    radial-gradient(900px 500px at 12% -10%, rgba(0, 113, 227, 0.055), transparent 60%),
+    radial-gradient(700px 420px at 88% 0%, rgba(94, 92, 230, 0.045), transparent 58%);
   background-attachment: fixed;
   color: var(--ink);
   line-height: 1.65;
   letter-spacing: -0.005em;
   font-optical-sizing: auto;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -123,15 +127,15 @@ body {
 @media (prefers-color-scheme: dark) {
   body {
     background-image:
-      radial-gradient(900px 500px at 15% -10%, rgba(41, 151, 255, 0.12), transparent 60%),
-      radial-gradient(700px 420px at 85% 0%, rgba(94, 92, 230, 0.09), transparent 58%);
+      radial-gradient(900px 500px at 15% -10%, rgba(41, 151, 255, 0.11), transparent 60%),
+      radial-gradient(700px 420px at 85% 0%, rgba(94, 92, 230, 0.08), transparent 58%);
   }
 }
 
 .wrap {
   max-width: 1140px;
-  padding-top: 18px;
-  padding-bottom: 84px;
+  padding-top: 20px;
+  padding-bottom: 88px;
 }
 
 /* ==========================================================================
@@ -176,7 +180,7 @@ table, td, th, .stat, .lv, .pct, .badge, .pill, .chip, .mchip, .kpi, code {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 0 0 26px !important;
+  margin: 0 0 28px !important;
   padding: 7px 10px;
   border-radius: 999px;
   background: var(--glass-nav);
@@ -230,19 +234,12 @@ table, td, th, .stat, .lv, .pct, .badge, .pill, .chip, .mchip, .kpi, code {
 }
 
 /* ==========================================================================
-   Translucent Glass Cards & Elevated Surfaces
+   Hierarchy Level 1 — Outer Glass Cards (Only outer containers carry glass + shadow)
    ========================================================================== */
 .card,
 .scale-card,
 .sum-card,
 .stock,
-.stat,
-.chart-box,
-.chart-stage,
-.callout,
-.explain,
-.formula-box,
-.guide-item,
 .banner,
 .live-banner,
 .close-banner,
@@ -261,6 +258,12 @@ table, td, th, .stat, .lv, .pct, .badge, .pill, .chip, .mchip, .kpi, code {
     border-color 220ms var(--ease-apple);
 }
 
+/* Extra breathing room between outer cards */
+.card + .card,
+section.card + section.card {
+  margin-top: 20px;
+}
+
 @media (hover: hover) {
   .card:hover,
   .scale-card:hover,
@@ -270,6 +273,86 @@ table, td, th, .stat, .lv, .pct, .badge, .pill, .chip, .mchip, .kpi, code {
     box-shadow:
       inset 0 1px 0 var(--glass-border),
       var(--shadow-hover) !important;
+  }
+}
+
+/* ==========================================================================
+   Hierarchy Level 2 — Inner Sub-Blocks (Flat, No Shadow, 12px Radius, Breathing Space)
+   Never stack a translucent shadowed card inside another card.
+   ========================================================================== */
+.stat,
+.chart-box,
+.chart-stage,
+.callout,
+.explain,
+.formula-box,
+.guide-item,
+.card .card,
+.card .sum-card {
+  background: var(--bg-nested) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: none !important;
+}
+
+.card .card:hover,
+.card .sum-card:hover {
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   Dark Mode & Cross-Page Chart Polish (ai-market PNG, fear SVG, bonds ECharts)
+   ========================================================================== */
+.chart-stage {
+  overflow: hidden;
+  padding: 10px;
+}
+
+.chart-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.chartbox svg {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.chartbox svg text {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ECharts containers (bonds.html) */
+.chart-box > div,
+.card canvas {
+  border-radius: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Soften white-background report PNGs in ai-market.html so they don't glare */
+  .chart-stage {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  .chart-img {
+    filter: brightness(0.88) contrast(1.04);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10);
+  }
+  /* Ensure SVG axis labels in fear.html stay crisp in dark mode */
+  .chartbox svg text {
+    fill: var(--muted);
+  }
+  /* Crisp ECharts & SVG tooltips */
+  .chartbox .tip {
+    background: var(--bg-elev) !important;
+    border: 1px solid var(--line-strong) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
   }
 }
 
@@ -389,11 +472,12 @@ select:focus,
 }
 
 /* ==========================================================================
-   Clean Hairline Tables
+   Clean Hairline Tables & Overflow Protection
    ========================================================================== */
 table {
   border-collapse: separate;
   border-spacing: 0;
+  max-width: 100%;
 }
 
 th {
@@ -421,21 +505,35 @@ tbody tr:hover {
    ========================================================================== */
 @media (max-width: 640px) {
   .wrap {
-    padding: 12px 12px 72px !important;
+    padding: 12px 12px 76px !important;
     padding-left: max(12px, env(safe-area-inset-left)) !important;
     padding-right: max(12px, env(safe-area-inset-right)) !important;
   }
 
-  /* Single-row horizontal scrollable glass pill nav on mobile */
+  /* Single-row horizontal scrollable glass pill nav with edge fade affordance */
   .sitenav {
     flex-wrap: nowrap !important;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     border-radius: 18px;
-    padding: 6px 8px;
+    padding: 6px 16px;
     gap: 5px;
     margin-bottom: 18px !important;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 18px,
+      #000 calc(100% - 18px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 18px,
+      #000 calc(100% - 18px),
+      transparent 100%
+    );
   }
   .sitenav::-webkit-scrollbar {
     display: none;
@@ -462,9 +560,18 @@ tbody tr:hover {
   .card,
   .scale-card,
   .sum-card,
-  .stock,
-  .chart-box {
+  .stock {
     border-radius: 16px !important;
+  }
+
+  .stat,
+  .chart-box,
+  .chart-stage,
+  .callout,
+  .explain,
+  .formula-box,
+  .guide-item {
+    border-radius: 10px !important;
   }
 }
 
@@ -487,13 +594,6 @@ tbody tr:hover {
   .scale-card,
   .sum-card,
   .stock,
-  .stat,
-  .chart-box,
-  .chart-stage,
-  .callout,
-  .explain,
-  .formula-box,
-  .guide-item,
   .banner,
   .live-banner,
   .close-banner,
