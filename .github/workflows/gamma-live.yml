@@ -1,17 +1,17 @@
 name: Gamma live (US futures & RTH)
 
-# 美股標普500（SPX／ES）與納指100（NDX／NQ）24 小時盤中自動更新（純 GitHub 接力模式）：
-# - 每次排程啟動後連續接力 75 分鐘、每 10 分鐘抓一次（正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨推算），
-#   搭配每 30 分鐘 cron 與 concurrency 排隊接棒，徹底避開 GitHub 排程延遲與掉單，且不需任何外部 Token。
-# - 開盤時段：週日美東 18:05 至週五 16:50（扣除每日 17:05–18:05 CME 維護休市）；遇到休市立即收班。
+# 美股標普500（SPX／ES）與納指100（NDX／NQ）24 小時盤中自動更新（純 GitHub 超長接力模式）：
+# - 每次排程啟動後連續接力 300 分鐘（5 小時）、每 10 分鐘抓一次（正盤用 CBOE 即時延遲，非正盤用 ES=F / NQ=F 期貨推算），
+#   搭配每小時 1 次 cron 與 concurrency 排隊接棒，降低 GitHub 排程節流與掉單機率，且不需任何外部 Token。
+# - 開盤時段：週日美東 18:05 至週五 16:50（扣除每日 17:05–18:05 CME 維護休市）；遇到休市立即自然收班，不浪費執行時間。
 # - 推送至輕量分支 gamma-live（單一 commit 覆蓋），不污染 main 歷史，也不觸發 Pages 重建。
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       minutes:
-        description: "接力執行幾分鐘（每 10 分鐘抓一次；手動觸發預設 0 只跑 1 輪，排程預設 75 分鐘）"
+        description: "接力執行幾分鐘（每 10 分鐘抓一次；手動觸發預設 0 只跑 1 輪，排程預設 300 分鐘）"
         required: false
         default: "0"
 
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   gamma-live:
     runs-on: ubuntu-latest
-    timeout-minutes: 95
+    timeout-minutes: 330
     steps:
       - name: Initial Gate (US futures / RTH)
         id: gate
@@ -75,7 +75,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             RUN_MINUTES="${{ github.event.inputs.minutes || '0' }}"
           else
-            RUN_MINUTES="75"
+            RUN_MINUTES="300"
           fi
           INTERVAL=600
           START_TS=$(date +%s)

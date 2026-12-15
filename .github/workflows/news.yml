@@ -1,21 +1,20 @@
 name: News feed
 
-# 快訊頁（news.html）的資料：由 GitHub Actions 啟動後進行 95 分鐘接力，每 2 分鐘抓一次公開 RSS、全球行情與美國經濟日曆，整理成 news.json。
-# cron 設為錯開整點與半點的兩組排程，搭配 95 分鐘接力與 concurrency 排隊接棒，消除 GitHub 排程延遲造成的更新空窗。
+# 快訊頁（news.html）的資料：由 GitHub Actions 啟動後進行 310 分鐘（約 5.2 小時）超長接力，每 2 分鐘抓一次公開 RSS、全球行情與美國經濟日曆，整理成 news.json。
+# cron 精簡為每小時 1 次（避開整點），降低被 GitHub 排程節流丟包的機率；搭配 310 分鐘接力與 concurrency 排隊接棒，只要 5 小時內有任一班觸發即可無縫續跑。
 # 資料放在獨立分支 news-data（只有一個 commit、每次強制覆蓋），不污染 main 的歷史，也不會觸發 Pages 重新部署。
 # 英文標題／摘要用免金鑰的 Google 翻譯網頁端點翻成繁中；譯文快取在同分支的 translations.json（不重翻舊新聞，過期清除），失敗就顯示英文、下次再試。
 # 只有出現新快訊、有快訊過期、全球行情變動、新翻譯完成，或距上次寫入超過 30 分鐘才推送（避免無意義 commit）。
 # 所有來源失敗時只出警告、保留舊資料，job 仍成功。
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
-    - cron: "14,44 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       minutes:
-        description: "接力執行幾分鐘（每 120 秒抓一次，預設 95 分鐘接力，設 0 只跑 1 輪）"
+        description: "接力執行幾分鐘（每 120 秒抓一次，預設 310 分鐘超長接力，設 0 只跑 1 輪）"
         required: false
-        default: "95"
+        default: "310"
 
 permissions:
   contents: write
@@ -27,7 +26,7 @@ concurrency:
 jobs:
   news:
     runs-on: ubuntu-latest
-    timeout-minutes: 115
+    timeout-minutes: 340
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,7 +58,7 @@ jobs:
           export GIT_AUTHOR_NAME="news-bot" GIT_AUTHOR_EMAIL="news-bot@users.noreply.github.com"
           export GIT_COMMITTER_NAME="news-bot" GIT_COMMITTER_EMAIL="news-bot@users.noreply.github.com"
 
-          RUN_MINUTES="${{ github.event.inputs.minutes || '95' }}"
+          RUN_MINUTES="${{ github.event.inputs.minutes || '310' }}"
           INTERVAL=120
           START_TS=$(date +%s)
           DEADLINE=$(( START_TS + RUN_MINUTES * 60 ))
