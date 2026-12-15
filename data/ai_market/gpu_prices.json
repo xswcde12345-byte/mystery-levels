@@ -92,1626 +92,24 @@
       "2026-12-11": 2.8,
       "2026-12-12": 3.02,
       "2026-12-13": 2.85,
-      "2026-12-14": 2.72
+      "2026-12-14": 2.72,
+      "2026-12-15": 2.67
     },
     "H200": {
-      "2026-12-14": 5.59
+      "2026-12-14": 5.59,
+      "2026-12-15": 5.21
     },
     "B200": {
-      "2026-12-14": 8.5
+      "2026-12-14": 8.5,
+      "2026-12-15": 8.5
     },
     "B300": {
-      "2026-12-14": 10.66
+      "2026-12-14": 10.66,
+      "2026-12-15": 10.56
     }
   },
   "getdeploying": {
-    "nvidia-h100": [
-      {
-        "date": "2025-12-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.89,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2025-12-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.81,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2025-12-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.81,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2025-12-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.73,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2026-01-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.73,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2026-01-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.69,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2026-01-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.89,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2026-01-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.99,
-        "median": 2.89,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 38
-      },
-      {
-        "date": "2026-02-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.45,
-        "median": 2.94,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 34
-      },
-      {
-        "date": "2026-02-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.45,
-        "median": 2.94,
-        "max": 14.9025,
-        "provider_median": 2.98,
-        "providers": 34
-      },
-      {
-        "date": "2026-02-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.865,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 35
-      },
-      {
-        "date": "2026-02-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.53,
-        "max": 14.9025,
-        "provider_median": 2.96,
-        "providers": 36
-      },
-      {
-        "date": "2026-03-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.45,
-        "median": 2.49,
-        "max": 14.9025,
-        "provider_median": 2.9613,
-        "providers": 36
-      },
-      {
-        "date": "2026-03-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.2,
-        "median": 2.49,
-        "max": 14.9025,
-        "provider_median": 2.9313,
-        "providers": 36
-      },
-      {
-        "date": "2026-03-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.33,
-        "median": 2.49,
-        "max": 14.9025,
-        "provider_median": 2.92,
-        "providers": 36
-      },
-      {
-        "date": "2026-03-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.49,
-        "max": 14.9025,
-        "provider_median": 2.935,
-        "providers": 36
-      },
-      {
-        "date": "2026-03-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.0,
-        "median": 2.5,
-        "max": 14.9025,
-        "provider_median": 2.925,
-        "providers": 36
-      },
-      {
-        "date": "2026-04-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.49,
-        "max": 14.9025,
-        "provider_median": 2.9263,
-        "providers": 36
-      },
-      {
-        "date": "2026-04-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.495,
-        "max": 14.9025,
-        "provider_median": 2.99,
-        "providers": 37
-      },
-      {
-        "date": "2026-04-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.59,
-        "max": 14.9031,
-        "provider_median": 2.99,
-        "providers": 37
-      },
-      {
-        "date": "2026-04-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.5,
-        "max": 14.9031,
-        "provider_median": 2.95,
-        "providers": 37
-      },
-      {
-        "date": "2026-05-04",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.59,
-        "max": 14.9031,
-        "provider_median": 2.99,
-        "providers": 37
-      },
-      {
-        "date": "2026-05-11",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.64,
-        "max": 14.9031,
-        "provider_median": 2.99,
-        "providers": 37
-      },
-      {
-        "date": "2026-05-18",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.8578,
-        "max": 14.9031,
-        "provider_median": 2.99,
-        "providers": 37
-      },
-      {
-        "date": "2026-05-25",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.8033,
-        "max": 14.9031,
-        "provider_median": 2.97,
-        "providers": 38
-      },
-      {
-        "date": "2026-06-01",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.9375,
-        "max": 14.9031,
-        "provider_median": 3.0,
-        "providers": 39
-      },
-      {
-        "date": "2026-06-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.76,
-        "max": 14.9031,
-        "provider_median": 2.995,
-        "providers": 40
-      },
-      {
-        "date": "2026-06-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.8019,
-        "max": 14.9031,
-        "provider_median": 2.99,
-        "providers": 39
-      },
-      {
-        "date": "2026-06-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.73,
-        "max": 14.9031,
-        "provider_median": 2.995,
-        "providers": 38
-      },
-      {
-        "date": "2026-06-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.38,
-        "median": 2.8725,
-        "max": 14.9031,
-        "provider_median": 3.0706,
-        "providers": 40
-      },
-      {
-        "date": "2026-07-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7339,
-        "median": 2.99,
-        "max": 14.9031,
-        "provider_median": 3.3165,
-        "providers": 39
-      },
-      {
-        "date": "2026-07-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7339,
-        "median": 2.89,
-        "max": 14.9031,
-        "provider_median": 3.0759,
-        "providers": 40
-      },
-      {
-        "date": "2026-07-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 2.99,
-        "max": 14.9031,
-        "provider_median": 3.1963,
-        "providers": 40
-      },
-      {
-        "date": "2026-07-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7335,
-        "median": 3.11,
-        "max": 14.9031,
-        "provider_median": 3.355,
-        "providers": 40
-      },
-      {
-        "date": "2026-08-03",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7336,
-        "median": 3.25,
-        "max": 14.9031,
-        "provider_median": 3.38,
-        "providers": 40
-      },
-      {
-        "date": "2026-08-10",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7336,
-        "median": 3.29,
-        "max": 14.9031,
-        "provider_median": 3.37,
-        "providers": 39
-      },
-      {
-        "date": "2026-08-17",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7345,
-        "median": 3.25,
-        "max": 14.9031,
-        "provider_median": 3.3819,
-        "providers": 41
-      },
-      {
-        "date": "2026-08-24",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7345,
-        "median": 3.2,
-        "max": 14.9031,
-        "provider_median": 3.37,
-        "providers": 41
-      },
-      {
-        "date": "2026-08-31",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7339,
-        "median": 3.1387,
-        "max": 14.9031,
-        "provider_median": 3.32,
-        "providers": 40
-      },
-      {
-        "date": "2026-09-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.55,
-        "median": 3.2,
-        "max": 12.29,
-        "provider_median": 3.34,
-        "providers": 40
-      },
-      {
-        "date": "2026-09-14",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.3,
-        "median": 3.15,
-        "max": 12.29,
-        "provider_median": 3.34,
-        "providers": 39
-      },
-      {
-        "date": "2026-09-21",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.3,
-        "median": 3.225,
-        "max": 12.29,
-        "provider_median": 3.3788,
-        "providers": 43
-      },
-      {
-        "date": "2026-09-28",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.3,
-        "median": 3.3204,
-        "max": 12.29,
-        "provider_median": 3.3819,
-        "providers": 41
-      },
-      {
-        "date": "2026-10-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.71,
-        "median": 3.4092,
-        "max": 12.29,
-        "provider_median": 3.49,
-        "providers": 41
-      },
-      {
-        "date": "2026-10-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.71,
-        "median": 3.8,
-        "max": 12.29,
-        "provider_median": 3.5,
-        "providers": 40
-      },
-      {
-        "date": "2026-10-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7945,
-        "median": 3.99,
-        "max": 12.29,
-        "provider_median": 3.715,
-        "providers": 40
-      },
-      {
-        "date": "2026-10-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.7945,
-        "median": 3.85,
-        "max": 12.29,
-        "provider_median": 3.83,
-        "providers": 39
-      },
-      {
-        "date": "2026-11-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 3.99,
-        "max": 12.29,
-        "provider_median": 3.935,
-        "providers": 45
-      },
-      {
-        "date": "2026-11-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 4.09,
-        "max": 12.29,
-        "provider_median": 3.93,
-        "providers": 44
-      },
-      {
-        "date": "2026-11-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 4.0575,
-        "max": 12.29,
-        "provider_median": 3.97,
-        "providers": 46
-      },
-      {
-        "date": "2026-11-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 4.09,
-        "max": 12.29,
-        "provider_median": 3.95,
-        "providers": 47
-      },
-      {
-        "date": "2026-11-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 4.0781,
-        "max": 12.29,
-        "provider_median": 3.77,
-        "providers": 51
-      },
-      {
-        "date": "2026-12-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.8,
-        "median": 4.1013,
-        "max": 12.29,
-        "provider_median": 3.72,
-        "providers": 53
-      }
-    ],
-    "nvidia-h200": [
-      {
-        "date": "2025-12-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.1,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2025-12-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.08,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2025-12-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.08,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2025-12-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.01,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2026-01-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.01,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2026-01-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.1,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2026-01-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.1,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2026-01-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.1,
-        "median": 3.49,
-        "max": 10.8438,
-        "provider_median": 3.5,
-        "providers": 24
-      },
-      {
-        "date": "2026-02-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.805,
-        "median": 3.495,
-        "max": 10.4363,
-        "provider_median": 3.59,
-        "providers": 19
-      },
-      {
-        "date": "2026-02-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.465,
-        "max": 10.4363,
-        "provider_median": 3.545,
-        "providers": 20
-      },
-      {
-        "date": "2026-02-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.465,
-        "max": 10.4363,
-        "provider_median": 3.545,
-        "providers": 20
-      },
-      {
-        "date": "2026-02-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.415,
-        "max": 10.4363,
-        "provider_median": 3.5,
-        "providers": 22
-      },
-      {
-        "date": "2026-03-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.245,
-        "max": 10.4363,
-        "provider_median": 3.5,
-        "providers": 22
-      },
-      {
-        "date": "2026-03-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.39,
-        "max": 10.4363,
-        "provider_median": 3.5,
-        "providers": 22
-      },
-      {
-        "date": "2026-03-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.345,
-        "max": 10.4363,
-        "provider_median": 3.5,
-        "providers": 22
-      },
-      {
-        "date": "2026-03-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.39,
-        "max": 10.4363,
-        "provider_median": 3.5,
-        "providers": 23
-      },
-      {
-        "date": "2026-03-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.5,
-        "providers": 23
-      },
-      {
-        "date": "2026-04-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.5,
-        "providers": 23
-      },
-      {
-        "date": "2026-04-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.5,
-        "providers": 25
-      },
-      {
-        "date": "2026-04-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.5,
-        "median": 3.19,
-        "max": 13.78,
-        "provider_median": 3.495,
-        "providers": 24
-      },
-      {
-        "date": "2026-04-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.49,
-        "providers": 25
-      },
-      {
-        "date": "2026-05-04",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.5,
-        "providers": 23
-      },
-      {
-        "date": "2026-05-11",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 0.5,
-        "median": 3.39,
-        "max": 13.78,
-        "provider_median": 3.5,
-        "providers": 23
-      },
-      {
-        "date": "2026-05-18",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.29,
-        "median": 3.49,
-        "max": 13.78,
-        "provider_median": 3.79,
-        "providers": 23
-      },
-      {
-        "date": "2026-05-25",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.29,
-        "median": 3.9476,
-        "max": 13.78,
-        "provider_median": 3.975,
-        "providers": 23
-      },
-      {
-        "date": "2026-06-01",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 4.0003,
-        "max": 13.78,
-        "provider_median": 4.004,
-        "providers": 24
-      },
-      {
-        "date": "2026-06-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.7391,
-        "max": 13.78,
-        "provider_median": 4.0,
-        "providers": 25
-      },
-      {
-        "date": "2026-06-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.277,
-        "median": 3.62,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 25
-      },
-      {
-        "date": "2026-06-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.974,
-        "median": 3.5,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 25
-      },
-      {
-        "date": "2026-06-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.59,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 25
-      },
-      {
-        "date": "2026-07-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.62,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 23
-      },
-      {
-        "date": "2026-07-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.78,
-        "max": 13.78,
-        "provider_median": 4.11,
-        "providers": 26
-      },
-      {
-        "date": "2026-07-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.935,
-        "max": 13.78,
-        "provider_median": 4.0,
-        "providers": 27
-      },
-      {
-        "date": "2026-07-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.99,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 26
-      },
-      {
-        "date": "2026-08-03",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 4.0,
-        "max": 13.78,
-        "provider_median": 4.29,
-        "providers": 27
-      },
-      {
-        "date": "2026-08-10",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 4.0,
-        "max": 13.78,
-        "provider_median": 4.47,
-        "providers": 26
-      },
-      {
-        "date": "2026-08-17",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.3,
-        "median": 3.9629,
-        "max": 13.78,
-        "provider_median": 4.48,
-        "providers": 28
-      },
-      {
-        "date": "2026-08-24",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.99,
-        "median": 4.0,
-        "max": 13.78,
-        "provider_median": 4.38,
-        "providers": 30
-      },
-      {
-        "date": "2026-08-31",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 1.99,
-        "median": 4.1976,
-        "max": 13.78,
-        "provider_median": 4.4,
-        "providers": 30
-      },
-      {
-        "date": "2026-09-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.1976,
-        "max": 13.78,
-        "provider_median": 4.4,
-        "providers": 33
-      },
-      {
-        "date": "2026-09-14",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.2374,
-        "max": 13.78,
-        "provider_median": 4.4434,
-        "providers": 33
-      },
-      {
-        "date": "2026-09-21",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.4,
-        "max": 13.78,
-        "provider_median": 4.442,
-        "providers": 35
-      },
-      {
-        "date": "2026-09-28",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.59,
-        "max": 13.78,
-        "provider_median": 4.5,
-        "providers": 35
-      },
-      {
-        "date": "2026-10-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.9838,
-        "max": 13.78,
-        "provider_median": 4.6288,
-        "providers": 33
-      },
-      {
-        "date": "2026-10-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.875,
-        "max": 13.78,
-        "provider_median": 4.875,
-        "providers": 34
-      },
-      {
-        "date": "2026-10-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 5.0,
-        "max": 13.78,
-        "provider_median": 5.0,
-        "providers": 34
-      },
-      {
-        "date": "2026-10-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.81,
-        "max": 13.78,
-        "provider_median": 4.875,
-        "providers": 35
-      },
-      {
-        "date": "2026-11-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.8605,
-        "max": 13.78,
-        "provider_median": 5.0,
-        "providers": 38
-      },
-      {
-        "date": "2026-11-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 5.0,
-        "max": 13.78,
-        "provider_median": 5.0,
-        "providers": 35
-      },
-      {
-        "date": "2026-11-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.09,
-        "median": 4.895,
-        "max": 13.78,
-        "provider_median": 4.9,
-        "providers": 37
-      },
-      {
-        "date": "2026-11-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.84,
-        "median": 5.0,
-        "max": 13.78,
-        "provider_median": 4.875,
-        "providers": 40
-      },
-      {
-        "date": "2026-11-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.75,
-        "median": 4.895,
-        "max": 13.78,
-        "provider_median": 4.6738,
-        "providers": 41
-      },
-      {
-        "date": "2026-12-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.75,
-        "median": 4.67,
-        "max": 13.78,
-        "provider_median": 4.59,
-        "providers": 41
-      }
-    ],
-    "nvidia-b200": [
-      {
-        "date": "2025-12-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.89,
-        "median": 4.97,
-        "max": 16.0,
-        "provider_median": 5.445,
-        "providers": 12
-      },
-      {
-        "date": "2025-12-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.89,
-        "median": 4.99,
-        "max": 16.0,
-        "provider_median": 5.445,
-        "providers": 12
-      },
-      {
-        "date": "2025-12-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.89,
-        "median": 4.99,
-        "max": 16.0,
-        "provider_median": 5.445,
-        "providers": 12
-      },
-      {
-        "date": "2025-12-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.89,
-        "median": 5.09,
-        "max": 16.0,
-        "provider_median": 5.42,
-        "providers": 12
-      },
-      {
-        "date": "2026-01-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.89,
-        "median": 5.09,
-        "max": 16.0,
-        "provider_median": 5.42,
-        "providers": 12
-      },
-      {
-        "date": "2026-01-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.6675,
-        "median": 5.14,
-        "max": 16.0,
-        "provider_median": 5.42,
-        "providers": 12
-      },
-      {
-        "date": "2026-01-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.4475,
-        "median": 5.2275,
-        "max": 16.0,
-        "provider_median": 5.4375,
-        "providers": 12
-      },
-      {
-        "date": "2026-01-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.5575,
-        "median": 5.19,
-        "max": 16.0,
-        "provider_median": 5.4375,
-        "providers": 12
-      },
-      {
-        "date": "2026-02-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.99,
-        "median": 5.19,
-        "max": 16.0,
-        "provider_median": 5.395,
-        "providers": 8
-      },
-      {
-        "date": "2026-02-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.99,
-        "max": 14.2413,
-        "provider_median": 5.32,
-        "providers": 10
-      },
-      {
-        "date": "2026-02-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.99,
-        "max": 14.2413,
-        "provider_median": 5.32,
-        "providers": 10
-      },
-      {
-        "date": "2026-02-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.99,
-        "max": 14.2413,
-        "provider_median": 5.5,
-        "providers": 11
-      },
-      {
-        "date": "2026-03-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.99,
-        "max": 16.0,
-        "provider_median": 5.5,
-        "providers": 13
-      },
-      {
-        "date": "2026-03-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 5.245,
-        "max": 14.2413,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-03-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.995,
-        "max": 16.0,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-03-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 5.5,
-        "max": 16.0,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-03-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 5.9375,
-        "max": 16.0,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-04-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.89,
-        "max": 14.2413,
-        "provider_median": 5.245,
-        "providers": 12
-      },
-      {
-        "date": "2026-04-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.25,
-        "median": 4.89,
-        "max": 16.0,
-        "provider_median": 5.495,
-        "providers": 12
-      },
-      {
-        "date": "2026-04-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.95,
-        "median": 5.2394,
-        "max": 14.2416,
-        "provider_median": 5.49,
-        "providers": 13
-      },
-      {
-        "date": "2026-04-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.6254,
-        "median": 5.49,
-        "max": 16.0,
-        "provider_median": 5.5,
-        "providers": 13
-      },
-      {
-        "date": "2026-05-04",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.49,
-        "max": 14.2416,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-05-11",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.6879,
-        "median": 5.49,
-        "max": 14.2416,
-        "provider_median": 5.495,
-        "providers": 12
-      },
-      {
-        "date": "2026-05-18",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.6879,
-        "median": 5.295,
-        "max": 14.2416,
-        "provider_median": 5.5,
-        "providers": 12
-      },
-      {
-        "date": "2026-05-25",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.2188,
-        "max": 14.2416,
-        "provider_median": 5.5,
-        "providers": 13
-      },
-      {
-        "date": "2026-06-01",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.98,
-        "max": 16.11,
-        "provider_median": 6.11,
-        "providers": 15
-      },
-      {
-        "date": "2026-06-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.6663,
-        "median": 5.89,
-        "max": 16.11,
-        "provider_median": 6.11,
-        "providers": 17
-      },
-      {
-        "date": "2026-06-15",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.4384,
-        "median": 5.89,
-        "max": 16.11,
-        "provider_median": 6.665,
-        "providers": 16
-      },
-      {
-        "date": "2026-06-22",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.89,
-        "max": 16.11,
-        "provider_median": 6.3,
-        "providers": 14
-      },
-      {
-        "date": "2026-06-29",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.89,
-        "max": 16.11,
-        "provider_median": 6.11,
-        "providers": 13
-      },
-      {
-        "date": "2026-07-06",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.98,
-        "max": 16.11,
-        "provider_median": 6.7,
-        "providers": 14
-      },
-      {
-        "date": "2026-07-13",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.24,
-        "max": 16.11,
-        "provider_median": 6.25,
-        "providers": 15
-      },
-      {
-        "date": "2026-07-20",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.125,
-        "max": 16.11,
-        "provider_median": 6.25,
-        "providers": 15
-      },
-      {
-        "date": "2026-07-27",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.9379,
-        "max": 16.11,
-        "provider_median": 6.19,
-        "providers": 17
-      },
-      {
-        "date": "2026-08-03",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.95,
-        "max": 16.11,
-        "provider_median": 6.64,
-        "providers": 15
-      },
-      {
-        "date": "2026-08-10",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 5.8762,
-        "max": 16.11,
-        "provider_median": 6.37,
-        "providers": 16
-      },
-      {
-        "date": "2026-08-17",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.49,
-        "max": 16.11,
-        "provider_median": 6.79,
-        "providers": 16
-      },
-      {
-        "date": "2026-08-24",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.012,
-        "max": 16.11,
-        "provider_median": 6.37,
-        "providers": 18
-      },
-      {
-        "date": "2026-08-31",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.012,
-        "max": 16.11,
-        "provider_median": 6.006,
-        "providers": 16
-      },
-      {
-        "date": "2026-09-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.6263,
-        "max": 16.2744,
-        "provider_median": 6.25,
-        "providers": 19
-      },
-      {
-        "date": "2026-09-14",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.79,
-        "max": 16.2744,
-        "provider_median": 6.52,
-        "providers": 17
-      },
-      {
-        "date": "2026-09-21",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.5318,
-        "max": 14.2416,
-        "provider_median": 6.49,
-        "providers": 19
-      },
-      {
-        "date": "2026-09-28",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 6.99,
-        "max": 14.2416,
-        "provider_median": 6.79,
-        "providers": 20
-      },
-      {
-        "date": "2026-10-05",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 7.035,
-        "max": 14.2416,
-        "provider_median": 6.79,
-        "providers": 19
-      },
-      {
-        "date": "2026-10-12",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 7.95,
-        "max": 14.2416,
-        "provider_median": 7.99,
-        "providers": 20
-      },
-      {
-        "date": "2026-10-19",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 7.5,
-        "max": 14.2416,
-        "provider_median": 7.99,
-        "providers": 20
-      },
-      {
-        "date": "2026-10-26",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 7.83,
-        "max": 14.2416,
-        "provider_median": 7.99,
-        "providers": 22
-      },
-      {
-        "date": "2026-11-02",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 3.75,
-        "median": 7.93,
-        "max": 14.2416,
-        "provider_median": 8.01,
-        "providers": 24
-      },
-      {
-        "date": "2026-11-09",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 4.11,
-        "median": 8.08,
-        "max": 17.8,
-        "provider_median": 8.135,
-        "providers": 23
-      },
-      {
-        "date": "2026-11-16",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 4.11,
-        "median": 8.12,
-        "max": 14.2416,
-        "provider_median": 8.19,
-        "providers": 25
-      },
-      {
-        "date": "2026-11-23",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.99,
-        "median": 8.19,
-        "max": 14.2416,
-        "provider_median": 8.5,
-        "providers": 25
-      },
-      {
-        "date": "2026-11-30",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 2.99,
-        "median": 8.16,
-        "max": 14.38,
-        "provider_median": 8.3316,
-        "providers": 30
-      },
-      {
-        "date": "2026-12-07",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 4.5,
-        "median": 8.1625,
-        "max": 14.38,
-        "provider_median": 8.5,
-        "providers": 29
-      }
-    ],
     "nvidia-b300": [
-      {
-        "date": "2025-12-08",
-        "billing_type": "ON_DEMAND",
-        "reservation_months": "",
-        "min": 4.95,
-        "median": 5.67,
-        "max": 7.25,
-        "provider_median": 5.0,
-        "providers": 3
-      },
       {
         "date": "2025-12-15",
         "billing_type": "ON_DEMAND",
@@ -2231,8 +629,1614 @@
         "max": 18.8,
         "provider_median": 9.5,
         "providers": 23
+      },
+      {
+        "date": "2026-12-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 5.3988,
+        "median": 9.9,
+        "max": 18.8,
+        "provider_median": 9.9,
+        "providers": 25
+      }
+    ],
+    "nvidia-h200": [
+      {
+        "date": "2025-12-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.08,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2025-12-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.08,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2025-12-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.01,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2026-01-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.01,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2026-01-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.1,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2026-01-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.1,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2026-01-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.1,
+        "median": 3.49,
+        "max": 10.8438,
+        "provider_median": 3.5,
+        "providers": 24
+      },
+      {
+        "date": "2026-02-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.805,
+        "median": 3.495,
+        "max": 10.4363,
+        "provider_median": 3.59,
+        "providers": 19
+      },
+      {
+        "date": "2026-02-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.465,
+        "max": 10.4363,
+        "provider_median": 3.545,
+        "providers": 20
+      },
+      {
+        "date": "2026-02-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.465,
+        "max": 10.4363,
+        "provider_median": 3.545,
+        "providers": 20
+      },
+      {
+        "date": "2026-02-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.415,
+        "max": 10.4363,
+        "provider_median": 3.5,
+        "providers": 22
+      },
+      {
+        "date": "2026-03-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.245,
+        "max": 10.4363,
+        "provider_median": 3.5,
+        "providers": 22
+      },
+      {
+        "date": "2026-03-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.39,
+        "max": 10.4363,
+        "provider_median": 3.5,
+        "providers": 22
+      },
+      {
+        "date": "2026-03-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.345,
+        "max": 10.4363,
+        "provider_median": 3.5,
+        "providers": 22
+      },
+      {
+        "date": "2026-03-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.39,
+        "max": 10.4363,
+        "provider_median": 3.5,
+        "providers": 23
+      },
+      {
+        "date": "2026-03-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.5,
+        "providers": 23
+      },
+      {
+        "date": "2026-04-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.5,
+        "providers": 23
+      },
+      {
+        "date": "2026-04-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.5,
+        "providers": 25
+      },
+      {
+        "date": "2026-04-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.5,
+        "median": 3.19,
+        "max": 13.78,
+        "provider_median": 3.495,
+        "providers": 24
+      },
+      {
+        "date": "2026-04-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.49,
+        "providers": 25
+      },
+      {
+        "date": "2026-05-04",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.5,
+        "providers": 23
+      },
+      {
+        "date": "2026-05-11",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.5,
+        "median": 3.39,
+        "max": 13.78,
+        "provider_median": 3.5,
+        "providers": 23
+      },
+      {
+        "date": "2026-05-18",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.29,
+        "median": 3.49,
+        "max": 13.78,
+        "provider_median": 3.79,
+        "providers": 23
+      },
+      {
+        "date": "2026-05-25",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.29,
+        "median": 3.9476,
+        "max": 13.78,
+        "provider_median": 3.975,
+        "providers": 23
+      },
+      {
+        "date": "2026-06-01",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 4.0003,
+        "max": 13.78,
+        "provider_median": 4.004,
+        "providers": 24
+      },
+      {
+        "date": "2026-06-08",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.7391,
+        "max": 13.78,
+        "provider_median": 4.0,
+        "providers": 25
+      },
+      {
+        "date": "2026-06-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.277,
+        "median": 3.62,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 25
+      },
+      {
+        "date": "2026-06-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.974,
+        "median": 3.5,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 25
+      },
+      {
+        "date": "2026-06-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.59,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 25
+      },
+      {
+        "date": "2026-07-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.62,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 23
+      },
+      {
+        "date": "2026-07-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.78,
+        "max": 13.78,
+        "provider_median": 4.11,
+        "providers": 26
+      },
+      {
+        "date": "2026-07-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.935,
+        "max": 13.78,
+        "provider_median": 4.0,
+        "providers": 27
+      },
+      {
+        "date": "2026-07-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.99,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 26
+      },
+      {
+        "date": "2026-08-03",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 4.0,
+        "max": 13.78,
+        "provider_median": 4.29,
+        "providers": 27
+      },
+      {
+        "date": "2026-08-10",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 4.0,
+        "max": 13.78,
+        "provider_median": 4.47,
+        "providers": 26
+      },
+      {
+        "date": "2026-08-17",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.3,
+        "median": 3.9629,
+        "max": 13.78,
+        "provider_median": 4.48,
+        "providers": 28
+      },
+      {
+        "date": "2026-08-24",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.99,
+        "median": 4.0,
+        "max": 13.78,
+        "provider_median": 4.38,
+        "providers": 30
+      },
+      {
+        "date": "2026-08-31",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.99,
+        "median": 4.1976,
+        "max": 13.78,
+        "provider_median": 4.4,
+        "providers": 30
+      },
+      {
+        "date": "2026-09-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.1976,
+        "max": 13.78,
+        "provider_median": 4.4,
+        "providers": 33
+      },
+      {
+        "date": "2026-09-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.2374,
+        "max": 13.78,
+        "provider_median": 4.4434,
+        "providers": 33
+      },
+      {
+        "date": "2026-09-21",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.4,
+        "max": 13.78,
+        "provider_median": 4.442,
+        "providers": 35
+      },
+      {
+        "date": "2026-09-28",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.59,
+        "max": 13.78,
+        "provider_median": 4.5,
+        "providers": 35
+      },
+      {
+        "date": "2026-10-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.9838,
+        "max": 13.78,
+        "provider_median": 4.6288,
+        "providers": 33
+      },
+      {
+        "date": "2026-10-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.875,
+        "max": 13.78,
+        "provider_median": 4.875,
+        "providers": 34
+      },
+      {
+        "date": "2026-10-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 5.0,
+        "max": 13.78,
+        "provider_median": 5.0,
+        "providers": 34
+      },
+      {
+        "date": "2026-10-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.81,
+        "max": 13.78,
+        "provider_median": 4.875,
+        "providers": 35
+      },
+      {
+        "date": "2026-11-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.8605,
+        "max": 13.78,
+        "provider_median": 5.0,
+        "providers": 38
+      },
+      {
+        "date": "2026-11-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 5.0,
+        "max": 13.78,
+        "provider_median": 5.0,
+        "providers": 35
+      },
+      {
+        "date": "2026-11-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.09,
+        "median": 4.895,
+        "max": 13.78,
+        "provider_median": 4.9,
+        "providers": 37
+      },
+      {
+        "date": "2026-11-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.84,
+        "median": 5.0,
+        "max": 13.78,
+        "provider_median": 4.875,
+        "providers": 40
+      },
+      {
+        "date": "2026-11-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.75,
+        "median": 4.895,
+        "max": 13.78,
+        "provider_median": 4.6738,
+        "providers": 41
+      },
+      {
+        "date": "2026-12-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.75,
+        "median": 4.67,
+        "max": 13.78,
+        "provider_median": 4.59,
+        "providers": 41
+      },
+      {
+        "date": "2026-12-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.75,
+        "median": 4.99,
+        "max": 13.78,
+        "provider_median": 4.5913,
+        "providers": 42
+      }
+    ],
+    "nvidia-b200": [
+      {
+        "date": "2025-12-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.89,
+        "median": 4.99,
+        "max": 16.0,
+        "provider_median": 5.445,
+        "providers": 12
+      },
+      {
+        "date": "2025-12-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.89,
+        "median": 4.99,
+        "max": 16.0,
+        "provider_median": 5.445,
+        "providers": 12
+      },
+      {
+        "date": "2025-12-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.89,
+        "median": 5.09,
+        "max": 16.0,
+        "provider_median": 5.42,
+        "providers": 12
+      },
+      {
+        "date": "2026-01-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.89,
+        "median": 5.09,
+        "max": 16.0,
+        "provider_median": 5.42,
+        "providers": 12
+      },
+      {
+        "date": "2026-01-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.6675,
+        "median": 5.14,
+        "max": 16.0,
+        "provider_median": 5.42,
+        "providers": 12
+      },
+      {
+        "date": "2026-01-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.4475,
+        "median": 5.2275,
+        "max": 16.0,
+        "provider_median": 5.4375,
+        "providers": 12
+      },
+      {
+        "date": "2026-01-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.5575,
+        "median": 5.19,
+        "max": 16.0,
+        "provider_median": 5.4375,
+        "providers": 12
+      },
+      {
+        "date": "2026-02-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.99,
+        "median": 5.19,
+        "max": 16.0,
+        "provider_median": 5.395,
+        "providers": 8
+      },
+      {
+        "date": "2026-02-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.99,
+        "max": 14.2413,
+        "provider_median": 5.32,
+        "providers": 10
+      },
+      {
+        "date": "2026-02-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.99,
+        "max": 14.2413,
+        "provider_median": 5.32,
+        "providers": 10
+      },
+      {
+        "date": "2026-02-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.99,
+        "max": 14.2413,
+        "provider_median": 5.5,
+        "providers": 11
+      },
+      {
+        "date": "2026-03-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.99,
+        "max": 16.0,
+        "provider_median": 5.5,
+        "providers": 13
+      },
+      {
+        "date": "2026-03-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 5.245,
+        "max": 14.2413,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-03-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.995,
+        "max": 16.0,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-03-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 5.5,
+        "max": 16.0,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-03-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 5.9375,
+        "max": 16.0,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-04-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.89,
+        "max": 14.2413,
+        "provider_median": 5.245,
+        "providers": 12
+      },
+      {
+        "date": "2026-04-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.25,
+        "median": 4.89,
+        "max": 16.0,
+        "provider_median": 5.495,
+        "providers": 12
+      },
+      {
+        "date": "2026-04-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.95,
+        "median": 5.2394,
+        "max": 14.2416,
+        "provider_median": 5.49,
+        "providers": 13
+      },
+      {
+        "date": "2026-04-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.6254,
+        "median": 5.49,
+        "max": 16.0,
+        "provider_median": 5.5,
+        "providers": 13
+      },
+      {
+        "date": "2026-05-04",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.49,
+        "max": 14.2416,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-05-11",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.6879,
+        "median": 5.49,
+        "max": 14.2416,
+        "provider_median": 5.495,
+        "providers": 12
+      },
+      {
+        "date": "2026-05-18",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.6879,
+        "median": 5.295,
+        "max": 14.2416,
+        "provider_median": 5.5,
+        "providers": 12
+      },
+      {
+        "date": "2026-05-25",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.2188,
+        "max": 14.2416,
+        "provider_median": 5.5,
+        "providers": 13
+      },
+      {
+        "date": "2026-06-01",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.98,
+        "max": 16.11,
+        "provider_median": 6.11,
+        "providers": 15
+      },
+      {
+        "date": "2026-06-08",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.6663,
+        "median": 5.89,
+        "max": 16.11,
+        "provider_median": 6.11,
+        "providers": 17
+      },
+      {
+        "date": "2026-06-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.4384,
+        "median": 5.89,
+        "max": 16.11,
+        "provider_median": 6.665,
+        "providers": 16
+      },
+      {
+        "date": "2026-06-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.89,
+        "max": 16.11,
+        "provider_median": 6.3,
+        "providers": 14
+      },
+      {
+        "date": "2026-06-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.89,
+        "max": 16.11,
+        "provider_median": 6.11,
+        "providers": 13
+      },
+      {
+        "date": "2026-07-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.98,
+        "max": 16.11,
+        "provider_median": 6.7,
+        "providers": 14
+      },
+      {
+        "date": "2026-07-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.24,
+        "max": 16.11,
+        "provider_median": 6.25,
+        "providers": 15
+      },
+      {
+        "date": "2026-07-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.125,
+        "max": 16.11,
+        "provider_median": 6.25,
+        "providers": 15
+      },
+      {
+        "date": "2026-07-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.9379,
+        "max": 16.11,
+        "provider_median": 6.19,
+        "providers": 17
+      },
+      {
+        "date": "2026-08-03",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.95,
+        "max": 16.11,
+        "provider_median": 6.64,
+        "providers": 15
+      },
+      {
+        "date": "2026-08-10",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 5.8762,
+        "max": 16.11,
+        "provider_median": 6.37,
+        "providers": 16
+      },
+      {
+        "date": "2026-08-17",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.49,
+        "max": 16.11,
+        "provider_median": 6.79,
+        "providers": 16
+      },
+      {
+        "date": "2026-08-24",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.012,
+        "max": 16.11,
+        "provider_median": 6.37,
+        "providers": 18
+      },
+      {
+        "date": "2026-08-31",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.012,
+        "max": 16.11,
+        "provider_median": 6.006,
+        "providers": 16
+      },
+      {
+        "date": "2026-09-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.6263,
+        "max": 16.2744,
+        "provider_median": 6.25,
+        "providers": 19
+      },
+      {
+        "date": "2026-09-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.79,
+        "max": 16.2744,
+        "provider_median": 6.52,
+        "providers": 17
+      },
+      {
+        "date": "2026-09-21",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.5318,
+        "max": 14.2416,
+        "provider_median": 6.49,
+        "providers": 19
+      },
+      {
+        "date": "2026-09-28",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 6.99,
+        "max": 14.2416,
+        "provider_median": 6.79,
+        "providers": 20
+      },
+      {
+        "date": "2026-10-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 7.035,
+        "max": 14.2416,
+        "provider_median": 6.79,
+        "providers": 19
+      },
+      {
+        "date": "2026-10-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 7.95,
+        "max": 14.2416,
+        "provider_median": 7.99,
+        "providers": 20
+      },
+      {
+        "date": "2026-10-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 7.5,
+        "max": 14.2416,
+        "provider_median": 7.99,
+        "providers": 20
+      },
+      {
+        "date": "2026-10-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 7.83,
+        "max": 14.2416,
+        "provider_median": 7.99,
+        "providers": 22
+      },
+      {
+        "date": "2026-11-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 3.75,
+        "median": 7.93,
+        "max": 14.2416,
+        "provider_median": 8.01,
+        "providers": 24
+      },
+      {
+        "date": "2026-11-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 4.11,
+        "median": 8.08,
+        "max": 17.8,
+        "provider_median": 8.135,
+        "providers": 23
+      },
+      {
+        "date": "2026-11-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 4.11,
+        "median": 8.12,
+        "max": 14.2416,
+        "provider_median": 8.19,
+        "providers": 25
+      },
+      {
+        "date": "2026-11-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.99,
+        "median": 8.19,
+        "max": 14.2416,
+        "provider_median": 8.5,
+        "providers": 25
+      },
+      {
+        "date": "2026-11-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 2.99,
+        "median": 8.16,
+        "max": 14.38,
+        "provider_median": 8.3316,
+        "providers": 30
+      },
+      {
+        "date": "2026-12-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 4.5,
+        "median": 8.1625,
+        "max": 14.38,
+        "provider_median": 8.5,
+        "providers": 29
+      },
+      {
+        "date": "2026-12-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 4.5,
+        "median": 8.3075,
+        "max": 14.38,
+        "provider_median": 8.37,
+        "providers": 31
+      }
+    ],
+    "nvidia-h100": [
+      {
+        "date": "2025-12-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.81,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2025-12-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.81,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2025-12-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.73,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2026-01-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.73,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2026-01-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.69,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2026-01-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.89,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2026-01-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 0.99,
+        "median": 2.89,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 38
+      },
+      {
+        "date": "2026-02-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.45,
+        "median": 2.94,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 34
+      },
+      {
+        "date": "2026-02-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.45,
+        "median": 2.94,
+        "max": 14.9025,
+        "provider_median": 2.98,
+        "providers": 34
+      },
+      {
+        "date": "2026-02-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.865,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 35
+      },
+      {
+        "date": "2026-02-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.53,
+        "max": 14.9025,
+        "provider_median": 2.96,
+        "providers": 36
+      },
+      {
+        "date": "2026-03-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.45,
+        "median": 2.49,
+        "max": 14.9025,
+        "provider_median": 2.9613,
+        "providers": 36
+      },
+      {
+        "date": "2026-03-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.2,
+        "median": 2.49,
+        "max": 14.9025,
+        "provider_median": 2.9313,
+        "providers": 36
+      },
+      {
+        "date": "2026-03-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.33,
+        "median": 2.49,
+        "max": 14.9025,
+        "provider_median": 2.92,
+        "providers": 36
+      },
+      {
+        "date": "2026-03-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.49,
+        "max": 14.9025,
+        "provider_median": 2.935,
+        "providers": 36
+      },
+      {
+        "date": "2026-03-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.0,
+        "median": 2.5,
+        "max": 14.9025,
+        "provider_median": 2.925,
+        "providers": 36
+      },
+      {
+        "date": "2026-04-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.49,
+        "max": 14.9025,
+        "provider_median": 2.9263,
+        "providers": 36
+      },
+      {
+        "date": "2026-04-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.495,
+        "max": 14.9025,
+        "provider_median": 2.99,
+        "providers": 37
+      },
+      {
+        "date": "2026-04-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.59,
+        "max": 14.9031,
+        "provider_median": 2.99,
+        "providers": 37
+      },
+      {
+        "date": "2026-04-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.5,
+        "max": 14.9031,
+        "provider_median": 2.95,
+        "providers": 37
+      },
+      {
+        "date": "2026-05-04",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.59,
+        "max": 14.9031,
+        "provider_median": 2.99,
+        "providers": 37
+      },
+      {
+        "date": "2026-05-11",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.64,
+        "max": 14.9031,
+        "provider_median": 2.99,
+        "providers": 37
+      },
+      {
+        "date": "2026-05-18",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.8578,
+        "max": 14.9031,
+        "provider_median": 2.99,
+        "providers": 37
+      },
+      {
+        "date": "2026-05-25",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.8033,
+        "max": 14.9031,
+        "provider_median": 2.97,
+        "providers": 38
+      },
+      {
+        "date": "2026-06-01",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.9375,
+        "max": 14.9031,
+        "provider_median": 3.0,
+        "providers": 39
+      },
+      {
+        "date": "2026-06-08",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.76,
+        "max": 14.9031,
+        "provider_median": 2.995,
+        "providers": 40
+      },
+      {
+        "date": "2026-06-15",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.8019,
+        "max": 14.9031,
+        "provider_median": 2.99,
+        "providers": 39
+      },
+      {
+        "date": "2026-06-22",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.73,
+        "max": 14.9031,
+        "provider_median": 2.995,
+        "providers": 38
+      },
+      {
+        "date": "2026-06-29",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.38,
+        "median": 2.8725,
+        "max": 14.9031,
+        "provider_median": 3.0706,
+        "providers": 40
+      },
+      {
+        "date": "2026-07-06",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7339,
+        "median": 2.99,
+        "max": 14.9031,
+        "provider_median": 3.3165,
+        "providers": 39
+      },
+      {
+        "date": "2026-07-13",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7339,
+        "median": 2.89,
+        "max": 14.9031,
+        "provider_median": 3.0759,
+        "providers": 40
+      },
+      {
+        "date": "2026-07-20",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.5,
+        "median": 2.99,
+        "max": 14.9031,
+        "provider_median": 3.1963,
+        "providers": 40
+      },
+      {
+        "date": "2026-07-27",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7335,
+        "median": 3.11,
+        "max": 14.9031,
+        "provider_median": 3.355,
+        "providers": 40
+      },
+      {
+        "date": "2026-08-03",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7336,
+        "median": 3.25,
+        "max": 14.9031,
+        "provider_median": 3.38,
+        "providers": 40
+      },
+      {
+        "date": "2026-08-10",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7336,
+        "median": 3.29,
+        "max": 14.9031,
+        "provider_median": 3.37,
+        "providers": 39
+      },
+      {
+        "date": "2026-08-17",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7345,
+        "median": 3.25,
+        "max": 14.9031,
+        "provider_median": 3.3819,
+        "providers": 41
+      },
+      {
+        "date": "2026-08-24",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7345,
+        "median": 3.2,
+        "max": 14.9031,
+        "provider_median": 3.37,
+        "providers": 41
+      },
+      {
+        "date": "2026-08-31",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7339,
+        "median": 3.1387,
+        "max": 14.9031,
+        "provider_median": 3.32,
+        "providers": 40
+      },
+      {
+        "date": "2026-09-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.55,
+        "median": 3.2,
+        "max": 12.29,
+        "provider_median": 3.34,
+        "providers": 40
+      },
+      {
+        "date": "2026-09-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.3,
+        "median": 3.15,
+        "max": 12.29,
+        "provider_median": 3.34,
+        "providers": 39
+      },
+      {
+        "date": "2026-09-21",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.3,
+        "median": 3.225,
+        "max": 12.29,
+        "provider_median": 3.3788,
+        "providers": 43
+      },
+      {
+        "date": "2026-09-28",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.3,
+        "median": 3.3204,
+        "max": 12.29,
+        "provider_median": 3.3819,
+        "providers": 41
+      },
+      {
+        "date": "2026-10-05",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.71,
+        "median": 3.4092,
+        "max": 12.29,
+        "provider_median": 3.49,
+        "providers": 41
+      },
+      {
+        "date": "2026-10-12",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.71,
+        "median": 3.8,
+        "max": 12.29,
+        "provider_median": 3.5,
+        "providers": 40
+      },
+      {
+        "date": "2026-10-19",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7945,
+        "median": 3.99,
+        "max": 12.29,
+        "provider_median": 3.715,
+        "providers": 40
+      },
+      {
+        "date": "2026-10-26",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.7945,
+        "median": 3.85,
+        "max": 12.29,
+        "provider_median": 3.83,
+        "providers": 39
+      },
+      {
+        "date": "2026-11-02",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 3.99,
+        "max": 12.29,
+        "provider_median": 3.935,
+        "providers": 45
+      },
+      {
+        "date": "2026-11-09",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.09,
+        "max": 12.29,
+        "provider_median": 3.93,
+        "providers": 44
+      },
+      {
+        "date": "2026-11-16",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.0575,
+        "max": 12.29,
+        "provider_median": 3.97,
+        "providers": 46
+      },
+      {
+        "date": "2026-11-23",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.09,
+        "max": 12.29,
+        "provider_median": 3.95,
+        "providers": 47
+      },
+      {
+        "date": "2026-11-30",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.0781,
+        "max": 12.29,
+        "provider_median": 3.77,
+        "providers": 51
+      },
+      {
+        "date": "2026-12-07",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.1013,
+        "max": 12.29,
+        "provider_median": 3.72,
+        "providers": 53
+      },
+      {
+        "date": "2026-12-14",
+        "billing_type": "ON_DEMAND",
+        "reservation_months": "",
+        "min": 1.8,
+        "median": 4.1,
+        "max": 12.29,
+        "provider_median": 3.79,
+        "providers": 51
       }
     ]
   },
-  "updated_at": "2026-12-14T15:53:14+08:00"
+  "updated_at": "2026-12-15T11:32:45+08:00"
 }
