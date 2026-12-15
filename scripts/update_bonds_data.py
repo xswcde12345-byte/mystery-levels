@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "bonds_dashboard.json"
+INVERSION_OUT = ROOT / "data" / "yield_inversion.json"
 TPE = ZoneInfo("Asia/Taipei")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; mystery-levels-bonds/1.0; +https://github.com/xswcde12345-byte/mystery-levels)"}
 
@@ -69,13 +70,15 @@ def retry(fn, tries: int = 4, wait: float = 5.0):
 
 
 # ---------------- FRED ----------------
-def fetch_fred(sid: str, years: int) -> dict:
+def fetch_fred(sid: str, years: int | None = None) -> dict:
     import requests
 
-    start = (dt.date.today() - dt.timedelta(days=int(365.25 * years) + 20)).isoformat()
+    params = {"id": sid}
+    if years is not None:
+        params["cosd"] = (dt.date.today() - dt.timedelta(days=int(365.25 * years) + 20)).isoformat()
 
     def go():
-        r = requests.get(FRED_URL, params={"id": sid, "cosd": start}, headers=UA, timeout=(15, 60))
+        r = requests.get(FRED_URL, params=params, headers=UA, timeout=(15, 60))
         r.raise_for_status()
         return r.text
 
@@ -94,6 +97,62 @@ def fetch_fred(sid: str, years: int) -> dict:
     if len(d) < 200:
         raise ValueError(f"only {len(d)} observations")
     return {"d": d, "v": v}
+
+
+def update_yield_inversion() -> None:
+    """抓取 FRED T10Y2Y 與 T10Y3M 完整歷史並輸出靜態 JSON（data/yield_inversion.json）。"""
+    try:
+        old = json.loads(INVERSION_OUT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+
+    old_d = old.get("d") or []
+    maps = {
+        "T10Y2Y": {d: v for d, v in zip(old_d, old.get("y2") or []) if v is not None},
+        "T10Y3M": {d: v for d, v in zip(old_d, old.get("y3m") or []) if v is not None},
+    }
+    ok = 0
+    for sid in ("T10Y2Y", "T10Y3M"):
+        try:
+            ser = fetch_fred(sid, None)
+            maps[sid] = {d: round(v, 2) for d, v in zip(ser["d"], ser["v"])}
+            print(f"FRED FULL {sid}: {len(ser['d'])} obs, {ser['d'][0]}..{ser['d'][-1]} = {ser['v'][-1]}")
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            warn(f"FRED full {sid} fetch failed, keeping old data: {e}")
+
+    if ok == 0 and not old:
+        warn("yield_inversion: no data available; nothing written")
+        return
+
+    all_dates = sorted(set(maps["T10Y2Y"]) | set(maps["T10Y3M"]))
+    if not all_dates:
+        return
+
+    y2 = [maps["T10Y2Y"].get(d) for d in all_dates]
+    y3m = [maps["T10Y3M"].get(d) for d in all_dates]
+
+    def _latest(m: dict[str, float]) -> dict | None:
+        if not m:
+            return None
+        ld = max(m)
+        return {"date": ld, "value": m[ld]}
+
+    new = {
+        "latest": {"T10Y2Y": _latest(maps["T10Y2Y"]), "T10Y3M": _latest(maps["T10Y3M"])},
+        "d": all_dates,
+        "y2": y2,
+        "y3m": y3m,
+    }
+    body_new = json.dumps(new, sort_keys=True)
+    body_old = json.dumps({k: v for k, v in old.items() if k != "generated_at"}, sort_keys=True) if old else ""
+    if body_new != body_old:
+        new["generated_at"] = dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M") + " (Asia/Taipei)"
+        INVERSION_OUT.parent.mkdir(parents=True, exist_ok=True)
+        INVERSION_OUT.write_text(json.dumps(new, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        print(f"wrote {INVERSION_OUT} ({INVERSION_OUT.stat().st_size} bytes)")
+    else:
+        print("yield_inversion: no data change")
 
 
 # ---------------- Treasury auctions ----------------
@@ -825,6 +884,7 @@ def main() -> int:
     else:
         print("no data change")
     print("signals:", json.dumps({k: (v["light"], v["title"]) for k, v in sig.items()}, ensure_ascii=False))
+    update_yield_inversion()
     return 0
 
 

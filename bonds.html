@@ -92,6 +92,28 @@
     .tier3 { padding: 12px 14px; border-top: 4px solid var(--c); }
     .tier3 h3 { font-size: 1rem; }
     .tier3 p { margin: 4px 0 0; font-size: .9rem; line-height: 1.65; color: var(--ink-soft); }
+    .inv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .inv-badge { display: inline-block; font-size: .8rem; font-weight: 600; color: var(--muted); background: var(--bg-nested, var(--soft)); border: 1px solid var(--line); padding: 2px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+    .inv-kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+    .inv-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .inv-kpi-name { font-size: .92rem; font-weight: 650; color: var(--ink); }
+    .inv-kpi-sub { font-size: .8rem; color: var(--muted); }
+    .inv-kpi-val { font-size: 1.75rem; font-weight: 750; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .inv-pill { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .inv-pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+    .inv-pill.green { color: var(--ok, var(--g)); background: var(--pos-bg, rgba(27,138,75,.12)); }
+    .inv-pill.yellow { color: var(--btd, var(--y)); background: var(--btd-bg, rgba(255,149,0,.14)); }
+    .inv-pill.red { color: var(--danger, var(--r)); background: var(--dtd-bg, rgba(215,0,21,.12)); }
+    .inv-pill.na { color: var(--muted); background: var(--bg-nested, var(--soft)); }
+    .inv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+    .inv-rng { display: flex; flex-wrap: wrap; gap: 6px; }
+    .inv-rng button { font-size: .84rem; padding: 4px 12px; }
+    .inv-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .inv-guide-item { padding: 13px 14px; }
+    .inv-guide-item h3 { font-size: .95rem; font-weight: 700; margin: 0 0 5px; color: var(--ink); }
+    .inv-guide-item p { margin: 0; font-size: .88rem; line-height: 1.65; color: var(--ink-soft); }
+    @media (max-width: 760px) { .inv-guide { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .inv-kpi-val { font-size: 1.55rem; } .inv-rng button { padding: 6px 11px; font-size: .82rem; } }
     @media (prefers-color-scheme: dark) {
       .banner { background: #7a2a12; border-color: #ff6b3d; color: #ffe6dc; }
       .alert-hit { background: #4a1818; color: #ffd9d9; }
@@ -181,7 +203,41 @@
       </details>
     </section>
 
+    <!-- 美債殖利率倒掛與衰退雷達 -->
+    <section class="card mt-6 p-4 sm:p-5" id="inv-sec" aria-labelledby="h-inv">
+      <div class="inv-head">
+        <div>
+          <h2 id="h-inv">美債殖利率倒掛與衰退雷達</h2>
+          <p class="meta">追蹤 10Y−2Y 與 10Y−3M 兩組關鍵利差（來源：聯準會 FRED），一眼看懂目前是否倒掛與歷史衰退對照。</p>
+        </div>
+        <span class="inv-badge" id="inv-date">資料載入中…</span>
+      </div>
 
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3" id="inv-cards"></div>
+
+      <div class="inv-bar">
+        <span class="meta" style="font-size:.84rem">紅底＝倒掛警戒區（&lt; 0%）｜灰底＝美國官方經濟衰退期</span>
+        <div class="rng inv-rng" id="inv-rng" role="group" aria-label="利差圖表時間區間"></div>
+      </div>
+      <div class="chart-box mt-2 p-2 sm:p-3">
+        <div id="c-inv" class="chart" role="img" aria-label="美債 10Y-2Y 與 10Y-3M 殖利率利差歷史曲線圖"></div>
+      </div>
+
+      <div class="inv-guide">
+        <div class="guide-item inv-guide-item">
+          <h3>什麼是倒掛？</h3>
+          <p>正常長債利息應高於短債；當「短高長低（利差小於 0）」代表市場預期高利率撐不久、未來將降息，是景氣放緩警訊。</p>
+        </div>
+        <div class="guide-item inv-guide-item">
+          <h3>倒掛一定會衰退嗎？</h3>
+          <p>不一定，過去約領先 8～22 個月，但也曾失靈（例如 2022–2024 年創紀錄倒掛 26 個月後並未立刻衰退），通常需連續倒掛超過一季以上才具參考意義。</p>
+        </div>
+        <div class="guide-item inv-guide-item">
+          <h3>真正要盯什麼？</h3>
+          <p>不只看「何時倒掛」，更要小心「倒掛結束、短天期利率急跌翻正（聯準會被迫降息）」後的 2～6 個月，歷史上多次衰退反而是這時才正式引爆。</p>
+        </div>
+      </div>
+    </section>
 
     <!-- 三層債券定位對照 -->
     <section class="mt-6" aria-labelledby="h-tier">
@@ -253,17 +309,28 @@
 <script>
 (function () {
   "use strict";
-  var D = null, charts = {};
+  var D = null, INV = null, charts = {};
   var LAMP = { green: "綠燈", yellow: "黃燈", red: "紅燈" };
-  var CS = getComputedStyle(document.documentElement);
-  function cv(n, fb) { var v = CS.getPropertyValue(n).trim(); return v || fb; }
-  var TXT = cv("--ink-soft", "#313d39"), GRID = cv("--line", "#d8d0c1"), TIPBG = cv("--bg-elev", "#fffcf6"), INK = cv("--ink", "#18201e");
-  var C_SHORT = cv("--c-short", "#2b7cb8"), C_MID = cv("--c-mid", "#1a7f6e"), C_LONG = cv("--c-long", "#d97706"), C_FIXED = cv("--c-fixed", "#7c5cbf");
-  var C_RED = cv("--r", "#c0392b"), C_YEL = cv("--y", "#b07d0a"), C_UP = cv("--up", "#b82020"), C_DOWN = cv("--down", "#126b40"), MUTED = cv("--muted", "#4a5552");
+  var TXT, GRID, TIPBG, INK, C_SHORT, C_MID, C_LONG, C_FIXED, C_RED, C_YEL, C_UP, C_DOWN, MUTED, C_ACCENT, C_OK, C_WARN, C_DANGER, IS_DARK;
+  function readTheme() {
+    var CS = getComputedStyle(document.documentElement);
+    function cv(n, fb) { var v = CS.getPropertyValue(n).trim(); return v || fb; }
+    IS_DARK = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    TXT = cv("--ink-soft", "#313d39"); GRID = cv("--line", "#d8d0c1"); TIPBG = cv("--bg-elev", "#fffcf6"); INK = cv("--ink", "#18201e");
+    C_SHORT = cv("--c-short", "#2b7cb8"); C_MID = cv("--c-mid", "#1a7f6e"); C_LONG = cv("--c-long", "#d97706"); C_FIXED = cv("--c-fixed", "#7c5cbf");
+    C_RED = cv("--r", "#c0392b"); C_YEL = cv("--y", "#b07d0a"); C_UP = cv("--up", "#b82020"); C_DOWN = cv("--down", "#126b40"); MUTED = cv("--muted", "#4a5552");
+    C_ACCENT = cv("--accent", "#0071e3"); C_OK = cv("--ok", C_DOWN); C_WARN = cv("--btd", C_YEL); C_DANGER = cv("--danger", C_RED);
+  }
+  readTheme();
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function sg(n, d) { d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d); }
-  function ch(el, id) { if (!charts[id]) charts[id] = echarts.init($(id), null, { renderer: "canvas" }); return charts[id]; }
+  function ch(el, id) {
+    var dom = $(id);
+    if (charts[id] && charts[id].getDom() !== dom) { charts[id].dispose(); delete charts[id]; }
+    if (!charts[id]) charts[id] = echarts.init(dom, null, { renderer: "canvas" });
+    return charts[id];
+  }
   function getJSON(u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(u + " HTTP " + r.status); return r.json(); }); }
   function tip() { return { trigger: "axis", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK } }; }
   function ax() { return { axisLine: { lineStyle: { color: GRID } }, axisLabel: { color: TXT, hideOverlap: true } }; }
@@ -481,6 +548,171 @@
       }).join("") + "</tbody></table><p class=\"meta\" style=\"font-size:.8rem\">區間 " + dates[0] + " ～ " + dates[dates.length - 1] + "，起始 100 元。回測僅供參考，未含交易成本與匯率。</p>";
   }
 
+  // ---------- 美債殖利率倒掛與衰退雷達 ----------
+  var INV_RANGES = [{ v: "1y", t: "1年", y: 1 }, { v: "3y", t: "3年", y: 3 }, { v: "5y", t: "5年", y: 5 }, { v: "10y", t: "10年", y: 10 }, { v: "all", t: "全部", y: 0 }];
+  var INV_RECESSIONS = [
+    ["1980-01-01", "1980-07-31", "1980"],
+    ["1981-07-01", "1982-11-30", "1981–82"],
+    ["1990-07-01", "1991-03-31", "1990"],
+    ["2001-03-01", "2001-11-30", "2001 衰退"],
+    ["2007-12-01", "2009-06-30", "2008 衰退"],
+    ["2020-02-01", "2020-04-30", "2020 衰退"]
+  ];
+  var invState = { rng: "10y" };
+
+  function invStatus(v) {
+    if (v == null) return { cls: "na", text: "暫無資料", desc: "尚無最新數據" };
+    if (v < 0) return { cls: "red", text: "已倒掛", desc: "低於 0.00% 警戒線，處於倒掛狀態" };
+    if (v <= 0.20) return { cls: "yellow", text: "警戒逼近", desc: "介於 0% ～ 0.20%，接近倒掛警戒線" };
+    return { cls: "green", text: "正常", desc: "高於 0.20%，長短利差處於正常區間" };
+  }
+
+  function renderInversionCards() {
+    var L = (INV && INV.latest) || {};
+    var specs = [
+      { key: "T10Y2Y", name: "10 年期 − 2 年期利差", sub: "市場最關注" },
+      { key: "T10Y3M", name: "10 年期 − 3 個月期利差", sub: "聯準會衰退模型指標" }
+    ];
+    var latestDates = [];
+    $("inv-cards").innerHTML = specs.map(function (sp) {
+      var item = L[sp.key];
+      var val = item && item.value != null ? item.value : null;
+      var dtStr = item && item.date ? item.date : null;
+      if (dtStr) latestDates.push(dtStr);
+      var st = invStatus(val);
+      return '<div class="stat inv-kpi">' +
+        '<div class="inv-kpi-top"><div><div class="inv-kpi-name">' + sp.name + '</div><div class="inv-kpi-sub">' + sp.sub + '</div></div>' +
+        '<span class="inv-pill ' + st.cls + '"><i></i>' + st.text + '</span></div>' +
+        '<div class="inv-kpi-val">' + (val == null ? "—" : sg(val) + "%") + '</div>' +
+        '<div class="inv-kpi-sub">' + st.desc + (dtStr ? "｜資料日 " + esc(dtStr) : "") + '</div></div>';
+    }).join("");
+    latestDates.sort();
+    var lastD = latestDates.length ? latestDates[latestDates.length - 1] : null;
+    $("inv-date").textContent = lastD ? "資料更新至 " + lastD : "尚無資料";
+  }
+
+  function renderInversionChart() {
+    var btns = $("inv-rng");
+    btns.innerHTML = INV_RANGES.map(function (r) {
+      var on = r.v === invState.rng;
+      return '<button type="button" data-r="' + r.v + '" aria-pressed="' + (on ? "true" : "false") + '">' + r.t + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(btns.querySelectorAll("button"), function (el) {
+      el.addEventListener("click", function () { invState.rng = el.getAttribute("data-r"); renderInversionChart(); });
+    });
+
+    if (!INV || !INV.d || !INV.d.length) {
+      $("c-inv").innerHTML = '<p class="err p-3">暫無倒掛利差資料</p>';
+      return;
+    }
+    $("c-inv").parentNode.hidden = false;
+    var allD = INV.d, all2 = INV.y2 || [], all3 = INV.y3m || [];
+    var cfg = INV_RANGES.filter(function (r) { return r.v === invState.rng; })[0] || INV_RANGES[3];
+    var i0 = 0;
+    if (cfg.y > 0) {
+      var lastD = allD[allD.length - 1];
+      var cut = (parseInt(lastD.slice(0, 4), 10) - cfg.y) + lastD.slice(4);
+      while (i0 < allD.length - 1 && allD[i0] < cut) i0++;
+    }
+    var xs = allD.slice(i0), s2 = all2.slice(i0), s3 = all3.slice(i0);
+    function calcNeg(show2, show3) {
+      return xs.map(function (_, i) {
+        var a = show2 ? s2[i] : null, b = show3 ? s3[i] : null;
+        if (a == null && b == null) return null;
+        var m = 0;
+        if (a != null && a < m) m = a;
+        if (b != null && b < m) m = b;
+        return m;
+      });
+    }
+
+    var firstX = xs[0], lastX = xs[xs.length - 1], recAreas = [];
+    INV_RECESSIONS.forEach(function (r) {
+      if (r[1] < firstX || r[0] > lastX) return;
+      var a = -1, b = -1;
+      for (var i = 0; i < xs.length; i++) {
+        if (a < 0 && xs[i] >= r[0]) a = i;
+        if (xs[i] <= r[1]) b = i;
+      }
+      if (a >= 0 && b > a) recAreas.push([{ name: r[2], xAxis: xs[a] }, { xAxis: xs[b] }]);
+    });
+
+    var c2y = C_ACCENT, c3m = C_LONG;
+    var redArea = IS_DARK ? "rgba(255, 69, 58, 0.24)" : "rgba(215, 0, 21, 0.16)";
+    var recBg = IS_DARK ? "rgba(255, 255, 255, 0.10)" : "rgba(110, 110, 115, 0.16)";
+    var showRecLabel = invState.rng !== "all" && window.innerWidth >= 520;
+    var inst = ch(null, "c-inv");
+
+    inst.setOption({
+      backgroundColor: "transparent", textStyle: { color: TXT }, animation: false,
+      grid: { left: 6, right: 18, top: 44, bottom: 26, containLabel: true },
+      legend: { top: 0, textStyle: { color: TXT }, data: ["10Y − 2Y 利差", "10Y − 3M 利差"] },
+      tooltip: {
+        trigger: "axis", confine: true, backgroundColor: TIPBG, borderColor: GRID,
+        textStyle: { color: INK, fontSize: 13 },
+        formatter: function (params) {
+          if (!params || !params.length) return "";
+          var idx = params[0].dataIndex, dtStr = xs[idx], v2 = s2[idx], v3 = s3[idx];
+          var inRec = INV_RECESSIONS.some(function (r) { return dtStr >= r[0] && dtStr <= r[1]; });
+          function row(label, color, v) {
+            if (v == null) return '<div style="margin-top:3px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + label + '：<span style="color:' + MUTED + '">無資料</span></div>';
+            var st = invStatus(v);
+            var stCol = st.cls === "red" ? C_DANGER : (st.cls === "yellow" ? C_WARN : C_OK);
+            return '<div style="display:flex;justify-content:space-between;gap:14px;margin-top:3px"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + label + '</span><span><b>' + sg(v) + '%</b> <span style="color:' + stCol + ';font-weight:700">' + st.text + '</span></span></div>';
+          }
+          return '<div style="font-weight:700;margin-bottom:4px">' + esc(dtStr) + (inRec ? ' <span style="font-size:11px;color:' + MUTED + '">· 官方經濟衰退期</span>' : '') + '</div>' +
+            row("10Y − 2Y", c2y, v2) + row("10Y − 3M", c3m, v3);
+        }
+      },
+      xAxis: {
+        type: "category", data: xs, boundaryGap: false,
+        axisLine: { lineStyle: { color: GRID } },
+        axisLabel: { color: TXT, hideOverlap: true, formatter: function (v) { return v.slice(0, 7); } }
+      },
+      yAxis: {
+        type: "value", scale: true,
+        axisLabel: { color: TXT, formatter: function (v) { return parseFloat(v.toFixed(2)) + "%"; } },
+        splitLine: { lineStyle: { color: GRID } }
+      },
+      series: [
+        {
+          name: "倒掛警戒區", type: "line", silent: true, showSymbol: false, connectNulls: true, legendHoverLink: false,
+          tooltip: { show: false }, lineStyle: { width: 0 }, itemStyle: { opacity: 0 },
+          areaStyle: { color: redArea, origin: 0 }, data: calcNeg(true, true), z: 1,
+          markLine: {
+            silent: true, symbol: "none",
+            lineStyle: { color: C_DANGER, width: 1.5, type: "dashed" },
+            label: { color: C_DANGER, fontWeight: 650, fontSize: 11, formatter: "0.00% 倒掛警戒線", position: "insideEndTop" },
+            data: [{ yAxis: 0 }]
+          },
+          markArea: recAreas.length ? {
+            silent: true, itemStyle: { color: recBg },
+            label: { show: showRecLabel, position: "insideTop", color: MUTED, fontSize: 11, distance: 4 },
+            data: recAreas
+          } : undefined
+        },
+        {
+          name: "10Y − 2Y 利差", type: "line", showSymbol: false, connectNulls: true,
+          lineStyle: { width: 2.2, color: c2y }, itemStyle: { color: c2y }, data: s2, z: 3
+        },
+        {
+          name: "10Y − 3M 利差", type: "line", showSymbol: false, connectNulls: true,
+          lineStyle: { width: 2.0, color: c3m }, itemStyle: { color: c3m }, data: s3, z: 2
+        }
+      ]
+    }, true);
+    inst.off("legendselectchanged");
+    inst.on("legendselectchanged", function (ev) {
+      var sel = ev.selected || {};
+      inst.setOption({ series: [{ name: "倒掛警戒區", data: calcNeg(sel["10Y − 2Y 利差"] !== false, sel["10Y − 3M 利差"] !== false) }] });
+    });
+  }
+
+  function renderInversion() {
+    renderInversionCards();
+    renderInversionChart();
+  }
+
   function boot(d) {
     D = d;
     var s = d.sources || {}, f = s.fred || {}, a = s.auctions || {};
@@ -489,6 +721,22 @@
   }
   $("dy").addEventListener("input", function () { if (D) renderCalc(); });
   getJSON("./data/bonds_dashboard.json").then(boot).catch(function (e) { $("meta").innerHTML = '<span class="err">資料載入失敗：' + esc(e.message || e) + "</span>"; });
+  getJSON("./data/yield_inversion.json").then(function (d) { INV = d; renderInversion(); }).catch(function (e) {
+    $("inv-date").textContent = "資料尚未更新";
+    $("inv-cards").innerHTML = '<p class="err sm:col-span-2">暫時無法載入倒掛利差資料（' + esc(e.message || e) + '）</p>';
+    $("c-inv").parentNode.hidden = true;
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    var onTheme = function () {
+      readTheme();
+      AC = { short: C_SHORT, mid: C_MID, long: C_LONG };
+      if (INV) renderInversion();
+      if (D) { renderAlloc(); renderCurve(); renderTP(); renderAuctions(); renderEtfs(); renderCalc(); }
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onTheme);
+    else if (mq.addListener) mq.addListener(onTheme);
+  }
   window.addEventListener("resize", function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); });
 })();
 </script>

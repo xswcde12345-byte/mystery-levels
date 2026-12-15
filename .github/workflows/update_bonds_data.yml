@@ -43,7 +43,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bonds_dashboard.json
+          for f in data/bonds_dashboard.json data/yield_inversion.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --staged --quiet; then
             echo "No data change"
             echo "changed=false" >> "$GITHUB_OUTPUT"
