@@ -160,13 +160,19 @@
 
   function renderCdsTable(rows) {
     if (!rows || !rows.length) return '<p class="na">尚無資料</p>';
-    const body = rows.map((r) => {
+    const validDates = rows.map((r) => r.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort();
+    const maxMs = validDates.length ? Date.parse(validDates[validDates.length - 1]) : 0;
+    const isStale = (r) => r.latest_bps != null && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && maxMs > 0 && (maxMs - Date.parse(r.date)) > 14 * 86400000;
+    const freshRows = rows.filter((r) => !isStale(r));
+    const staleRows = rows.filter((r) => isStale(r));
+    const renderRow = (r, stale) => {
       const srcHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : `<span class="na">${esc(r.source || '查無')}</span>`;
       const valHtml = r.latest_bps == null ? '<span class="na">查無</span>' : `<b>${Number(r.latest_bps).toFixed(1)}</b>`;
       const isDaily = (r.source || '').startsWith('Investing.com');
       const dash = isDaily ? '查無' : '—';
+      const staleTag = stale ? ' <span class="tag" style="color:var(--warn,#b25000);border:1px solid var(--warn,#b25000);background:var(--warn-bg,rgba(255,149,0,.14));margin-left:6px">舊報價</span>' : '';
       return `<tr>
-        <td><span class="code">${esc(r.company)}</span><span class="tk">${esc(r.ticker)}</span></td>
+        <td><span class="code">${esc(r.company)}</span><span class="tk">${esc(r.ticker)}</span>${staleTag}</td>
         <td>${valHtml}</td>
         <td>${esc(r.date || '查無')}</td>
         <td>${fmtPct(r.chg_1w_pct, dash)}</td>
@@ -174,11 +180,19 @@
         <td>${fmtPct(r.chg_3m_pct, dash)}</td>
         <td class="left">${srcHtml}</td>
       </tr>`;
-    }).join('');
-    return `<div class="tbl"><table>
+    };
+    const mainTbl = `<div class="tbl"><table>
       <thead><tr><th>公司</th><th>最新 CDS (bps)</th><th>報價日</th><th>1W</th><th>1M</th><th>3M</th><th class="left">來源</th></tr></thead>
-      <tbody>${body}</tbody>
+      <tbody>${freshRows.map((r) => renderRow(r, false)).join('')}</tbody>
     </table></div>`;
+    if (!staleRows.length) return mainTbl;
+    return mainTbl + `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)">
+      <div class="meta" style="font-size:.84rem;font-weight:650;margin-bottom:6px">參考／舊口徑報價（報價日距最新超過 14 天，非同日日度序列）</div>
+      <div class="tbl"><table>
+        <thead><tr><th>公司</th><th>參考 CDS (bps)</th><th>報價日</th><th>1W</th><th>1M</th><th>3M</th><th class="left">來源</th></tr></thead>
+        <tbody>${staleRows.map((r) => renderRow(r, true)).join('')}</tbody>
+      </table></div>
+    </div>`;
   }
 
   function renderCreditTable(rows) {

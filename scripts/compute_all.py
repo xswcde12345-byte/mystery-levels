@@ -809,8 +809,12 @@ def compute_txf(asof: date, txf_hist: list[dict], use_cache: bool = True,
     snap = (ticks or {}).get("snap")
     if snap:
         h, l, c = snap["high"], snap["low"], snap["close"]
-        _, rec["upper"], rec["lower"] = center_bands(h, l, c)
-        rec["middle"] = middle_value(h, l, c, Decimal(str(snap["vwap"])), Decimal(1), True)
+        if D(h) <= D(l):
+            rec["upper"] = rec["lower"] = rec["middle"] = r2(D(c))
+        else:
+            _, rec["upper"], rec["lower"] = center_bands(h, l, c)
+            mid = middle_value(h, l, c, Decimal(str(snap["vwap"])), Decimal(1), True)
+            rec["middle"] = min(max(mid, rec["lower"]), rec["upper"])
         rec["snap"] = snap
     else:
         rec["middle_pending"] = True
@@ -820,8 +824,8 @@ def compute_txf(asof: date, txf_hist: list[dict], use_cache: bool = True,
         for key, start in (("week_line", week_monday(asof)), ("month_line", month_start(asof))):
             win = [b for b in txf_hist if start <= b["date"] < asof] + [nb]
             rec[key] = mix_514(max(b["high"] for b in win), min(b["low"] for b in win), nc)
-        rec["above_week"] = rec["close"] >= rec["week_line"]
-        rec["above_month"] = rec["close"] >= rec["month_line"]
+        rec["above_week"] = round(float(rec["close"]), 2) >= round(float(rec["week_line"]), 2)
+        rec["above_month"] = round(float(rec["close"]), 2) >= round(float(rec["month_line"]), 2)
     rec["pos"] = pos_flag(rec["close"], rec["upper"], rec["middle"], rec["lower"])
     rec["pos_label"] = POS_LABEL[rec["pos"]]
     rec["name"] = f"台指期全盤（{last['contract']}）"
@@ -908,13 +912,19 @@ def mix_514(hh, ll, c) -> float:
 
 
 def pos_flag(close, upper, middle, lower) -> str:
-    if close >= upper:
-        return "au"      # 站上 上軌
-    if close >= middle:
-        return "bu"      # 介於 中軌–上軌（含等於中軌）
-    if close > lower:
-        return "bl"      # 介於 下軌–中軌
-    return "dl"          # 跌破 下軌（含等於下軌）
+    c = round(float(close), 2)
+    u = round(float(upper), 2)
+    m = round(float(middle), 2)
+    l = round(float(lower), 2)
+    if u <= l:
+        return "flat"    # 平盤無振幅
+    if c > u:
+        return "au"      # 站上 上軌（嚴格大於）
+    if c < l:
+        return "dl"      # 跌破 下軌（嚴格小於）
+    if c >= m:
+        return "bu"      # 介於 中軌–上軌（含等於中軌或上軌）
+    return "bl"          # 介於 下軌–中軌（含等於下軌）
 
 
 POS_LABEL = {
@@ -922,6 +932,7 @@ POS_LABEL = {
     "bu": "介於 中軌–上軌",
     "bl": "介於 下軌–中軌",
     "dl": "跌破 下軌",
+    "flat": "平盤無振幅",
 }
 
 
@@ -962,8 +973,12 @@ def _adjust_splits(history: list[dict]) -> list[dict]:
 def compute_one(last: dict, history: list[dict], asof: date, use_vwap: bool) -> dict:
     history = _adjust_splits(history)
     h, l, c = last["high"], last["low"], last["close"]
-    _, upper, lower = center_bands(h, l, c)
-    middle = middle_value(h, l, c, last.get("amount"), last.get("volume"), use_vwap)
+    if D(h) <= D(l):
+        upper = lower = middle = r2(D(c))
+    else:
+        _, upper, lower = center_bands(h, l, c)
+        middle = middle_value(h, l, c, last.get("amount"), last.get("volume"), use_vwap)
+        middle = min(max(middle, lower), upper)
     mon, fri = week_monday(asof), asof
     ms = month_start(asof)
     week = [b for b in history if mon <= b["date"] <= fri]
@@ -990,8 +1005,8 @@ def compute_one(last: dict, history: list[dict], asof: date, use_vwap: bool) -> 
         "month_line": month_line,
         "pos": pos,
         "pos_label": POS_LABEL[pos],
-        "above_week": c >= week_line,
-        "above_month": c >= month_line,
+        "above_week": round(float(c), 2) >= round(float(week_line), 2),
+        "above_month": round(float(c), 2) >= round(float(month_line), 2),
         "amount": last.get("amount"),
         "volume": last.get("volume"),
     }
@@ -1184,38 +1199,62 @@ def fetch_otc_month(year: int, month: int, use_cache: bool = True) -> list[dict]
 
 
 def verify(rows_by_symbol: dict[str, dict], asof: date) -> dict:
-    if not GOLDEN.exists():
-        return {"skipped": True, "reason": "no golden file"}
     checks = []
-    with GOLDEN.open() as f:
-        for rec in csv.DictReader(f):
-            if rec.get("date") and rec["date"] != iso(asof):
-                continue
-            sym = rec["symbol"]
-            got = rows_by_symbol.get(sym)
-            if not got:
-                checks.append({"symbol": sym, "ok": False, "reason": "missing in output"})
-                continue
-            ok = True
-            diffs = {}
-            for k_src, k_out in (
-                ("upper", "upper"), ("middle", "middle"), ("lower", "lower"),
-                ("week_line", "week_line"), ("month_line", "month_line"),
-            ):
-                if k_src not in rec:
+    # 1. 若有對應當日的黃金基準檔，逐項做零誤差比對
+    if GOLDEN.exists():
+        with GOLDEN.open() as f:
+            for rec in csv.DictReader(f):
+                if rec.get("date") and rec["date"] != iso(asof):
                     continue
-                exp = fnum(rec[k_src])
-                if exp is None:
+                sym = rec["symbol"]
+                got = rows_by_symbol.get(sym)
+                if not got:
+                    checks.append({"symbol": sym, "kind": "golden", "ok": False, "reason": "missing in output"})
                     continue
-                err = abs(got[k_out] - exp)
-                diffs[k_src] = {"expected": exp, "got": got[k_out], "err": round(err, 6)}
-                if err > 1e-9:
-                    ok = False
-            checks.append({"symbol": sym, "ok": ok, "diffs": diffs})
-    n = sum(1 for c in checks if c.get("ok") is True)
-    n_fail = sum(1 for c in checks if c.get("ok") is False)
+                ok = True
+                diffs = {}
+                for k_src, k_out in (
+                    ("upper", "upper"), ("middle", "middle"), ("lower", "lower"),
+                    ("week_line", "week_line"), ("month_line", "month_line"),
+                ):
+                    if k_src not in rec:
+                        continue
+                    exp = fnum(rec[k_src])
+                    if exp is None:
+                        continue
+                    err = abs(got[k_out] - exp)
+                    diffs[k_src] = {"expected": exp, "got": got[k_out], "err": round(err, 6)}
+                    if err > 1e-9:
+                        ok = False
+                checks.append({"symbol": sym, "kind": "golden", "ok": ok, "diffs": diffs})
+
+    # 2. 每日全市場不變量驗算：確保 upper >= middle >= lower 且 pos 標籤與四捨五入後比對完全一致
+    inv_pass = 0
+    inv_fail = 0
+    for sym, got in rows_by_symbol.items():
+        u, m, l, c = got.get("upper"), got.get("middle"), got.get("lower"), got.get("close")
+        ok = (
+            all(v is not None for v in (u, m, l, c))
+            and round(float(u), 2) >= round(float(m), 2) >= round(float(l), 2)
+            and got.get("pos") == pos_flag(c, u, m, l)
+        )
+        if ok:
+            inv_pass += 1
+        else:
+            inv_fail += 1
+            if len(checks) < 50:
+                checks.append({
+                    "symbol": sym, "kind": "invariant", "ok": False,
+                    "got": {"close": c, "upper": u, "middle": m, "lower": l, "pos": got.get("pos")},
+                })
+
+    g_pass = sum(1 for c in checks if c.get("kind") == "golden" and c.get("ok") is True)
+    g_fail = sum(1 for c in checks if c.get("kind") == "golden" and c.get("ok") is False)
+    n = g_pass + inv_pass
+    n_fail = g_fail + inv_fail
     return {
         "asof": iso(asof),
+        "mode": "golden" if (g_pass + g_fail) > 0 else "invariant",
         "checked": n + n_fail,
         "passed": n,
         "failed": n_fail,
@@ -1257,6 +1296,7 @@ def build_payload(asof: date, stocks: list[dict], indices: list[dict], ver: dict
         "indices": [slim_row(r) for r in indices],
         "stocks": [slim_row(r) for r in stocks],
         "verification": {
+            "mode": ver.get("mode"),
             "checked": ver.get("checked"),
             "passed": ver.get("passed"),
             "failed": ver.get("failed"),

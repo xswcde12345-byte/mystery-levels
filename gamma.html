@@ -338,6 +338,21 @@
       const freshLive = m.is_live && updMs > 0 && (nowMs - updMs) < LIVE_STALE_MS;
       const liveTag = freshLive ? `<span class="live-pill"><i class="live-dot"></i>${sessLbl}</span>` : "";
       const spotLbl = m.fut_name && m.fut_price != null ? `現價（${esc(m.fut_name)} ${fmtPx(m.fut_price)}）` : "現價";
+      const cw = m.all.call_wall, pw = m.all.put_wall;
+      const wallMeta = (prof, spot) => {
+        const rows = prof.strikes || [];
+        const cwAbove = prof.call_wall_above !== undefined ? prof.call_wall_above : (spot != null ? (rows.filter(r => r.k > spot && r.call > 0).sort((a, b) => b.call - a.call)[0]?.k ?? null) : null);
+        const pwBelow = prof.put_wall_below !== undefined ? prof.put_wall_below : (spot != null ? (rows.filter(r => r.k < spot && r.put < 0).sort((a, b) => a.put - b.put)[0]?.k ?? null) : null);
+        const same = prof.call_wall != null && prof.call_wall === prof.put_wall;
+        const cwTag = same ? "多空重疊" : (prof.call_wall != null && spot != null && prof.call_wall <= spot ? "已突破" : "");
+        const pwTag = same ? "多空重疊" : (prof.put_wall != null && spot != null && prof.put_wall >= spot ? "已在上方" : "");
+        const cwSub = (prof.call_wall != null && spot != null && prof.call_wall <= spot && cwAbove != null && cwAbove !== prof.call_wall) ? `上方阻力 ${fmtInt(cwAbove)}` : "";
+        const pwSub = (prof.put_wall != null && spot != null && prof.put_wall >= spot && pwBelow != null && pwBelow !== prof.put_wall) ? `下方支撐 ${fmtInt(pwBelow)}` : "";
+        return { cwTag, pwTag, cwSub, pwSub };
+      };
+      const wm = wallMeta(m.all, m.spot);
+      const cwBadge = wm.cwTag ? ` <span style="font-size:.7rem;padding:0 5px;border-radius:999px;background:var(--warn-bg,rgba(255,149,0,.15));color:var(--warn,#b25000);font-weight:700">${wm.cwTag}</span>` : "";
+      const pwBadge = wm.pwTag ? ` <span style="font-size:.7rem;padding:0 5px;border-radius:999px;background:var(--warn-bg,rgba(255,149,0,.15));color:var(--warn,#b25000);font-weight:700">${wm.pwTag}</span>` : "";
       return `<button type="button" class="card" data-k="${k}" aria-pressed="${k === cur}">
         <div class="c-top">
           <span class="c-name">${esc(m.short)}${liveTag}</span>
@@ -355,8 +370,8 @@
         <div class="lv-grid">
           <div class="lv spot"><small>${spotLbl}</small><strong>${fmtPx(m.spot)}</strong></div>
           <div class="lv flip"><small>翻轉點</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
-          <div class="lv cw"><small>Call Wall</small><strong>${fmtInt(m.all.call_wall)}</strong></div>
-          <div class="lv pw"><small>Put Wall</small><strong>${fmtInt(m.all.put_wall)}</strong></div>
+          <div class="lv cw"><small>Call Wall${cwBadge}</small><strong>${fmtInt(cw)}</strong>${wm.cwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.cwSub}</small>` : ""}</div>
+          <div class="lv pw"><small>Put Wall${pwBadge}</small><strong>${fmtInt(pw)}</strong>${wm.pwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.pwSub}</small>` : ""}</div>
         </div>
       </button>`;
     }).join("");
@@ -399,11 +414,22 @@
 
     renderChart(m, prof);
 
+    const rows = prof.strikes || [];
+    const cwAbove = prof.call_wall_above !== undefined ? prof.call_wall_above : (m.spot != null ? (rows.filter(r => r.k > m.spot && r.call > 0).sort((a, b) => b.call - a.call)[0]?.k ?? null) : null);
+    const pwBelow = prof.put_wall_below !== undefined ? prof.put_wall_below : (m.spot != null ? (rows.filter(r => r.k < m.spot && r.put < 0).sort((a, b) => a.put - b.put)[0]?.k ?? null) : null);
+    const sameW = prof.call_wall != null && prof.call_wall === prof.put_wall;
+    const cwNote = sameW ? "（重疊）" : (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot ? "（已突破）" : "");
+    const pwNote = sameW ? "（重疊）" : (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot ? "（在上方）" : "");
+    const extraChips = [
+      (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot && cwAbove != null && cwAbove !== prof.call_wall) ? `<div class="mchip">上方阻力牆<b>${fmtInt(cwAbove)}</b></div>` : "",
+      (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot && pwBelow != null && pwBelow !== prof.put_wall) ? `<div class="mchip">下方支撐牆<b>${fmtInt(pwBelow)}</b></div>` : "",
+    ].join("");
     $("metrics").innerHTML = `
       <div class="mchip">買權<b class="pos">${fmtGex(prof.call_gex, m.unit)}</b></div>
       <div class="mchip">賣權<b class="neg">${fmtGex(prof.put_gex, m.unit)}</b></div>
-      <div class="mchip">Call Wall<b>${fmtInt(prof.call_wall)}</b></div>
-      <div class="mchip">Put Wall<b>${fmtInt(prof.put_wall)}</b></div>
+      <div class="mchip">Call Wall${cwNote}<b>${fmtInt(prof.call_wall)}</b></div>
+      <div class="mchip">Put Wall${pwNote}<b>${fmtInt(prof.put_wall)}</b></div>
+      ${extraChips}
     `;
 
     renderHistory(m);

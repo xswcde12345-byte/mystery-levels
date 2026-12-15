@@ -176,6 +176,10 @@ def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float,
     put_rows = [row for row in near_rows if row["put"] < 0]
     call_wall = max(call_rows, key=lambda x: x["call"])["k"] if call_rows else None
     put_wall = min(put_rows, key=lambda x: x["put"])["k"] if put_rows else None
+    call_above_rows = [row for row in call_rows if row["k"] > spot]
+    put_below_rows = [row for row in put_rows if row["k"] < spot]
+    call_wall_above = max(call_above_rows, key=lambda x: x["call"])["k"] if call_above_rows else None
+    put_wall_below = min(put_below_rows, key=lambda x: x["put"])["k"] if put_below_rows else None
     abs_wall = max(near_rows, key=lambda x: abs(x["net"]))["k"] if near_rows else None
 
     # 取現價附近 ±strike_band_pct 的履約價供前端繪製雙向柱狀圖；若檔位過密則自動按整數間距彙整
@@ -221,15 +225,22 @@ def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float,
         for row in band
     ]
 
+    def _fmt_k(v):
+        if v is None:
+            return None
+        return int(v) if float(v).is_integer() else round(v, 2)
+
     return {
         "net_gex": round(net_gex, 2),
         "call_gex": round(call_gex, 2),
         "put_gex": round(put_gex, 2),
         "regime": "positive" if net_gex >= 0 else "negative",
         "regime_label": "正 Gamma" if net_gex >= 0 else "負 Gamma",
-        "call_wall": int(call_wall) if call_wall is not None and float(call_wall).is_integer() else (round(call_wall, 2) if call_wall is not None else None),
-        "put_wall": int(put_wall) if put_wall is not None and float(put_wall).is_integer() else (round(put_wall, 2) if put_wall is not None else None),
-        "abs_wall": int(abs_wall) if abs_wall is not None and float(abs_wall).is_integer() else (round(abs_wall, 2) if abs_wall is not None else None),
+        "call_wall": _fmt_k(call_wall),
+        "put_wall": _fmt_k(put_wall),
+        "call_wall_above": _fmt_k(call_wall_above),
+        "put_wall_below": _fmt_k(put_wall_below),
+        "abs_wall": _fmt_k(abs_wall),
         "oi_call": int(oi_call_tot),
         "oi_put": int(oi_put_tot),
         "pcr_oi": round(oi_put_tot / oi_call_tot, 2) if oi_call_tot > 0 else None,

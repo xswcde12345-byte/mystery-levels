@@ -292,6 +292,7 @@
     .pill.bu { color: var(--btu); background: var(--btu-bg); }
     .pill.bl { color: var(--btd); background: var(--btd-bg); }
     .pill.dl { color: var(--dtd); background: var(--dtd-bg); }
+    .pill.flat { color: var(--muted); background: var(--bg-nested, rgba(128,128,128,.12)); }
     .pill.ok { color: var(--ok); background: var(--atu-bg); }
     .pill.no { color: var(--danger); background: var(--dtd-bg); }
     .toolbar {
@@ -587,10 +588,11 @@
       </div>
       <h3>位置區間判定</h3>
       <ul class="readable-list">
-        <li><strong>站上上軌</strong>：收盤 ≥ 上軌</li>
-        <li><strong>介於中軌–上軌</strong>：中軌 ≤ 收盤 ＜ 上軌</li>
-        <li><strong>介於下軌–中軌</strong>：下軌 ＜ 收盤 ＜ 中軌</li>
-        <li><strong>跌破下軌</strong>：收盤 ≤ 下軌</li>
+        <li><strong>站上上軌</strong>：收盤 ＞ 上軌</li>
+        <li><strong>介於中軌–上軌</strong>：中軌 ≤ 收盤 ≤ 上軌</li>
+        <li><strong>介於下軌–中軌</strong>：下軌 ≤ 收盤 ＜ 中軌</li>
+        <li><strong>跌破下軌</strong>：收盤 ＜ 下軌</li>
+        <li><strong>平盤無振幅</strong>：當日最高＝最低（振幅為 0）</li>
       </ul>
       <details class="more">
         <summary>台指期全盤、美股指數與資料來源細節</summary>
@@ -621,7 +623,7 @@
   </div>
   <script>
   const PAGE = 50;
-  const POS_LABEL = { au: "站上 上軌", bu: "介於 中軌–上軌", bl: "介於 下軌–中軌", dl: "跌破 下軌" };
+  const POS_LABEL = { au: "站上 上軌", bu: "介於 中軌–上軌", bl: "介於 下軌–中軌", dl: "跌破 下軌", flat: "平盤無振幅" };
   const fmt = (v) => Number(v).toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const $ = (id) => document.getElementById(id);
 
@@ -771,7 +773,7 @@
     xs = [...xs].sort((a, b) => {
       let d;
       if (k === "symbol") d = String(a.symbol).localeCompare(String(b.symbol), "zh-Hant");
-      else if (k === "pos") d = ({ au:0, bu:1, bl:2, dl:3 }[a.pos] ?? 9) - ({ au:0, bu:1, bl:2, dl:3 }[b.pos] ?? 9);
+      else if (k === "pos") d = ({ au:0, bu:1, bl:2, dl:3, flat:4 }[a.pos] ?? 9) - ({ au:0, bu:1, bl:2, dl:3, flat:4 }[b.pos] ?? 9);
       else d = (Number(a[k]) || 0) - (Number(b[k]) || 0);
       return asc ? d : -d;
     });
@@ -859,7 +861,11 @@
       const n = (data.counts && data.counts.stocks) || ROWS.length;
       const ver = data.verification || {};
       let vtxt = "";
-      if (ver.passed && ver.checked) vtxt = ` · 驗證：${ver.passed}/${ver.checked} 個樣本五個點位 0 誤差`;
+      if (ver.passed && ver.checked) {
+        vtxt = ver.mode === "invariant"
+          ? ` · 驗證：${ver.passed}/${ver.checked} 檔軌序與標籤 0 異常`
+          : ` · 驗證：${ver.passed}/${ver.checked} 個樣本五個點位 0 誤差`;
+      }
       // 資料未齊（上櫃／台指期尚未公布）時明講，不要把半套寫成全市場
       const missing = data.missing || [
         ...((data.counts && data.counts.tpex) ? [] : ["TPEX"]),

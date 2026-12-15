@@ -353,7 +353,7 @@
       return '<div class="card sig ' + s.light + '"><div class="lab">' + label + '</div><div class="ttl"><span class="lamp"></span>' + esc(s.title) + ' <span class="meta">' + LAMP[s.light] + '</span></div><p>' + esc(s.text) + '</p><div class="nums">' + nums + "</div></div>";
     }
     var c = S.curve, t = S.term_premium, a = S.auction;
-    out.push(card("殖利率曲線狀態（近 20 交易日）", c, c ? "<span>10Y <b>" + c.y10.toFixed(2) + "%</b>（" + sg(c.chg10) + "）</span><span>2Y <b>" + c.y2.toFixed(2) + "%</b>（" + sg(c.chg2) + "）</span><span>利差 <b>" + sg(c.spread) + "</b>（" + sg(c.chg_spread) + "）</span><span>資料 " + c.date + "</span>" : ""));
+    out.push(card("殖利率曲線狀態（近 20 交易日）", c, c ? "<span>10Y <b>" + c.y10.toFixed(2) + "%</b>（" + sg(c.chg10) + "）</span><span>2Y <b>" + c.y2.toFixed(2) + "%</b>（" + sg(c.chg2) + "）</span><span>利差 <b>" + sg(c.spread) + "</b>（" + sg(c.chg_spread) + "）</span><span>DGS10/DGS2 基準日 " + c.date + "</span>" : ""));
     out.push(card("10Y 期限溢價水位", t, t ? "<span>現值 <b>" + t.value.toFixed(2) + "%</b></span><span>60 日高 <b>" + t.high60.toFixed(2) + "%</b></span><span>回落 <b>" + t.pullback.toFixed(2) + "</b></span><span>資料 " + t.date + "</span>" : ""));
     out.push(card("最近一期 10Y／30Y 拍賣", a, a ? a.items.map(function (i) { return "<span>" + i.k + " " + i.date + "：倍數 <b>" + i.btc.toFixed(2) + "</b>、交易商 <b>" + (i.dealer_pct == null ? "—" : i.dealer_pct.toFixed(1) + "%") + "</b></span>"; }).join("") : ""));
     $("sigs").innerHTML = out.join("");
@@ -593,7 +593,7 @@
         '<div class="inv-kpi-top"><div><div class="inv-kpi-name">' + sp.name + '</div><div class="inv-kpi-sub">' + sp.sub + '</div></div>' +
         '<span class="inv-pill ' + st.cls + '"><i></i>' + st.text + '</span></div>' +
         '<div class="inv-kpi-val">' + (val == null ? "—" : sg(val) + "%") + '</div>' +
-        '<div class="inv-kpi-sub">' + st.desc + (dtStr ? "｜資料日 " + esc(dtStr) : "") + '</div></div>';
+        '<div class="inv-kpi-sub">' + st.desc + (dtStr ? "｜FRED " + sp.key + " 資料日 " + esc(dtStr) : "") + '</div></div>';
     }).join("");
     latestDates.sort();
     var lastD = latestDates.length ? latestDates[latestDates.length - 1] : null;

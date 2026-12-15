@@ -328,7 +328,7 @@ def fetch_etf(symbols: list[str]) -> dict:
                 "returns_basis": "含息總報酬（Adj Close）",
                 "dd_pct": _pct(lc, peak[1]), "peak_date": peak[0].isoformat(), "peak_close": round(peak[1], 3),
                 "ma20": round(ma20, 3), "ma60": round(ma60, 3),
-                "below_ma20": lc < ma20, "below_ma60": lc < ma60,
+                "below_ma20": round(lc, 2) < round(ma20, 2), "below_ma60": round(lc, 2) < round(ma60, 2),
                 "ttm_div": round(divs, 4), "ttm_yield_pct": round(divs / lc * 100, 2) if divs > 0 else None,
             }
         except Exception as e:  # noqa: BLE001
@@ -747,7 +747,7 @@ def weights_asof(inp: dict, t: str) -> tuple[dict, dict]:
         closes = [inp["px"][sym][d] for d in ds]
         if len(closes) >= 60:
             etfs[sym] = {"last_close": closes[-1], "ma60": round(sum(closes[-60:]) / 60, 3),
-                         "below_ma60": closes[-1] < sum(closes[-60:]) / 60}
+                         "below_ma60": round(closes[-1], 2) < round(sum(closes[-60:]) / 60, 2)}
     curve = sig_curve(fred)
     sig = {"curve": curve, "term_premium": sig_tp(fred)}
     banner = sig_banner(fred, {"TLT": etfs.get("TLT", {})}, curve)   # 回測以 TLT 代表長債是否跌破季線

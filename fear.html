@@ -138,7 +138,7 @@
         </div>
         <div class="scale-card">
           <strong>比特幣（每日約上午 8 時更新，含週末）</strong>
-          轉載 Alternative.me 官方指數：0＝極度恐懼、100＝極度貪婪（與股市方向相反）。
+          原為 Alternative.me 官方恐懼貪婪指數，本頁已統一反向換算（<code>100 − 官方值</code>）為「100＝極度恐慌」，與股市分頁方向一致（同時標註官方原值對照）。
         </div>
       </div>
       <p class="meta" style="margin-top:8px">本頁只呈現事實與歷史統計，不構成投資建議。</p>
@@ -206,7 +206,7 @@
         <li><strong>美股標普500</strong>：SPY 還原權息收盤（Yahoo Finance）、Cboe 官方 VIX 與 3 個月 VIX、聖路易聯準銀行金融壓力指數（FRED，每週更新），與對照網站算法一致。</li>
         <li><strong>美股納指</strong>：比照標普500方法自建（對照網站無納指），使用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance）與相同金融壓力指數；因無足夠長期的公開 3 個月 VXN，故未納入期限結構。</li>
         <li><strong>費半</strong>：費城半導體指數、那斯達克綜合指數（Yahoo Finance）與 Cboe VXN。</li>
-        <li><strong>比特幣</strong>：轉載 Alternative.me 官方恐懼與貪婪指數（每日約 UTC 0 時／台北時間上午 8 時更新，含週末），走勢價格取自 Yahoo Finance BTC-USD。分數 0 為極度恐懼、100 為極度貪婪，與股市恐慌度方向相反。</li>
+        <li><strong>比特幣</strong>：採用 Alternative.me 官方恐懼與貪婪指數（每日約 UTC 0 時／台北時間上午 8 時更新，含週末），走勢價格取自 Yahoo Finance BTC-USD。本頁已統一反向換算為「100 − 官方值」（0＝極度貪婪／平靜、100＝極度恐慌），與各股市分頁方向一致。</li>
         <li><strong>未收錄項目</strong>：台指 VIX、選擇權 Put/Call 比、散戶多空比。</li>
       </ul>
     </section>
@@ -235,9 +235,36 @@ const sgn = (x, dec=1, unit='') => x == null ? '<span class="na">–</span>' : (
 const BCOL = {'平靜':'#5fa8d3','正常':'#8cc084','緊張':'#e6b450','恐慌':'#e07b39','極度恐慌':'#c62828',
   '極度恐懼':'#c62828','恐懼':'#e07b39','中性':'#e6b450','貪婪':'#8cc084','極度貪婪':'#2e7d32'};
 const isFng = (j) => j && j.scale === 'fng';
+const isBtc = (j) => j && j.scale === 'fear_btc';
 const bandOf = (s, fng) => fng
   ? (s <= 25 ? '極度恐懼' : s <= 46 ? '恐懼' : s <= 54 ? '中性' : s <= 75 ? '貪婪' : '極度貪婪')
   : (s < 25 ? '平靜' : s < 50 ? '正常' : s < 75 ? '緊張' : s < 90 ? '恐慌' : '極度恐慌');
+function normalizeBtc(j) {
+  if (!j || j.scale !== 'fng') return j;
+  const inv = v => (v == null ? null : Math.round((100 - v) * 10) / 10);
+  j.orig_score = j.score;
+  j.orig_band = j.band;
+  j.orig_prev = j.prev ? j.prev.score : null;
+  j.score = Math.round(100 - j.score);
+  j.score_raw = inv(j.score_raw ?? j.orig_score);
+  j.band = bandOf(j.score, false);
+  for (const k of ['prev', 'week', 'month']) {
+    if (j[k] && j[k].score != null) {
+      j[k].score = Math.round(100 - j[k].score);
+      if (j[k].raw != null) j[k].raw = inv(j[k].raw);
+      j[k].band = bandOf(j[k].score, false);
+    }
+  }
+  if (j.hist && Array.isArray(j.hist.score)) j.hist.score = j.hist.score.map(inv);
+  if (Array.isArray(j.episodes)) j.episodes = j.episodes.map(e => ({ ...e, score: Math.round(100 - e.score) }));
+  const bMap = { '極度恐懼': '極度恐慌', '恐懼': '恐慌', '中性': '緊張', '貪婪': '正常', '極度貪婪': '平靜' };
+  if (Array.isArray(j.stats)) {
+    j.stats = j.stats.map(r => bMap[r.band] ? { ...r, band: bMap[r.band], _orig: r.band } : r);
+  }
+  j.name = '比特幣恐慌度';
+  j.scale = 'fear_btc';
+  return j;
+}
 function fmtVal(v, c) {
   if (v == null) return '<span class="na">–</span>';
   const dec = c.dec ?? 1;
@@ -278,7 +305,7 @@ function gauges() {
       <div class="ticks">${isFng(j)
         ? '<span style="left:0%;transform:none">恐懼 0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%;transform:translateX(-100%)">100 貪婪</span>'
         : '<span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%;transform:translateX(-75%)">90</span><span style="left:100%;transform:translateX(-100%)">100</span>'}</div>
-      <div class="hist">${h}</div></button>`;
+      <div class="hist">${h}${isBtc(j) ? ` · 官方原值 ${j.orig_score}` : ''}</div></button>`;
   }).join('');
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.onclick = () => select(b.dataset.k));
 }
@@ -293,9 +320,13 @@ function select(k) {
   const j = D[k];
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
-  const fng = isFng(j);
-  $('comp-score-wrap').hidden = fng;
-  if (fng) {
+  const fng = isFng(j), btc = isBtc(j);
+  $('comp-score-wrap').hidden = fng || btc;
+  if (btc) {
+    $('comp-title').textContent = j.name;
+    $('comp-meta').textContent = '資料到 ' + ymd(j.asof) + '（世界標準時間 0 時，約台北時間上午 8 時公布）';
+    $('comp-sum').innerHTML = `換算恐慌度 <b class="b-${j.band}">${j.score}</b>（${j.band}；原 Alternative.me 官方恐懼貪婪 <b>${j.orig_score}</b>）${j.prev ? '，前一日 ' + j.prev.score + '（官方 ' + j.orig_prev + '）' : ''}。<div class="plain" style="margin-top:10px"><div class="plain-title">怎麼來的</div>原始資料取自 Alternative.me 官方加密貨幣恐懼與貪婪指數（0＝極度恐懼、100＝極度貪婪），本頁已統一以 <code>100 − 官方值</code> 反向換算為「100＝極度恐慌」，與股市分頁方向一致。</div>`;
+  } else if (fng) {
     $('comp-title').textContent = j.name;
     $('comp-meta').textContent = '資料到 ' + ymd(j.asof) + '（世界標準時間 0 時，約台北時間上午 8 時公布）';
     $('comp-sum').innerHTML = `官方指數 <b class="b-${j.band}">${j.score}</b>（${j.band}）${j.prev ? '，前一日 ' + j.prev.score + '（' + (j.prev.band || '') + '）' : ''}。` + (j.construct_note ? `<div class="plain" style="margin-top:10px"><div class="plain-title">怎麼來的</div>${esc(j.construct_note)}</div>` : '');
@@ -309,23 +340,27 @@ function select(k) {
     if (j.refs && j.refs.length) $('ref-tbl').innerHTML = tableRows(j.refs, true);
   }
   $('trend-title').textContent = fng ? '恐懼貪婪指數與比特幣走勢' : '恐慌度與' + j.index_name + '走勢';
-  $('trend-plain').innerHTML = fng
+  $('trend-plain').innerHTML = btc
+    ? '<div class="plain-title">白話說明</div><ul>'
+      + '<li><strong>上圖（比特幣美元價格）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為換算恐慌度 ≥ 75、紅底為 ≥ 90；紅點標示每一次進入官方極度恐懼（換算恐慌度 ≥ 75）。</li>'
+      + '<li><strong>下圖（換算恐慌度）</strong>：由 <code>100 − 官方恐懼貪婪指數</code> 換算，越高越恐慌（100＝極度恐慌）。</li></ul>'
+    : (fng
     ? '<div class="plain-title">白話說明</div><ul>'
       + '<li><strong>上圖（比特幣美元價格）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為恐懼、紅底為極度恐懼；紅點標示每一次進入極度恐懼。</li>'
       + '<li><strong>下圖（官方指數）</strong>：靠近 0 為恐懼、靠近 100 為貪婪，依五段級別著色。</li></ul>'
     : '<div class="plain-title">白話說明</div><ul>'
       + '<li><strong>上圖（指數走勢）</strong>：採用對數刻度（相同漲跌幅高度一致）。橘底為恐慌度 ≥ 75、紅底為 ≥ 90；紅點標示每一次首次衝破 90 的極度恐慌。</li>'
       + '<li><strong>下圖（恐慌度）</strong>：依五個恐慌區間分色；5 年以前的資料採每週恐慌度最高日繪製。</li>'
-      + '<li><strong>歷史特徵</strong>：恐慌度超過 90 多半落在急跌尾段，但也曾出現衝高後指數續跌的情況。</li></ul>';
-  $('stat-title').textContent = fng ? '過去各級別的時候，比特幣之後怎麼走' : '過去恐慌度高的時候，' + j.index_name + '之後怎麼走';
-  $('stat-meta').textContent = fng
-    ? `依官方分級（${j.stats_start.slice(0,4)} 年起，120 日報酬算到 ${ymd(j.stats_end)}；以日曆日計算）`
+      + '<li><strong>歷史特徵</strong>：恐慌度超過 90 多半落在急跌尾段，但也曾出現衝高後指數續跌的情況。</li></ul>');
+  $('stat-title').textContent = (fng || btc) ? '過去各級別的時候，比特幣之後怎麼走' : '過去恐慌度高的時候，' + j.index_name + '之後怎麼走';
+  $('stat-meta').textContent = (fng || btc)
+    ? `依官方分級換算（${j.stats_start.slice(0,4)} 年起，120 日報酬算到 ${ymd(j.stats_end)}；以日曆日計算）`
     : `依恐慌度區間（${j.stats_start.slice(0,4)} 年起，120 天報酬算到 ${ymd(j.stats_end)}）`;
-  $('ep-title').textContent = fng ? '歷次極度恐懼（第一次進入極度恐懼）' : '歷次極度恐慌（恐慌度第一次到 90 以上）';
-  $('stat-plain').innerHTML = fng
+  $('ep-title').textContent = btc ? '歷次極度恐慌（換算恐慌度 ≥ 75，即官方極度恐懼 ≤ 25）' : (fng ? '歷次極度恐懼（第一次進入極度恐懼）' : '歷次極度恐慌（恐慌度第一次到 90 以上）');
+  $('stat-plain').innerHTML = (fng || btc)
     ? '<div class="plain-title">白話說明</div><ul>'
       + '<li><strong>報酬與統計</strong>：以當天價格算到之後第 20、60、120 個日曆日的漲跌幅；「中位數」代表一半的日子比它好、一半比它差，「上漲比例」為上漲天數占比。</li>'
-      + '<li><strong>區間表 vs. 歷次表</strong>：上方分級表會計入同一段極度恐懼的每一天（天數多不等於事件多）；下方「歷次」表每段只算第一天（前 60 天內曾進入極度恐懼者不重複算）。</li>'
+      + '<li><strong>區間表 vs. 歷次表</strong>：上方分級表依官方五段級別反向對應（極度恐慌＝換算 75–100、恐慌＝54–74、緊張＝46–53、正常＝25–45、平靜＝0–24）；下方「歷次」表每段只算第一天（前 60 天內曾進入者不重複算）。</li>'
       + '<li><strong>最多再跌</strong>：指之後 120 個日曆日內最低價較當天再跌多少。以上皆為歷史統計，不代表未來表現。</li></ul>'
     : '<div class="plain-title">白話說明</div><ul>'
       + '<li><strong>報酬與統計</strong>：以當天收盤算到之後第 20、60、120 個交易日的漲跌幅；「中位數」代表一半的日子比它好、一半比它差，「上漲比例」為上漲天數占比。</li>'
@@ -464,7 +499,7 @@ function chart() {
   svg.addEventListener('mouseleave', hideTip); svg.addEventListener('touchend', hideTip); svg.addEventListener('touchcancel', hideTip);
 }
 (async () => {
-  await Promise.all(MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = await r.json(); } catch (e) {} }));
+  await Promise.all(MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = normalizeBtc(await r.json()); } catch (e) {} }));
   $('tabs').innerHTML = MK.map(m => `<button type="button" data-k="${m.key}">${m.label}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => select(b.dataset.k));
   if (!D[cur]) cur = 'tw';
