@@ -89,8 +89,8 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/picks_requirements.txt
 
-      # 選股回查：第一根大陽線掃描（約 1–2 分鐘）。失敗不影響點位網站。
-      - name: Picks scan (first big bullish candle)
+      # 選股回查：第一根大陽線 ＋ 雲聰嚴選（約 1–2 分鐘）。失敗不影響點位網站。
+      - name: Picks scan (first big bullish candle + YunCong)
         id: picks
         if: steps.pysetup.outcome == 'success'
         timeout-minutes: 12
@@ -98,32 +98,6 @@ jobs:
         run: |
           pip install -q numpy
           python scripts/picks_scan.py
-
-      # Kronos 只在有新訊號需要預測時才安裝與執行；失敗不影響其他步驟。
-      - name: Cache Hugging Face model
-        if: steps.picks.outputs.need_kronos == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-kronos-mini-v1
-
-      - name: Kronos mini on CPU (non-fatal)
-        id: kronos
-        if: steps.picks.outputs.need_kronos == 'true'
-        timeout-minutes: 15
-        continue-on-error: true
-        env:
-          KRONOS_COMMIT: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
-          KRONOS_DIR: ${{ github.workspace }}/kronos_src
-          HF_HUB_DISABLE_PROGRESS_BARS: "1"
-        run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r scripts/picks_requirements.txt
-          mkdir -p "$KRONOS_DIR" && cd "$KRONOS_DIR"
-          git init -q . && git remote add origin https://github.com/shiyu-coder/Kronos.git
-          git fetch -q --depth 1 origin "$KRONOS_COMMIT" && git checkout -q FETCH_HEAD
-          cd "$GITHUB_WORKSPACE"
-          python scripts/picks_kronos_apply.py
 
       - name: Save picks cache
         if: always() && steps.gate.outputs.run == 'true'
@@ -164,6 +138,7 @@ jobs:
         run: |
           pip install -q numpy
           python scripts/fear_tw.py
+          python3 scripts/picks_scan.py --recompute-yc
 
       - name: Save fear cache
         if: always() && steps.gate.outputs.run_fear == 'true'

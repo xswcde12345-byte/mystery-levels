@@ -4,8 +4,7 @@
    前 20 日均量 ≥ 150 張、非除權息日、前 20 個交易日內沒出現過同條件；現價已漲停的不列入。
 2. 第一根大陽線：沿用 picks_lib.prefilter 與 check 條件（實收股本 ≤ 300 億、現價漲幅 ≥ 5%（見 picks_lib.P）、
    實體 ≥ 3%、上影線 ≤ 50%、推估全日量 ≥ 1,000 張且 ≥ 前 20 日均量 2 倍、突破箱頂、非除權息日）。
-   若有命中，會輸出 cache_picks/intraday_pending.json 並寫 GITHUB_OUTPUT need_kronos=true，
-   交由下一步 scripts/picks_intraday_kronos.py 補上 Kronos 盤中即時 5 日預測。
+   並同步套用「策略二｜雲聰嚴選（盤中版：漲幅 ≥ 8.5%、上影線 ≤ 15%、推估量比 2.0–5.0x、最新台股恐慌 ≤ 75）」。
 
 盤中成交量皆用「推估全日量」：依已交易時間外推（線性與 U 型曲線取較小值）。
 結果寫 data/picks/intraday.json（不進 git，只隨網站部署）。
@@ -34,7 +33,6 @@ CURVE = [(0, 0.0), (5, 0.10), (30, 0.28), (60, 0.38), (90, 0.46), (120, 0.53), (
 MIS = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp"
 UA = "Mozilla/5.0 (X11; Linux x86_64) mystery-levels-picks-intraday"
 OUTFILE = os.path.join(L.OUT, "intraday.json")
-PENDING_FILE = os.path.join(L.CACHE, "intraday_pending.json")
 
 
 def load_caps() -> dict:
@@ -139,7 +137,7 @@ def main() -> int:
     mins = now.hour * 60 + now.minute
     if now.weekday() >= 5 or mins < OPEN_MIN or mins > 13 * 60 + 59:
         log(f"intraday: {now:%F %H:%M} outside trading hours")
-        set_output(ran="false", need_kronos="false")
+        set_output(ran="false")
         return 0
     probe, _ = mis_fetch(["tse_2330.tw", "tse_t00.tw"])
     pq = probe.get("2330") or probe.get("t00")
@@ -147,20 +145,20 @@ def main() -> int:
         msg = "Intraday quotes (MIS) unavailable; leaving published list unchanged."
         print(f"::warning::{msg}", flush=True)
         log("intraday: MIS unavailable")
-        set_output(ran="false", need_kronos="false")
+        set_output(ran="false")
         return 0
     sess = pq["d"]
     qtime = pq.get("t") or pq.get("%") or "13:30:00"
     if sess != today:
         log(f"intraday: MIS session {sess} != today {today} (holiday?)")
-        set_output(ran="false", need_kronos="false")
+        set_output(ran="false")
         return 0
     L.load_seed()
     L.update_days(now.date() - dt.timedelta(days=1), refetch_days=0)
     dates = [d for d in L.cached_dates() if d < sess and (L.load_day(d) or {}).get("tpok")]
     if len(dates) < L.LIV_LOOK + L.LIV_DEDUP + 1:
         log("intraday: not enough cached days")
-        set_output(ran="false", need_kronos="false")
+        set_output(ran="false")
         return 1
     store = L.build_store(dates + [sess])            # 最後一欄＝今天，先是空的
     t = len(dates)
@@ -219,8 +217,17 @@ def main() -> int:
             rows.append(dict(c=code, n=store[code]["name"], m=store[code]["exch"]))
     rows.sort(key=lambda r: r["c"])
 
-    # 2. 判斷第一根大陽線（盤中即時）
-    fbc_rows, fbc_quoted, fbc_pending = [], 0, []
+    # 2. 判斷第一根大陽線（盤中即時）＋ 策略二雲聰嚴選（漲幅 >= 8.5%、上影線 <= 15%、推估量比 2.0–5.0x、恐慌 <= 75）
+    fear_score, fear_date = None, None
+    try:
+        twf = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "fear", "tw.json"), encoding="utf-8"))
+        fear_score = twf.get("score")
+        fear_date = twf.get("asof")
+    except Exception as e:
+        log(f"intraday: warn - cannot load tw fear: {e}")
+    fear_ok = fear_score is not None and float(fear_score) <= 75.0
+
+    fbc_rows, fbc_quoted = [], 0
     P = L.P
     for code, pf in fbc_cand.items():
         q = parse_quote(resp[code]) if code in resp else None
@@ -243,18 +250,21 @@ def main() -> int:
         if body >= P["BODY"] and upper <= P["UPPER"] and vx >= P["VX"] and Cl > bx["top"] * (1 + P["BRK"]):
             row = dict(
                 c=code, n=store[code]["name"], m=store[code]["exch"],
-                cl=round(Cl, 2), pc=round(pct, 2),
+                cl=round(Cl, 2), lo=round(L_, 2), pc=round(pct, 2),
                 lot=int(round(q["v"] / 1000)),
                 plot=int(round(proj / 1000)),
                 vx=round(vx, 1),
+                up_pct=round(upper * 100, 1),
                 bt=round(bx["top"], 2),
                 bk=round((Cl / bx["top"] - 1) * 100, 2),
             )
             if q.get("limit_up"):
                 row["lu"] = 1
+            if fear_ok and pct >= 8.5 and upper <= 0.15 and 2.0 <= round(vx, 1) <= 5.0:
+                row["yc"] = 1
             fbc_rows.append(row)
-            fbc_pending.append(dict(c=code, o=O, h=H, l=L_, cl=Cl, v=proj))
     fbc_rows.sort(key=lambda r: -r["vx"])
+    yc_cnt = sum(1 for r in fbc_rows if r.get("yc"))
 
     out = dict(
         session=f"{sess[:4]}-{sess[4:6]}-{sess[6:]}",
@@ -268,21 +278,20 @@ def main() -> int:
         fbc_cand=len(fbc_cand),
         fbc_quoted=fbc_quoted,
         fbc_rows=fbc_rows,
-        kronos_done=False,
+        fear_score=fear_score,
+        fear_date=fear_date,
     )
     os.makedirs(L.OUT, exist_ok=True)
     json.dump(out, open(OUTFILE, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    os.makedirs(L.CACHE, exist_ok=True)
-    json.dump(dict(sess=sess, items=fbc_pending), open(PENDING_FILE, "w", encoding="utf-8"), separators=(",", ":"))
-    log(f"intraday: livermore hits {len(rows)} (quoted {quoted}/{len(cidx)}), fbc hits {len(fbc_rows)} (quoted {fbc_quoted}/{len(fbc_cand)}), failed batches {len(fails)}"
+    log(f"intraday: livermore hits {len(rows)} (quoted {quoted}/{len(cidx)}), fbc hits {len(fbc_rows)} (yuncong {yc_cnt}, fear {fear_score}), failed batches {len(fails)}"
         + (f", excluded {len(excluded)} limit-up" if excluded else ""))
     if rows:
         log("  livermore: " + " ".join(f"{r['c']}{r['n']}" for r in rows))
     if fbc_rows:
-        log("  fbc: " + " ".join(f"{r['c']}{r['n']}(+{r['pc']}%,{r['vx']}x)" for r in fbc_rows))
+        log("  fbc: " + " ".join(f"{r['c']}{r['n']}(+{r['pc']}%,{r['vx']}x{'*' if r.get('yc') else ''})" for r in fbc_rows))
     if excluded:
         log("  excluded limit-up: " + " ".join(f"{r['c']}{r['n']}" for r in excluded))
-    set_output(ran="true", need_kronos="true" if fbc_rows else "false")
+    set_output(ran="true")
     return 0
 
 

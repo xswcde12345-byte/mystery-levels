@@ -29,7 +29,7 @@ def decide() -> tuple[bool, str]:
         return True, "full-session middle line still pending"
     if not (j.get("counts") or {}).get("tpex"):
         return True, "OTC stocks missing"
-    # 確認「選股回查」當日收盤三策略（利弗莫爾、第一根大陽線、Kronos）皆已完成，避免任一步驟短暫失敗而整日漏跑
+    # 確認「選股回查」當日收盤策略（利弗莫爾、第一根大陽線、雲聰嚴選）皆已完成，避免任一步驟短暫失敗而整日漏跑
     today_iso = now.date().isoformat()
     try:
         pidx = json.load(open("data/picks/index.json", encoding="utf-8"))
@@ -43,13 +43,6 @@ def decide() -> tuple[bool, str]:
             return True, f"livermore close is {plm.get('date')}, want {today_iso}"
     except Exception as e:
         return True, f"no readable livermore.json ({e})"
-    try:
-        py = json.load(open(f"data/picks/y{now.year}.json", encoding="utf-8"))
-        today_rows = py.get(today_iso) or []
-        if any(r.get("k") is None and not r.get("kna") for r in today_rows):
-            return True, "today's Kronos close predictions still pending"
-    except Exception:
-        pass
     try:
         gen = datetime.fromisoformat(j.get("generated_at"))
     except Exception:
