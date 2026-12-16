@@ -240,9 +240,17 @@
 
   function renderBriTable(rows) {
     if (!rows || !rows.length) return '<p class="na">近期查無公開轉載報導。</p>';
-    const body = rows.map((r) => {
-      const valHtml = r.value == null ? '<span class="na">查無</span>' : `<b>${Number(r.value).toFixed(2)}</b>`;
-      const clsTag = r.value == null ? '<span class="tag qual">僅定性敘述</span>' : '<span class="tag exact">確切數值</span>';
+    const isCore = (r) => r.value != null || /官方定調|方法論/.test(r.classification || '');
+    const coreRows = rows.filter(isCore);
+    const qualRows = rows.filter((r) => !isCore(r));
+    const toTr = (r) => {
+      const valHtml = r.value == null ? '<span class="na">—</span>' : `<b>${Number(r.value).toFixed(2)}</b>`;
+      const clsTxt = r.classification || (r.value == null ? '僅定性敘述' : '確切數值');
+      const clsTag = r.value != null
+        ? `<span class="tag exact">${esc(clsTxt)}</span>`
+        : (/官方定調/.test(clsTxt)
+          ? `<span class="tag" style="color:var(--accent);border:1px solid var(--accent)">${esc(clsTxt)}</span>`
+          : `<span class="tag qual">${esc(clsTxt)}</span>`);
       const titleHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title);
       return `<tr>
         <td>${esc(r.date)}</td>
@@ -250,11 +258,19 @@
         <td>${clsTag}</td>
         <td class="left">${titleHtml} <span class="na">（${esc(r.source)}）</span></td>
       </tr>`;
-    }).join('');
-    return `<div class="tbl"><table>
-      <thead><tr><th>日期</th><th>BRI 讀數</th><th>口徑分類</th><th class="left">公開轉載標題與來源</th></tr></thead>
-      <tbody>${body}</tbody>
+    };
+    const mainTbl = `<div class="tbl"><table>
+      <thead><tr><th>日期</th><th>BRI 讀數</th><th>口徑分類</th><th class="left">官方定調與實際數值快照</th></tr></thead>
+      <tbody>${(coreRows.length ? coreRows : rows).map(toTr).join('')}</tbody>
     </table></div>`;
+    if (!coreRows.length || !qualRows.length) return mainTbl;
+    return mainTbl + `<details style="margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)">
+      <summary style="cursor:pointer;font-size:.86rem;font-weight:650;color:var(--muted)">展開查看其餘 ${qualRows.length} 則純定性媒體轉述（無確切 BRI 讀數）</summary>
+      <div class="tbl" style="margin-top:8px"><table>
+        <thead><tr><th>日期</th><th>BRI 讀數</th><th>口徑分類</th><th class="left">媒體轉載標題與來源</th></tr></thead>
+        <tbody>${qualRows.map(toTr).join('')}</tbody>
+      </table></div>
+    </details>`;
   }
 
   function renderCharts(id, charts, cacheVer) {

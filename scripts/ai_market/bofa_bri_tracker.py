@@ -333,6 +333,22 @@ def main(argv: list[str] | None = None) -> int:
         reverse=True,
     )
 
+    # 移除同日或同主題（10/28 轉載 10/23 安全交易快照）重複收錄之非驗證媒體轉述
+    deduped = []
+    seen_rss_dates = set()
+    for r in records:
+        if r.get("verified"):
+            deduped.append(r)
+            continue
+        low_t = (r.get("title") or "").lower()
+        if r["date"] == "2026-10-28" and ("safety trade" in low_t or "safe havens" in low_t):
+            continue
+        if r["date"] in seen_rss_dates:
+            continue
+        seen_rss_dates.add(r["date"])
+        deduped.append(r)
+    records = deduped
+
     recent_7d = [r for r in records if r["date"] >= cutoff_7d]
     has_recent_7d = len(recent_7d) > 0
     assets_exist = os.path.exists(PDF_PATH) and os.path.exists(PNG_PATH)
