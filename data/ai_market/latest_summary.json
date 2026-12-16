@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T10:38:54+08:00",
+  "updated_at": "2026-12-16T16:11:44+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
@@ -420,8 +420,8 @@
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
       "asof": "2026-12-01",
-      "updated_at": "2026-12-14T15:53:16+08:00",
-      "last_checked_at": "2026-12-14T15:53:16+08:00",
+      "updated_at": "2026-12-16T16:11:42+08:00",
+      "last_checked_at": "2026-12-16T16:11:42+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "charts": [
         {
@@ -467,22 +467,6 @@
           "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPbkFha0NHVjRWNHRXdzJfMlFXMXFpbFcwb2VDX05wc09Rc3d5VS1pbXNvaDdDWk9hbWxxLWYyc3hqX2ZvcDh0eHB2NUUwNG9DeGR5NWlwS0lQb25ZRUtheW95Y3BaNXhPNTFCc3RWdWhiMHh1UEFxZko2RU8xeDBzY25MbVNSOTV6b2NKWHNxUmxrNlhUQjB3?oc=5"
         },
         {
-          "date": "2026-10-28",
-          "value": null,
-          "classification": "僅定性敘述（查無確切讀數）",
-          "title": "Wall Street's Safety Trade Has Caught the Fever: BofA Finds Bubble Risk Hiding in the Defensives - The Dark Side Of The Boom",
-          "source": "The Dark Side Of The Boom",
-          "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOTDFZRXVMREYwamhueWU5VmI4VFB4LTRmSm5STGozNGlEUnozZ0ljckpkc2dqSEpkS3lJSC1vZFBVTDVHSWo4T2oxd1F0RkdIbmdJSGxOZjF0aHRJQm1OMi1kVElXb0lXdnF0NGZjdmRiMjdXV3l2TDF2dnpkaEdNU1BqSWIzVnc?oc=5"
-        },
-        {
-          "date": "2026-10-28",
-          "value": null,
-          "classification": "僅定性敘述（查無確切讀數）",
-          "title": "“Safe havens are no longer safe, reminiscent of 1999”: Bank of America states that the bubble in US defensive sectors has quietly surpassed that of technology stocks. - 富途牛牛",
-          "source": "富途牛牛",
-          "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQT251bFhmT0lETGkybWhDZFN5elhRR0lQSkVLUUtrd2swbHR2YUJuTEFsUDhfVm43VXROby1SczcxZDkxNzhtVk5yd3pKN2RSUzVzZUdfSGdyM2s2cG9OX2FjaTNmY2FuOHdEMGMyWlJMM0w0SVNtZmlIemlxWEdFMU5IT2VnU3VFSWwtQXVTYXFLWGtnQmNDekFmcTcySlk?oc=5"
-        },
-        {
           "date": "2026-10-23",
           "value": 0.5,
           "classification": "確切數值（科技 0.50／醫療 0.80）",
@@ -505,6 +489,22 @@
           "title": "GEVI 主題快照：AI 算力（US AI Compute）BRI 達 0.75，S&P 500 僅 13 檔 > 0.80",
           "source": "Tickmill / BofA GEVI",
           "url": "https://www.tickmill.com/blog/institutional-insights-bofa-low-breadth-a-feature-not-a-bug"
+        },
+        {
+          "date": "2026-10-07",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "Bank of America Says Tech Bubble Signals Are Clear, Recommends QQQ Call Options to Ride the Rally - finance.biggo.com",
+          "source": "finance.biggo.com",
+          "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1Qc0JxbDF5QUYxTk9qVm10Z2QxWU5SWENkdGlWdWNCOWQ3eUxrVm9xcXhneVpaMWNrb1pTdEpOTmNBMUJvZVhsMVVscTF1M25QQXgyOWtRRlpJUEtmWU5iaVNJNkl1TEU1Y2Y0bmY0TGdOQ0twV3c?oc=5"
+        },
+        {
+          "date": "2026-10-06",
+          "value": 0.76,
+          "classification": "確切數值（區間 0.72–0.80）",
+          "title": "美銀警示科技泡沫風險：Nasdaq 100 與科技板塊 BRI 升至 0.72–0.80（均值 0.76）",
+          "source": "PrimeXBT / BofA GEVI",
+          "url": "https://primexbt.com/news/bank-of-america-flags-tech-bubble-risk-tells-clients-to-stay-in-the-rally-with-c/"
         }
       ]
     }
