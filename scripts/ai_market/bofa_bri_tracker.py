@@ -57,8 +57,8 @@ VERIFIED_PUBLIC_RECORDS = [
     {
         "date": "2026-12-01",
         "title": "美銀 2027 全球展望：Ben Bowler 團隊指出 BRI 尚未跨過歷史泡沫警戒門檻（0.80）",
-        "source": "BofA Newsroom (官方新聞稿)",
-        "url": "https://newsroom.bankofamerica.com/content/newsroom/press-releases/2026/12/bofa-global-research-sees-steady-global-economic-growth-in-2027-",
+        "source": "BofA / PR Newswire (官方新聞稿)",
+        "url": "https://www.prnewswire.com/news-releases/bofa-global-research-sees-steady-global-economic-growth-in-2027-boosted-by-continued-strong-ai-capex-302954207.html",
         "exact_value": None,
         "classification": "官方定調（未跨過 0.80 門檻）",
         "verified": True,

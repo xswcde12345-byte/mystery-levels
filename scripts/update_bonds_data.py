@@ -833,34 +833,54 @@ def main() -> int:
 
     for sid, yrs in FRED_SERIES.items():
         try:
-            new["fred"][sid] = fetch_fred(sid, yrs)
-            print(f"FRED {sid}: {len(new['fred'][sid]['d'])} obs, latest {new['fred'][sid]['d'][-1]} = {new['fred'][sid]['v'][-1]}")
-            ok += 1
+            res = fetch_fred(sid, yrs)
+            old_d = (old.get("fred", {}).get(sid) or {}).get("d", [""])[-1]
+            if old_d and res["d"][-1] < old_d:
+                warn(f"FRED {sid} stale date {res['d'][-1]} < old {old_d}, keeping old data")
+            else:
+                new["fred"][sid] = res
+                print(f"FRED {sid}: {len(res['d'])} obs, latest {res['d'][-1]} = {res['v'][-1]}")
+                ok += 1
         except Exception as e:  # noqa: BLE001
             warn(f"FRED {sid} fetch failed, keeping old data: {e}")
 
     for k, (typ, term) in AUCTIONS.items():
         try:
-            new["auctions"][k] = fetch_auctions(typ, term)
-            print(f"AUCTION {k}: {len(new['auctions'][k])} rows, latest {new['auctions'][k][0]}")
-            ok += 1
+            rows = fetch_auctions(typ, term)
+            old_rows = old.get("auctions", {}).get(k) or []
+            old_d = old_rows[0]["date"] if old_rows else ""
+            if old_d and rows and rows[0]["date"] < old_d:
+                warn(f"AUCTION {k} stale date {rows[0]['date']} < old {old_d}, keeping old data")
+            else:
+                new["auctions"][k] = rows
+                print(f"AUCTION {k}: {len(rows)} rows, latest {rows[0]}")
+                ok += 1
         except Exception as e:  # noqa: BLE001
             warn(f"Treasury auctions {k} fetch failed, keeping old data: {e}")
 
     for key, role, name, syms, dur in ETFS:
         try:
             e = fetch_etf(syms)
-            e.update({"key": key, "role": role, "name": name, "duration": dur})
-            new["etfs"][key] = e
-            print(f"ETF {key}: {e}")
-            ok += 1
+            old_d = (old.get("etfs", {}).get(key) or {}).get("last_date", "")
+            if old_d and e["last_date"] < old_d:
+                warn(f"ETF {key} stale date {e['last_date']} < old {old_d}, keeping old data")
+            else:
+                e.update({"key": key, "role": role, "name": name, "duration": dur})
+                new["etfs"][key] = e
+                print(f"ETF {key}: {e}")
+                ok += 1
         except Exception as ex:  # noqa: BLE001
             warn(f"ETF {key} fetch failed, keeping old data: {ex}")
 
     try:
-        new["fx"] = fetch_fx()
-        print(f"FX {FX_SYMBOL}: {len(new['fx']['d'])} pts, latest {new['fx']['last_date']} = {new['fx']['last']}, 20d {new['fx']['chg20_pct']}%")
-        ok += 1
+        fx_res = fetch_fx()
+        old_fx_d = (old.get("fx") or {}).get("last_date", "")
+        if old_fx_d and fx_res["last_date"] < old_fx_d:
+            warn(f"FX {FX_SYMBOL} stale date {fx_res['last_date']} < old {old_fx_d}, keeping old data")
+        else:
+            new["fx"] = fx_res
+            print(f"FX {FX_SYMBOL}: {len(fx_res['d'])} pts, latest {fx_res['last_date']} = {fx_res['last']}, 20d {fx_res['chg20_pct']}%")
+            ok += 1
     except Exception as ex:  # noqa: BLE001
         warn(f"FX {FX_SYMBOL} fetch failed, keeping old data: {ex}")
     resolve_yields(new["etfs"], new["fred"])
