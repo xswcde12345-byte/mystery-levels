@@ -1,48 +1,50 @@
 name: Intraday picks
 
-# 選股回查盤中名單（利弗莫爾關鍵點 ＋ 第一根大陽線 ＋ 雲聰嚴選）：
-# 台北時間週一至週五 09:03–13:28，每 30 分鐘一次（UTC = 台北 − 8 小時）。
-# 刻意避開整點 :00 與半點 :30，減少 GitHub cron 延遲或漏跑。最後一檔 13:28，延遲時仍希望在 13:59 前進場。
-# 獨立於點位更新流程：只掃描盤中選股（含雲聰嚴選情緒濾網）、重新部署網站（含盤中名單）。
-# 失敗不會改動點位資料；收盤後主流程部署的網站不含盤中名單，等於由收盤版取代。
+# 選股回查盤中名單（利弗莫爾關鍵點 ＋ 第一根大陽線 ＋ Kronos 即時預測）：
+# 台北時間週一至週五 09:05–13:30，每 15 分鐘一檔（UTC = 台北 − 8 小時），刻意避開整點 :00 減少 cron 延遲。
+# 獨立於 GitHub Pages 部署：只將產出的 intraday.json 直接 force-push 到獨立 orphan 分支 picks-live，
+# 完全不經過 stage_site / deploy-pages，因此不會再被 update.yml 部署 Pages 洗成 404。
+# 前端 picks.html 直接讀取 raw.githubusercontent.com/.../picks-live/intraday.json，並在收盤版出爐後自動切換。
 on:
   schedule:
-    - cron: "3,33 1-4 * * 1-5"      # 台北 09:03, 09:33, 10:03, 10:33, 11:03, 11:33, 12:03, 12:33
-    - cron: "3,28 5 * * 1-5"        # 台北 13:03, 13:28
+    - cron: "5,20,35,50 1-4 * * 1-5"   # 台北 09:05–12:50，每 15 分鐘
+    - cron: "5,20,30 5 * * 1-5"        # 台北 13:05, 13:20, 13:30
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
-# 與主流程共用，避免兩邊同時部署 Pages
 concurrency:
-  group: pages
+  group: picks-live
   cancel-in-progress: false
 
 jobs:
   intraday:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
+    timeout-minutes: 25
+    env:
+      PREV_URL: https://raw.githubusercontent.com/${{ github.repository }}/picks-live/intraday.json
     steps:
-      - name: Gate (trading day and hours, no checkout)
+      - name: Gate (trading day and hours, with retry)
         id: gate
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            echo "gate: manual dispatch"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
           NOW=$(TZ=Asia/Taipei date +%H%M); TODAY=$(TZ=Asia/Taipei date +%Y%m%d); DOW=$(TZ=Asia/Taipei date +%u)
           if [ "$DOW" -ge 6 ] || [ "$NOW" -lt 0900 ] || [ "$NOW" -gt 1359 ]; then
             echo "gate: outside trading hours ($DOW $NOW)"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          SESS=$(curl -s -m 25 -A "Mozilla/5.0" -H "Referer: https://mis.twse.com.tw/stock/index.jsp" \
-            "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw&json=1&delay=0&_=$(date +%s)000" \
-            | python3 -c "import sys,json; print(json.load(sys.stdin)['msgArray'][0].get('d',''))" 2>/dev/null || true)
-          echo "gate: MIS session '$SESS', today $TODAY"
+          SESS=""
+          for attempt in 1 2; do
+            SESS=$(curl -s -m 25 -A "Mozilla/5.0" -H "Referer: https://mis.twse.com.tw/stock/index.jsp" \
+              "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw&json=1&delay=0&_=$(date +%s)000" \
+              | python3 -c "import sys,json; print(json.load(sys.stdin)['msgArray'][0].get('d',''))" 2>/dev/null || true)
+            echo "gate attempt $attempt: MIS session '$SESS', today $TODAY"
+            if [ "$SESS" = "$TODAY" ]; then
+              break
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              sleep 5
+            fi
+          done
           if [ "$SESS" = "$TODAY" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Checkout
@@ -67,7 +69,7 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/picks_requirements.txt
 
-      - name: Intraday scan (Livermore + First Big Candle + YunCong, live quotes)
+      - name: Intraday scan (Livermore + First Big Candle, live quotes)
         id: scan
         if: steps.pysetup.outcome == 'success'
         timeout-minutes: 6
@@ -76,33 +78,42 @@ jobs:
           pip install -q numpy
           python scripts/picks_intraday.py
 
-      - name: Stage site
-        id: stage
-        if: steps.scan.outputs.ran == 'true'
-        run: bash scripts/stage_site.sh
-
-      - name: Configure Pages
-        if: steps.stage.outcome == 'success'
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        if: steps.stage.outcome == 'success'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - name: Deploy to GitHub Pages
-        id: deploy1
-        if: steps.stage.outcome == 'success'
+      # 僅在盤中掃出「第一根大陽線」候選股時才載入模型並跑 Kronos；失敗不影響其他盤中名單發布。
+      - name: Cache Hugging Face model
+        if: steps.scan.outputs.need_kronos == 'true'
         continue-on-error: true
-        uses: actions/deploy-pages@v4
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kronos-mini-v1
 
-      # GitHub 偶爾剛上傳完還查不到 artifact（"No artifacts named github-pages"），等一下再試一次
-      - name: Retry deploy after a short wait
-        if: steps.stage.outcome == 'success' && steps.deploy1.outcome == 'failure'
-        run: sleep 30
+      - name: Kronos mini on CPU (intraday, non-fatal)
+        id: kronos
+        if: steps.scan.outputs.need_kronos == 'true'
+        timeout-minutes: 12
+        continue-on-error: true
+        env:
+          KRONOS_COMMIT: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+          KRONOS_DIR: ${{ github.workspace }}/kronos_src
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r scripts/picks_requirements.txt
+          mkdir -p "$KRONOS_DIR" && cd "$KRONOS_DIR"
+          git init -q . && git remote add origin https://github.com/shiyu-coder/Kronos.git
+          git fetch -q --depth 1 origin "$KRONOS_COMMIT" && git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          python scripts/picks_intraday_kronos.py
 
-      - name: Deploy to GitHub Pages (retry)
-        id: deploy
-        if: steps.stage.outcome == 'success' && steps.deploy1.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+      - name: Publish intraday.json to picks-live branch
+        if: steps.scan.outputs.ran == 'true'
+        run: |
+          set -euo pipefail
+          test -s data/picks/intraday.json
+          export GIT_AUTHOR_NAME="picks-bot" GIT_AUTHOR_EMAIL="picks-bot@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="picks-bot" GIT_COMMITTER_EMAIL="picks-bot@users.noreply.github.com"
+          BLOB=$(git hash-object -w data/picks/intraday.json)
+          TREE=$(printf '100644 blob %s\tintraday.json\n' "$BLOB" | git mktree)
+          COMMIT=$(git commit-tree "$TREE" -m "picks-live $(TZ=Asia/Taipei date +%Y-%m-%dT%H:%M+08:00)")
+          git push --force origin "$COMMIT":refs/heads/picks-live
+          echo "Published intraday.json to picks-live ($COMMIT)"
