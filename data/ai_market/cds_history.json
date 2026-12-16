@@ -140,7 +140,8 @@
         "2026-12-08": 382.5,
         "2026-12-09": 382.0,
         "2026-12-10": 380.5,
-        "2026-12-11": 374.75
+        "2026-12-11": 374.75,
+        "2026-12-14": 373.5
       }
     },
     "SpaceX": {
@@ -261,7 +262,8 @@
         "2026-12-08": 275.24,
         "2026-12-09": 274.96,
         "2026-12-10": 276.98,
-        "2026-12-11": 298.874
+        "2026-12-11": 298.874,
+        "2026-12-14": 294.106
       }
     },
     "AMD": {
@@ -404,7 +406,8 @@
         "2026-12-08": 147.743,
         "2026-12-09": 146.808,
         "2026-12-10": 146.047,
-        "2026-12-11": 145.892
+        "2026-12-11": 145.892,
+        "2026-12-14": 144.848
       }
     },
     "Intel": {
@@ -547,7 +550,8 @@
         "2026-12-08": 142.43,
         "2026-12-09": 141.592,
         "2026-12-10": 141.606,
-        "2026-12-11": 143.741
+        "2026-12-11": 143.741,
+        "2026-12-14": 144.417
       }
     },
     "Amazon": {
@@ -689,7 +693,8 @@
         "2026-12-08": 91.684,
         "2026-12-09": 90.858,
         "2026-12-10": 90.854,
-        "2026-12-11": 90.861
+        "2026-12-11": 90.861,
+        "2026-12-14": 90.857
       }
     },
     "Microsoft": {
@@ -832,7 +837,8 @@
         "2026-12-08": 47.624,
         "2026-12-09": 47.413,
         "2026-12-10": 47.405,
-        "2026-12-11": 47.155
+        "2026-12-11": 47.155,
+        "2026-12-14": 47.419
       }
     }
   },
@@ -859,9 +865,9 @@
       "company": "NVIDIA",
       "value_bps": null,
       "date": "2026-07-28",
-      "title": "Nvidia’s rising CDS the talk of Wall Street amid circular financing fears - Yahoo Finance",
-      "source": "Yahoo Finance",
-      "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
+      "title": "Nvidia’s rising CDS the talk of Wall Street amid circular financing fears - Investing.com",
+      "source": "Investing.com",
+      "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxPSHlhYVRsakU3Y2dRSVNBSmp0X2loWElfQ2hzYUNXODlBUGc2eF9UbUtRNnAzaDJBcVZYU1ZoU1RqVU81eV9PTVY2MXRvc2l2bWpWY3Vtb2hYMVRmTGJkNTlEU3RBdGtUd0xJMkJ5RG1YV0Jjdl9RNjZ2d3dvQTZ3RVROWlF2WExDcGRRTjUwc1VPRDBlS3ZCVXZVbTBJOEk3clU1SG5nc0FqbFl4d0JnTHVvMjlva2lucjh5eHY2azJXcWFtazY4Wg?oc=5",
       "note": "主流媒體僅定性提及，查無確切 bps 報價"
     },
     "Broadcom": {
@@ -901,5 +907,5 @@
       "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-15T11:32:08+08:00"
+  "updated_at": "2026-12-16T10:38:29+08:00"
 }
