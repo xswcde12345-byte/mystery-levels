@@ -163,8 +163,13 @@
     const validDates = rows.map((r) => r.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort();
     const maxMs = validDates.length ? Date.parse(validDates[validDates.length - 1]) : 0;
     const isStale = (r) => r.latest_bps != null && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && maxMs > 0 && (maxMs - Date.parse(r.date)) > 14 * 86400000;
-    const freshRows = rows.filter((r) => !isStale(r));
-    const staleRows = rows.filter((r) => isStale(r));
+    const freshRows = rows.filter((r) => !isStale(r)).sort((a, b) => {
+      const da = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : '0000-00-00';
+      const db = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '0000-00-00';
+      if (da !== db) return db.localeCompare(da);
+      return (b.latest_bps ?? -1) - (a.latest_bps ?? -1);
+    });
+    const staleRows = rows.filter((r) => isStale(r)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const renderRow = (r, stale) => {
       const srcHtml = r.url ? `<a class="src" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : `<span class="na">${esc(r.source || '查無')}</span>`;
       const valHtml = r.latest_bps == null ? '<span class="na">查無</span>' : `<b>${Number(r.latest_bps).toFixed(1)}</b>`;

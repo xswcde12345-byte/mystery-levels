@@ -202,7 +202,7 @@
     <section class="block">
       <h2>資料來源與限制</h2>
       <ul class="source-list">
-        <li><strong>台股</strong>：證交所每日收盤行情（全證券含 ETF）與加權指數、櫃買中心上櫃收盤行情、證交所與櫃買中心融資融券餘額。價格未還原權息；跌停以前一日參考價 × 0.9 依升降單位估算。資料自 2015 年 6 月（漲跌幅改為 10%）起算，2021 年以前可比較歷史不足 5 年，早期分數與統計僅供粗略參考；與原始網站相比，總分平均差距約 1.4 分。</li>
+        <li><strong>台股</strong>：證交所每日收盤行情（全證券含 ETF）與加權指數、櫃買中心上櫃收盤行情、證交所與櫃買中心融資融券餘額（融資餘額須待盤後約 16:00–17:00 公告，當日台股恐慌度將於晚間自動補齊）。價格未還原權息；跌停以前一日參考價 × 0.9 依升降單位估算。資料自 2015 年 6 月（漲跌幅改為 10%）起算，2021 年以前可比較歷史不足 5 年，早期分數與統計僅供粗略參考；與原始網站相比，總分平均差距約 1.4 分。</li>
         <li><strong>美股標普500</strong>：SPY 還原權息收盤（Yahoo Finance）、Cboe 官方 VIX 與 3 個月 VIX、聖路易聯準銀行金融壓力指數（FRED，每週更新），與對照網站算法一致。</li>
         <li><strong>美股納指</strong>：比照標普500方法自建（對照網站無納指），使用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance）與相同金融壓力指數；因無足夠長期的公開 3 個月 VXN，故未納入期限結構。</li>
         <li><strong>費半</strong>：費城半導體指數、那斯達克綜合指數（Yahoo Finance）與 Cboe VXN。</li>
@@ -305,7 +305,7 @@ function gauges() {
       <div class="ticks">${isFng(j)
         ? '<span style="left:0%;transform:none">恐懼 0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%;transform:translateX(-100%)">100 貪婪</span>'
         : '<span style="left:0%;transform:none">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:90%;transform:translateX(-75%)">90</span><span style="left:100%;transform:translateX(-100%)">100</span>'}</div>
-      <div class="hist">${h}${isBtc(j) ? ` · 官方原值 ${j.orig_score}` : ''}</div></button>`;
+      <div class="hist">${h}${isBtc(j) ? `<br><span style="color:var(--accent);font-weight:650">口徑提示：原值 ${j.orig_score}（低分＝恐懼）→ 已統一反向為 100−原值（高分＝恐慌）</span>` : (m.key === 'tw' ? '<br><span style="opacity:.85">註：融資餘額約 16:00–17:00 公告，晚間排程補齊當日分數</span>' : '')}</div></button>`;
   }).join('');
   document.querySelectorAll('.gauge[data-k]').forEach(b => b.onclick = () => select(b.dataset.k));
 }

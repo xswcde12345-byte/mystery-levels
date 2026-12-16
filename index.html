@@ -738,10 +738,14 @@
     if (MM) return go();
     fetch("data/fear/margin.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((j) => { MM = j; go(); }).catch(() => {});
   }
+  function isFlatBand(r) {
+    return r.upper != null && r.lower != null && Number(r.upper) === Number(r.lower);
+  }
   function stockCard(r) {
+    const flatBadge = isFlatBand(r) ? ' <span style="font-size:.74rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:600;margin-left:4px" title="當日最高＝最低（無振幅，常見於債券 ETF 或零成交標的）">無振幅</span>' : '';
     return `<article class="stock" data-sym="${escapeHtml(r.symbol)}">
       <div class="row-head">
-        <div><span class="code">${escapeHtml(r.symbol)}</span><strong>${escapeHtml(r.name)}</strong></div>
+        <div><span class="code">${escapeHtml(r.symbol)}</span><strong>${escapeHtml(r.name)}</strong>${flatBadge}</div>
         ${pillPos(r.pos)}
       </div>
       <div class="pills" style="margin-bottom:8px">${pillGuard(r.above_week, "週守")} ${pillGuard(r.above_month, "月守")}</div>
@@ -762,6 +766,8 @@
     if (flt === "au") xs = xs.filter((r) => r.pos === "au");
     if (flt === "dl") xs = xs.filter((r) => r.pos === "dl");
     if (flt === "wm") xs = xs.filter((r) => r.above_week && r.above_month);
+    if (flt === "noflat") xs = xs.filter((r) => !isFlatBand(r));
+    if (flt === "flat") xs = xs.filter((r) => isFlatBand(r));
     let ix = [];
     if (kw) {
       ix = IDX.filter((r) => [r.symbol, r.name, r.short, ...(r.aliases || [])].some((x) => x && String(x).toLowerCase().includes(kw)));
@@ -789,9 +795,11 @@
     const cnt = (f) => ROWS.filter(f).length;
     const filters = [
       ["all", "全部", ROWS.length],
+      ["noflat", "排除無振幅", cnt((r) => !isFlatBand(r))],
       ["au", "收盤站上 上軌", cnt((r) => r.pos === "au")],
       ["dl", "跌破 下軌", cnt((r) => r.pos === "dl")],
       ["wm", "站上週守與月守", cnt((r) => r.above_week && r.above_month)],
+      ["flat", "無振幅（上=下軌）", cnt((r) => isFlatBand(r))],
     ];
     $("chips").innerHTML = filters.map(([k, label, n]) =>
       `<button type="button" class="chip" data-flt="${k}" aria-pressed="${flt===k}">${label}（${n}）</button>`
@@ -811,7 +819,7 @@
         </tr></thead>
         <tbody>${shown.map((r) => `<tr data-sym="${escapeHtml(r.symbol)}" title="點一下看日線圖">
           <td>${escapeHtml(r.symbol)}</td>
-          <td>${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.name)}${isFlatBand(r) ? ' <span style="font-size:.72rem;padding:0 5px;border-radius:999px;border:1px solid var(--line);color:var(--muted)" title="當日無振幅，上中下軌相等">無振幅</span>' : ''}</td>
           <td>${fmt(r.close)}</td>
           <td>${fmt(r.upper)}</td>
           <td>${fmt(r.middle)}</td>

@@ -8,7 +8,7 @@ name: Intraday picks
 on:
   schedule:
     - cron: "5,20,35,50 1-4 * * 1-5"   # 台北 09:05–12:50，每 15 分鐘
-    - cron: "5,20,30 5 * * 1-5"        # 台北 13:05, 13:20, 13:30
+    - cron: "0,15,25,35 5 * * 1-5"     # 台北 13:00, 13:15, 13:25, 13:35（加密尾盤確保抓到 13:30 收盤價）
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
         id: gate
         run: |
           NOW=$(TZ=Asia/Taipei date +%H%M); TODAY=$(TZ=Asia/Taipei date +%Y%m%d); DOW=$(TZ=Asia/Taipei date +%u)
-          if [ "$DOW" -ge 6 ] || [ "$NOW" -lt 0900 ] || [ "$NOW" -gt 1359 ]; then
+          if [ "$DOW" -ge 6 ] || [ "$NOW" -lt 0900 ] || [ "$NOW" -gt 1425 ]; then
             echo "gate: outside trading hours ($DOW $NOW)"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           SESS=""

@@ -344,11 +344,16 @@
         const cwAbove = prof.call_wall_above !== undefined ? prof.call_wall_above : (spot != null ? (rows.filter(r => r.k > spot && r.call > 0).sort((a, b) => b.call - a.call)[0]?.k ?? null) : null);
         const pwBelow = prof.put_wall_below !== undefined ? prof.put_wall_below : (spot != null ? (rows.filter(r => r.k < spot && r.put < 0).sort((a, b) => a.put - b.put)[0]?.k ?? null) : null);
         const same = prof.call_wall != null && prof.call_wall === prof.put_wall;
-        const cwTag = same ? "多空重疊" : (prof.call_wall != null && spot != null && prof.call_wall <= spot ? "已突破" : "");
-        const pwTag = same ? "多空重疊" : (prof.put_wall != null && spot != null && prof.put_wall >= spot ? "已在上方" : "");
+        const inverted = prof.call_wall != null && prof.put_wall != null && prof.call_wall < prof.put_wall;
+        const tripleSame = same && m.gamma_flip != null && Math.abs(m.gamma_flip - prof.call_wall) <= (prof.bin_step || 5);
+        const extremeMsg = inverted
+          ? "⚠ 極端部位／牆位倒掛（Call Wall < Put Wall，多空牆位反轉，傳統支撐阻力失靈）"
+          : (tripleSame ? "⚠ 極端部位／三牆重疊（Call / Put Wall 與翻轉點重疊，變盤風險升高）" : (same ? "⚠ 極端部位／多空牆位重疊（Call Wall = Put Wall）" : ""));
+        const cwTag = inverted ? "牆位倒掛" : (same ? "多空重疊" : (prof.call_wall != null && spot != null && prof.call_wall <= spot ? "已突破" : ""));
+        const pwTag = inverted ? "牆位倒掛" : (same ? "多空重疊" : (prof.put_wall != null && spot != null && prof.put_wall >= spot ? "已在上方" : ""));
         const cwSub = (prof.call_wall != null && spot != null && prof.call_wall <= spot && cwAbove != null && cwAbove !== prof.call_wall) ? `上方阻力 ${fmtInt(cwAbove)}` : "";
         const pwSub = (prof.put_wall != null && spot != null && prof.put_wall >= spot && pwBelow != null && pwBelow !== prof.put_wall) ? `下方支撐 ${fmtInt(pwBelow)}` : "";
-        return { cwTag, pwTag, cwSub, pwSub };
+        return { cwTag, pwTag, cwSub, pwSub, extremeMsg };
       };
       const wm = wallMeta(m.all, m.spot);
       const cwBadge = wm.cwTag ? ` <span style="font-size:.7rem;padding:0 5px;border-radius:999px;background:var(--warn-bg,rgba(255,149,0,.15));color:var(--warn,#b25000);font-weight:700">${wm.cwTag}</span>` : "";
@@ -373,6 +378,7 @@
           <div class="lv cw"><small>Call Wall${cwBadge}</small><strong>${fmtInt(cw)}</strong>${wm.cwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.cwSub}</small>` : ""}</div>
           <div class="lv pw"><small>Put Wall${pwBadge}</small><strong>${fmtInt(pw)}</strong>${wm.pwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.pwSub}</small>` : ""}</div>
         </div>
+        ${wm.extremeMsg ? `<div style="margin-top:8px;padding:6px 9px;border-radius:8px;background:rgba(198,40,40,.11);border:1px solid rgba(198,40,40,.35);color:#b82020;font-size:.78rem;font-weight:700;text-align:left;line-height:1.45">${wm.extremeMsg}</div>` : ""}
       </button>`;
     }).join("");
     $("cards").innerHTML = html;
@@ -418,13 +424,19 @@
     const cwAbove = prof.call_wall_above !== undefined ? prof.call_wall_above : (m.spot != null ? (rows.filter(r => r.k > m.spot && r.call > 0).sort((a, b) => b.call - a.call)[0]?.k ?? null) : null);
     const pwBelow = prof.put_wall_below !== undefined ? prof.put_wall_below : (m.spot != null ? (rows.filter(r => r.k < m.spot && r.put < 0).sort((a, b) => a.put - b.put)[0]?.k ?? null) : null);
     const sameW = prof.call_wall != null && prof.call_wall === prof.put_wall;
-    const cwNote = sameW ? "（重疊）" : (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot ? "（已突破）" : "");
-    const pwNote = sameW ? "（重疊）" : (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot ? "（在上方）" : "");
+    const invW = prof.call_wall != null && prof.put_wall != null && prof.call_wall < prof.put_wall;
+    const triW = sameW && m.gamma_flip != null && Math.abs(m.gamma_flip - prof.call_wall) <= (prof.bin_step || 5);
+    const cwNote = invW ? "（牆位倒掛）" : (sameW ? "（重疊）" : (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot ? "（已突破）" : ""));
+    const pwNote = invW ? "（牆位倒掛）" : (sameW ? "（重疊）" : (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot ? "（在上方）" : ""));
+    const alertHtml = (invW || sameW || triW)
+      ? `<div style="flex-basis:100%;padding:8px 12px;border-radius:10px;background:rgba(198,40,40,.10);border:1px solid rgba(198,40,40,.38);color:#b82020;font-size:.86rem;font-weight:700">⚠ 極端部位／${invW ? "牆位倒掛（Call Wall < Put Wall）" : (triW ? "三牆重疊（Call/Put Wall 與翻轉點重疊）" : "多空牆位重疊（Call Wall = Put Wall）")}：目前籌碼結構屬極端狀態，傳統上下界支撐阻力參考性降低，請留意劇烈波動。</div>`
+      : "";
     const extraChips = [
       (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot && cwAbove != null && cwAbove !== prof.call_wall) ? `<div class="mchip">上方阻力牆<b>${fmtInt(cwAbove)}</b></div>` : "",
       (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot && pwBelow != null && pwBelow !== prof.put_wall) ? `<div class="mchip">下方支撐牆<b>${fmtInt(pwBelow)}</b></div>` : "",
     ].join("");
     $("metrics").innerHTML = `
+      ${alertHtml}
       <div class="mchip">買權<b class="pos">${fmtGex(prof.call_gex, m.unit)}</b></div>
       <div class="mchip">賣權<b class="neg">${fmtGex(prof.put_gex, m.unit)}</b></div>
       <div class="mchip">Call Wall${cwNote}<b>${fmtInt(prof.call_wall)}</b></div>

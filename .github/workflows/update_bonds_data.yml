@@ -1,11 +1,12 @@
 name: Update bonds dashboard
 
 # 美債買點監控雷達（bonds.html）資料更新。
-# 台北時間週二～週六 07:10（UTC 週一～週五 23:10）。任一上游（FRED / FiscalData / yfinance）失敗：
-# 印 ::warning:: 並保留該區塊舊資料，workflow 仍然成功。
+# 台北時間週二～週六 07:10（UTC 週一～週五 23:10，美債收盤後）與週一～週五 14:35（UTC 06:35，台股收盤後更新 00679B/00687B）。
+# 任一上游（FRED / FiscalData / yfinance）失敗：印 ::warning:: 並保留該區塊舊資料，workflow 仍然成功。
 on:
   schedule:
     - cron: "10 23 * * 1-5"
+    - cron: "35 6 * * 1-5"
   workflow_dispatch:
 
 permissions:

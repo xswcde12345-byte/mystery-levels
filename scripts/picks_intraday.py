@@ -135,7 +135,7 @@ def main() -> int:
     now = dt.datetime.now(TZ)
     today = f"{now:%Y%m%d}"
     mins = now.hour * 60 + now.minute
-    if now.weekday() >= 5 or mins < OPEN_MIN or mins > 13 * 60 + 59:
+    if now.weekday() >= 5 or mins < OPEN_MIN or mins > 14 * 60 + 25:
         log(f"intraday: {now:%F %H:%M} outside trading hours")
         set_output(ran="false")
         return 0
