@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T16:11:44+08:00",
+  "updated_at": "2026-12-16T16:24:25+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
@@ -420,8 +420,8 @@
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
       "asof": "2026-12-01",
-      "updated_at": "2026-12-16T16:11:42+08:00",
-      "last_checked_at": "2026-12-16T16:11:42+08:00",
+      "updated_at": "2026-12-16T16:24:23+08:00",
+      "last_checked_at": "2026-12-16T16:24:23+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "charts": [
         {
@@ -447,8 +447,8 @@
           "value": null,
           "classification": "官方定調（未跨過 0.80 門檻）",
           "title": "美銀 2027 全球展望：Ben Bowler 團隊指出 BRI 尚未跨過歷史泡沫警戒門檻（0.80）",
-          "source": "BofA Newsroom (官方新聞稿)",
-          "url": "https://newsroom.bankofamerica.com/content/newsroom/press-releases/2026/12/bofa-global-research-sees-steady-global-economic-growth-in-2027-"
+          "source": "BofA / PR Newswire (官方新聞稿)",
+          "url": "https://www.prnewswire.com/news-releases/bofa-global-research-sees-steady-global-economic-growth-in-2027-boosted-by-continued-strong-ai-capex-302954207.html"
         },
         {
           "date": "2026-11-30",
