@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="選一個日期，查看「第一根大陽線」與 Kronos 當天選出的台股，以及之後的實際走勢。僅供個人參考，非投資建議。">
-  <title>選股回查｜第一根大陽線 + Kronos</title>
+  <meta name="description" content="選一個日期，查看「第一根大陽線」與「雲聰嚴選（強勢鎖籌＋情緒濾網）」當天選出的台股、雲聰三價風控與之後的實際走勢。僅供個人參考，非投資建議。">
+  <title>選股回查｜第一根大陽線 + 雲聰嚴選</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -79,6 +79,13 @@
     .tag.y { color: var(--down); background: var(--pick-bg); border: 1px solid var(--down); }
     .tag.n { color: var(--muted); border: 1px solid var(--line); }
     .tag.lu { color: var(--up); border: 1px solid var(--up); font-size: .78rem; padding: 0 6px; margin-left: 5px; }
+    .tag.warn { color: var(--up); background: rgba(215,0,21,.10); border: 1px solid var(--up); font-size: .76rem; padding: 1px 7px; margin-left: 6px; }
+    .fear-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: .82rem; font-weight: 700; vertical-align: middle; margin-left: 8px; }
+    .fear-pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+    .fear-pill.ok { color: var(--down); background: var(--pick-bg); }
+    .fear-pill.mid { color: var(--warn); background: var(--warn-bg); }
+    .fear-pill.hot { color: var(--up); background: rgba(215,0,21,.12); }
+    .fear-alert { background: rgba(215,0,21,.10); border: 1px solid var(--up); color: var(--up); border-radius: 12px; padding: 11px 14px; font-weight: 650; font-size: .92rem; line-height: 1.6; margin: 10px 0 4px; }
     .na { color: var(--muted); }
     .picker button.idy { border-color: var(--warn); color: var(--warn); }
     .picker button.idy[aria-pressed="true"] { background: var(--warn-bg); }
@@ -90,7 +97,7 @@
     .sum-card h3 span { white-space: nowrap; }
     .sum-card h3 small { color: var(--muted); font-weight: 500; font-size: .86rem; white-space: nowrap; }
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
-    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: .9rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+    .chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; padding: 5px 11px; border-radius: 999px; font-size: .9rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
     .chip:hover { border-color: var(--accent); }
     .chip.pick { background: var(--pick-bg); border-color: var(--down); }
     .chip b { font-weight: 700; }
@@ -164,17 +171,18 @@
     </section>
 
     <section class="block" id="fbc-live-block" hidden>
-      <h2>盤中掃描｜第一根大陽線 ＋ Kronos</h2>
+      <h2>盤中掃描｜第一根大陽線 ＋ 雲聰嚴選</h2>
       <div class="live-banner" id="fbc-live-banner"></div>
       <p class="note" id="fbc-live-warn"></p>
       <div class="stats" id="fbc-live-stats" style="margin:12px 0"></div>
       <h3 class="subhead">策略一　第一根大陽線（盤中 <span id="fbc-live-a-n">0</span> 檔）</h3>
       <div class="tbl"><table id="fbc-live-a-tbl"></table></div>
       <p class="empty" id="fbc-live-a-empty" hidden>目前沒有股票符合第一根大陽線條件。</p>
-      <h3 class="subhead" style="margin-top:16px">策略二　Kronos 選股（盤中 <span id="fbc-live-k-n">0</span> 檔）</h3>
-      <p class="note" id="fbc-live-k-note">從上方盤中符合條件的股票中，挑 Kronos 預測 5 日收盤報酬大於 0 的，依預測漲幅由高到低排列。</p>
+      <h3 class="subhead" style="margin-top:16px">策略二　雲聰嚴選（強勢鎖籌＋情緒濾網，盤中 <span id="fbc-live-k-n">0</span> 檔）<span id="fbc-live-fear"></span></h3>
+      <p class="note" id="fbc-live-k-note">從上方盤中候選股中，挑出當下漲幅 ≥ 8.5%、上影線 ≤ 15%、推估量比 2.0～5.0 倍，且大盤恐慌指數 ≤ 75 的強勢標的，並附上「雲聰三價」風控參考。</p>
+      <div class="fear-alert" id="fbc-live-fear-alert" hidden></div>
       <div class="tbl"><table id="fbc-live-k-tbl"></table></div>
-      <p class="empty" id="fbc-live-k-empty" hidden>目前沒有 Kronos 預測上漲的股票。</p>
+      <p class="empty" id="fbc-live-k-empty" hidden>目前沒有符合雲聰嚴選條件的股票。</p>
     </section>
 
     <section class="block" aria-label="選擇日期">
@@ -200,10 +208,11 @@
     </section>
 
     <section class="block" id="k-block" hidden>
-      <h2>策略二　Kronos 選股（<span id="k-n">0</span> 檔）</h2>
-      <p class="note">從上面的股票中，挑 Kronos 預測 5 日收盤報酬大於 0 的，依預測漲幅由高到低排列。</p>
+      <h2>策略二　雲聰嚴選（強勢鎖籌＋情緒濾網，<span id="k-n">0</span> 檔）<span id="k-fear"></span></h2>
+      <p class="note">從上方第一根大陽線候選股中，篩出當日漲幅 ≥ 9.0%、量比 2.0～5.0 倍（排除 ＞ 5 倍爆天量），且當日台股恐慌指數 ≤ 75 的強勢鎖籌標的，並自動試算「雲聰三價」風控位。</p>
+      <div class="fear-alert" id="k-fear-alert" hidden></div>
       <div class="tbl"><table id="k-tbl"></table></div>
-      <p class="empty" id="k-empty" hidden>這天 Kronos 沒有預測上漲的股票。</p>
+      <p class="empty" id="k-empty" hidden>這天沒有符合雲聰嚴選條件的股票。</p>
     </section>
 
     <section class="block" id="legend">
@@ -222,11 +231,12 @@
         <strong>2026-12-04 條件微調說明</strong>：原門檻為漲幅 ≥ 7%、箱型振幅 ≤ 25%、均線差 ≤ 7%，因大盤劇烈震盪後連續多日無訊號，故放寬為現行的 5%／30%／10%（其餘條件不變）。歷史名單與下方統計已全面重算；放寬後訊號變多，平均報酬與勝率則略低於舊版。
       </div>
 
-      <h3 class="subhead">二、Kronos 預測過濾</h3>
+      <h3 class="subhead">二、雲聰嚴選（強勢鎖籌＋情緒濾網）</h3>
       <ul class="cond">
-        <li><strong>模型方式</strong>：採用開源 K 線基礎模型（<a href="https://github.com/shiyu-coder/Kronos" target="_blank" rel="noopener">shiyu-coder/Kronos</a>，mini 4.1M 參數，CPU 執行），輸入訊號日前 200 根日 K 預測未來 10 日，抽樣 5 次取平均（每筆訊號只預測一次並固定）。</li>
-        <li><strong>選入標準</strong>：預測 5 日收盤報酬 ＞ 0 即標示「選入」。</li>
-        <li><strong>資料限制</strong>：上市未滿 200 個交易日或資料缺漏者無法預測；2021 年 6 月以前無 Kronos 紀錄。</li>
+        <li><strong>收盤版條件</strong>：從第一根大陽線候選股中，再篩選<strong>當日漲幅 ≥ 9.0%</strong>、<strong>量比 2.0～5.0 倍</strong>（含邊界，排除 ＞ 5 倍爆天量換手），且<strong>當日台股恐慌指數 ≤ 75</strong>。</li>
+        <li><strong>盤中版條件</strong>：當下漲幅 ≥ 8.5%、上影線佔比 ≤ 15%、推估量比 2.0～5.0 倍，且最新台股恐慌指數 ≤ 75。</li>
+        <li><strong>大盤情緒保護</strong>：當台股恐慌指數 ＞ 75（極度恐慌／空頭急殺環境），策略二自動清空不硬追多，避免系統性下殺風險。</li>
+        <li><strong>雲聰三價風控</strong>：每檔入選個股自動附上<strong>防守停損價</strong>（以箱頂為基礎防守位，若有日低則並列參考）、<strong>停損幅度 %</strong>（<code>(收盤 − 箱頂) ÷ 收盤 × 100%</code>，超過 8% 標示「停損偏寬，部位減半」），以及 <strong>1:2 參考目標價</strong>（<code>收盤 + (收盤 − 箱頂) × 2</code>）。</li>
       </ul>
 
       <h3 class="subhead">三、表格「之後的走勢」怎麼看</h3>
@@ -250,6 +260,7 @@
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
   let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null, lastLmClose = null, lastCloseRows = null;
+  let FEAR_D = [], FEAR_S = [], FEAR_LATEST = null;
   const yearCache = {};
   const MK = { L: '上市', O: '上櫃' };
 
@@ -260,6 +271,63 @@
   const mean = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  function loadFearData(tw) {
+    if (!tw) return;
+    const hd = (tw.hist && tw.hist.d) || [];
+    const hs = (tw.hist && tw.hist.score) || [];
+    const map = {};
+    for (let i = 0; i < hd.length; i++) if (hd[i] && hs[i] != null) map[hd[i]] = Number(hs[i]);
+    if (tw.asof && tw.score != null) map[tw.asof] = Number(tw.score);
+    FEAR_D = Object.keys(map).sort();
+    FEAR_S = FEAR_D.map((d) => map[d]);
+    FEAR_LATEST = tw.score != null ? { date: tw.asof, score: Number(tw.score) } : null;
+  }
+
+  function fearOn(dIso) {
+    if (!FEAR_D.length || !dIso) return FEAR_LATEST ? FEAR_LATEST.score : null;
+    let lo = 0, hi = FEAR_D.length - 1, ans = -1;
+    while (lo <= hi) {
+      const m = (lo + hi) >> 1;
+      if (FEAR_D[m] <= dIso) { ans = m; lo = m + 1; } else hi = m - 1;
+    }
+    return ans >= 0 ? FEAR_S[ans] : null;
+  }
+
+  function fmtFear(score) {
+    return Number.isInteger(score) ? String(score) : score.toFixed(1);
+  }
+
+  function fearBadgeHtml(score) {
+    if (score == null) return '';
+    const txt = fmtFear(score);
+    if (score > 75) return '<span class="fear-pill hot"><i></i>恐慌 ' + txt + '（＞75 暫停追多）</span>';
+    if (score > 60) return '<span class="fear-pill mid"><i></i>恐慌 ' + txt + '（≤75 偏高）</span>';
+    return '<span class="fear-pill ok"><i></i>恐慌 ' + txt + '（≤75 正常）</span>';
+  }
+
+  function fearBlockMsg(score) {
+    return '目前大盤極度恐慌（分數 ' + fmtFear(score) + ' > 75），依大盤情緒濾網暫停追多突破';
+  }
+
+  function ycThreePrices(r) {
+    const cl = Number(r.cl), bt = Number(r.bt);
+    if (!(cl > 0) || !(bt > 0) || cl <= bt) return { stop: null, risk: null, target: null, wide: false };
+    const diff = cl - bt;
+    const risk = diff / cl * 100;
+    const target = cl + diff * 2;
+    return { stop: bt, risk, target, wide: risk > 8 };
+  }
+
+  function ycRiskCells(r) {
+    const p = ycThreePrices(r);
+    if (p.stop == null) return '<td class="na">—</td><td class="na">—</td><td class="na">—</td>';
+    const loNote = r.lo != null ? ' <span class="na">日低 ' + fmt(r.lo) + '</span>' : '';
+    const wideTag = p.wide ? '<span class="tag warn">停損偏寬，部位減半</span>' : '';
+    return '<td>' + fmt(p.stop) + loNote + '</td>' +
+      '<td class="' + (p.wide ? 'up' : '') + '">-' + p.risk.toFixed(1) + '%' + wideTag + '</td>' +
+      '<td class="up"><b>' + fmt(p.target) + '</b></td>';
+  }
+
   async function loadYear(y) {
     if (!yearCache[y]) {
       yearCache[y] = fetch('data/picks/y' + y + '.json', { cache: 'no-cache' })
@@ -268,7 +336,7 @@
     return yearCache[y];
   }
 
-  function nearest(d) {            // d: 'YYYY-MM-DD' → 最近且不晚於 d 的交易日（早於第一天則取第一天）
+  function nearest(d) {
     const ds = IDX.d;
     let lo = 0, hi = ds.length - 1, ans = 0;
     while (lo <= hi) {
@@ -285,51 +353,54 @@
     return cell(r.r1) + cell(r.r5) + mx;
   }
 
-  function kcell(r) {
-    if (r.k == null) return '<td class="na">' + (r.kna ? '無法預測' : '—') + '</td><td><span class="na">—</span></td>';
-    const pick = r.k > 0;
-    return '<td class="' + cls(r.k) + '">' + sgn(r.k) + '</td><td>' +
-      (pick ? '<span class="tag y">選入</span>' : '<span class="tag n">未選</span>') + '</td>';
+  function ycTagCell(r) {
+    return '<td>' + (r.yc ? '<span class="tag y">選入</span>' : '<span class="tag n">未選</span>') + '</td>';
   }
 
-  function head(withK) {
+  function head(forYc) {
+    if (forYc) {
+      return '<thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>漲幅</th><th>成交量(張)</th><th>量比</th>' +
+        '<th>防守停損(箱頂)</th><th>停損幅度</th><th>1:2 目標價</th><th>次日</th><th>5日</th><th>10日內最高</th></tr></thead>';
+    }
     return '<thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>漲幅</th><th>成交量(張)</th><th>量比</th><th>突破箱頂</th>' +
-      (withK ? '<th>Kronos 預測5日</th><th>Kronos</th>' : '<th>Kronos 預測5日</th>') +
-      '<th>次日</th><th>5日</th><th>10日內最高</th></tr></thead>';
+      '<th>雲聰嚴選</th><th>次日</th><th>5日</th><th>10日內最高</th></tr></thead>';
   }
 
-  function rowHtml(r, withK) {
-    const k = r.k;
-    return '<tr' + (k != null && k > 0 ? ' class="pick"' : '') + '><td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) +
+  function rowHtml(r, forYc) {
+    const base = '<td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) +
       '<span class="mk">' + (MK[r.m] || '') + '</span></td><td>' + fmt(r.cl) + '</td><td class="up">+' + fmt(r.pc) + '%</td><td>' +
-      r.lot.toLocaleString() + '</td><td>' + fmt(r.vx, 1) + 'x</td><td>+' + fmt(r.bk) + '%</td>' +
-      (withK ? kcell(r) : (k == null ? '<td class="na">' + (r.kna ? '無法預測' : '—') + '</td>' : '<td class="' + cls(k) + '">' + sgn(k) + '</td>')) +
-      outcomeCells(r) + '</tr>';
+      r.lot.toLocaleString() + '</td><td>' + fmt(r.vx, 1) + 'x</td>';
+    if (forYc) {
+      return '<tr class="pick">' + base + ycRiskCells(r) + outcomeCells(r) + '</tr>';
+    }
+    return '<tr' + (r.yc ? ' class="pick"' : '') + '>' + base + '<td>+' + fmt(r.bk) + '%</td>' + ycTagCell(r) + outcomeCells(r) + '</tr>';
   }
 
   function stat(label, val, sub) {
     return '<div class="stat"><label>' + label + '</label><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
   }
 
-  function summarize(rows) {
+  function summarize(rows, fScore) {
     const known = (a, f) => a.map(f).filter((x) => x != null);
-    const kr = rows.filter((r) => r.k != null && r.k > 0);
+    const fearBlocked = fScore != null && fScore > 75;
+    const yc = fearBlocked ? [] : rows.filter((r) => r.yc);
     const grp = (a) => {
-      const r5 = known(a, (r) => r.r5), r1 = known(a, (r) => r.r1), mx = known(a, (r) => r.mx);
-      return { n: a.length, r5, r1, mx };
+      const r5 = known(a, (r) => r.r5), r1 = known(a, (r) => r.r1);
+      return { n: a.length, r5, r1 };
     };
-    const A = grp(rows), K = grp(kr);
+    const A = grp(rows), Y = grp(yc);
     const one = (g) => {
       const win = g.r5.length ? Math.round(100 * g.r5.filter((x) => x > 0).length / g.r5.length) + '%' : '—';
       return { avg5: g.r5.length ? sgn(mean(g.r5)) : '—', win, n5: g.r5.length, avg1: g.r1.length ? sgn(mean(g.r1)) : '—' };
     };
-    const a = one(A), k = one(K);
+    const a = one(A), y = one(Y);
+    const fearSub = fScore == null ? '' : (fearBlocked ? '恐慌 ' + fmtFear(fScore) + ' > 75 保護暫停' : '恐慌 ' + fmtFear(fScore) + ' ≤ 75');
     return [
       stat('第一根大陽線', rows.length + ' 檔'),
-      stat('Kronos 選入', kr.length + ' 檔', rows.length ? '預測 5 日 > 0' : ''),
+      stat('雲聰嚴選', yc.length + ' 檔', fearSub),
       stat('大陽線 次日平均', a.avg1),
       stat('大陽線 5 日平均', a.avg5, '5 日上漲 ' + a.win + '（已知 ' + a.n5 + ' 檔）'),
-      stat('Kronos 選入 5 日平均', k.avg5, k.n5 ? '5 日上漲 ' + k.win + '（已知 ' + k.n5 + ' 檔）' : '尚無結果'),
+      stat('雲聰嚴選 5 日平均', y.avg5, y.n5 ? '5 日上漲 ' + y.win + '（已知 ' + y.n5 + ' 檔）' : (fearBlocked ? '情緒濾網暫停' : '尚無結果')),
     ].join('');
   }
 
@@ -345,23 +416,28 @@
     const rows = ((await loadYear(d.slice(0, 4)))[d] || []).slice();
     if (cur !== d) return;
     rows.sort((a, b) => (b.vx - a.vx));
+    const fScore = fearOn(d);
+    const fearBlocked = fScore != null && fScore > 75;
     $('sum-block').hidden = $('a-block').hidden = $('k-block').hidden = false;
     $('sum-title').textContent = d + ' 當日摘要';
-    $('stats').innerHTML = summarize(rows);
-    const noK = d < '2021-06-15';
-    $('sum-note').textContent = rows.length ? (noK ? '2021 年 6 月中以前沒有 Kronos 預測。' : '') : '';
+    $('stats').innerHTML = summarize(rows, fScore);
+    $('sum-note').textContent = fearBlocked ? fearBlockMsg(fScore) + '。' : '';
     $('a-n').textContent = rows.length;
-    $('a-tbl').innerHTML = rows.length ? head(true) + '<tbody>' + rows.map((r) => rowHtml(r, true)).join('') + '</tbody>' : '';
+    $('a-tbl').innerHTML = rows.length ? head(false) + '<tbody>' + rows.map((r) => rowHtml(r, false)).join('') + '</tbody>' : '';
     $('a-tbl').parentNode.hidden = !rows.length;
     $('a-empty').hidden = rows.length > 0;
-    const kr = rows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
-    $('k-n').textContent = kr.length;
-    $('k-tbl').innerHTML = kr.length ? head(false) + '<tbody>' + kr.map((r) => rowHtml(r, false)).join('') + '</tbody>' : '';
-    $('k-tbl').parentNode.hidden = !kr.length;
-    $('k-empty').hidden = kr.length > 0;
-    $('k-empty').textContent = rows.length ? (noK ? '這段期間沒有 Kronos 預測。' : '這天 Kronos 沒有預測上漲的股票。') : '這天沒有第一根大陽線，所以 Kronos 也沒有可選的股票。';
+    const yc = fearBlocked ? [] : rows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
+    $('k-n').textContent = yc.length;
+    $('k-fear').innerHTML = fearBadgeHtml(fScore);
+    $('k-fear-alert').hidden = !fearBlocked;
+    if (fearBlocked) $('k-fear-alert').textContent = '⚠ ' + fearBlockMsg(fScore);
+    $('k-tbl').innerHTML = yc.length ? head(true) + '<tbody>' + yc.map((r) => rowHtml(r, true)).join('') + '</tbody>' : '';
+    $('k-tbl').parentNode.hidden = !yc.length;
+    $('k-empty').hidden = yc.length > 0 || fearBlocked;
+    $('k-empty').textContent = rows.length
+      ? '這天沒有同時符合「漲幅 ≥ 9.0%、量比 2.0～5.0x、恐慌 ≤ 75」的股票。'
+      : '這天沒有第一根大陽線，所以雲聰嚴選也沒有可選的股票。';
   }
-
 
   function renderStats() {
     const S = IDX.stats;
@@ -369,9 +445,10 @@
     const row = (name, g) => '<tr><td>' + name + '</td><td>' + g.n.toLocaleString() + '</td><td>' + (g.up5 == null ? '—' : g.up5 + '%') +
       '</td><td class="' + cls(g.avg5) + '">' + (g.avg5 == null ? '—' : sgn(g.avg5)) + '</td><td>' + (g.hit5 == null ? '—' : g.hit5 + '%') + '</td></tr>';
     $('stat-tbl').innerHTML = '<thead><tr><th>分組</th><th>訊號數</th><th>5 日上漲比例</th><th>5 日平均報酬</th><th>10 日內收盤觸及 +5%</th></tr></thead><tbody>' +
-      row('全部訊號（' + IDX.rule + '）', S.all) + row('有 Kronos 預測的訊號', S.kall) + row('Kronos 選入（預測 5 日 > 0）', S.kpick) +
-      row('Kronos 未選入', S.knot) + '</tbody>';
-    $('stat-note').textContent = '統計期間 ' + S.first + ' ～ ' + S.last + '。Kronos 預測從 2021 年 6 月才有，且上市未滿 200 個交易日者無法預測；尚未滿 5 日或 10 日的訊號不計入對應欄位。結論請自行判讀：若 Kronos 選入的各項數字沒有明顯優於其他分組，就表示它不適合當過濾器。';
+      row('全部訊號（' + IDX.rule + '）', S.all) +
+      (S.yc ? row('雲聰嚴選（漲幅 ≥ 9%、量比 2–5x、恐慌 ≤ 75）', S.yc) : '') +
+      (S.yc_not ? row('未達雲聰嚴選', S.yc_not) : '') + '</tbody>';
+    $('stat-note').textContent = '統計期間 ' + S.first + ' ～ ' + S.last + '（含 2021–2026 完整歷史與台股恐慌濾網重算）。尚未滿 5 日或 10 日的訊號不計入對應報酬欄位。';
   }
 
   function isPostCloseWaiting(sessionIso) {
@@ -418,38 +495,45 @@
     const lmDate = lastLmClose && lastLmClose.date;
     const lmRows = (lastLmClose && (!d || lmDate === d) ? lastLmClose.rows : []) || [];
     const fbcRows = (lastCloseRows || []).slice().sort((a, b) => (b.vx - a.vx));
-    const krRows = fbcRows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
+    const fScore = fearOn(d);
+    const fearBlocked = fScore != null && fScore > 75;
+    const ycRows = fearBlocked ? [] : fbcRows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
     const totalUnique = new Set([...lmRows.map((r) => r.c), ...fbcRows.map((r) => r.c)]).size;
-    $('close-banner').textContent = '收盤正式結果　' + d + '　共 ' + totalUnique + ' 檔符合至少一項標準（以官方收盤價計算）';
-    $('close-note').textContent = '點選第一根大陽線或 Kronos 股票標籤可跳至下方查看完整報酬與突破明細。';
+    $('close-banner').innerHTML = '收盤正式結果　' + esc(d) + '　共 ' + totalUnique + ' 檔符合至少一項標準（以官方收盤價計算）' + fearBadgeHtml(fScore);
+    $('close-note').textContent = '點選股票標籤可跳至下方查看完整報酬、突破明細與雲聰三價風控。';
     const lmChips = lmRows.length
       ? lmRows.map((r) => '<a class="chip" href="#lm-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) + '</a>').join('')
       : '<span class="note">當日無符合條件股票</span>';
     const fbcChips = fbcRows.length
-      ? fbcRows.map((r) => '<a class="chip' + (r.k != null && r.k > 0 ? ' pick' : '') + '" href="#a-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
+      ? fbcRows.map((r) => '<a class="chip' + (r.yc && !fearBlocked ? ' pick' : '') + '" href="#a-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
           ' <small class="up">+' + fmt(r.pc, 1) + '%</small> <small>' + fmt(r.vx, 1) + 'x</small></a>').join('')
       : '<span class="note">當日無符合條件股票</span>';
-    const krChips = krRows.length
-      ? krRows.map((r) => '<a class="chip pick" href="#k-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
-          ' <small class="' + cls(r.k) + '">' + sgn(r.k, 1) + '</small></a>').join('')
-      : '<span class="note">' + (fbcRows.length ? '當日無 Kronos 預測上漲標的' : '當日無第一根大陽線標的') + '</span>';
+    const ycBody = fearBlocked
+      ? '<div class="fear-alert" style="margin:0;width:100%">⚠ ' + esc(fearBlockMsg(fScore)) + '</div>'
+      : (ycRows.length
+        ? ycRows.map((r) => {
+            const p = ycThreePrices(r);
+            return '<a class="chip pick" href="#k-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
+              ' <small class="up">+' + fmt(r.pc, 1) + '%</small>' +
+              (p.stop != null ? ' <small>守 ' + fmt(p.stop) + ' / 標 ' + fmt(p.target) + '</small>' : '') + '</a>';
+          }).join('')
+        : '<span class="note">' + (fbcRows.length ? '當日無符合雲聰嚴選標的' : '當日無第一根大陽線標的') + '</span>');
     $('close-grid').innerHTML = [
       '<div class="sum-card"><h3><span>利弗莫爾關鍵點</span><small>' + lmRows.length + ' 檔（排除漲停）</small></h3><div class="chips">' + lmChips + '</div></div>',
       '<div class="sum-card"><h3><span>策略一｜第一根大陽線</span><small>' + fbcRows.length + ' 檔</small></h3><div class="chips">' + fbcChips + '</div></div>',
-      '<div class="sum-card"><h3><span>策略二｜Kronos 選股</span><small>' + krRows.length + ' 檔（預測 5 日 &gt; 0）</small></h3><div class="chips">' + krChips + '</div></div>',
+      '<div class="sum-card"><h3><span>策略二｜雲聰嚴選</span><small>' + ycRows.length + ' 檔（強勢鎖籌＋情緒濾網）</small></h3><div class="chips">' + ycBody + '</div></div>',
     ].join('');
   }
 
-  function liveRowHtml(r, forK) {
-    const k = r.k;
+  function liveRowHtml(r, forYc) {
     const lu = r.lu ? '<span class="tag lu">漲停</span>' : '';
     const base = '<td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) + '<span class="mk">' + (MK[r.m] || '') + '</span>' + lu + '</td><td>' +
       fmt(r.cl) + '</td><td class="up">+' + fmt(r.pc) + '%</td><td>' + r.lot.toLocaleString() + '</td><td>' +
-      (r.plot != null ? r.plot.toLocaleString() : '—') + '</td><td>' + fmt(r.vx, 1) + 'x</td><td>+' + fmt(r.bk) + '%</td>';
-    if (forK) {
-      return '<tr class="pick">' + base + cell(r.k) + cell(r.k10) + cell(r.kh) + '</tr>';
+      (r.plot != null ? r.plot.toLocaleString() : '—') + '</td><td>' + fmt(r.vx, 1) + 'x</td>';
+    if (forYc) {
+      return '<tr class="pick">' + base + (r.up_pct != null ? '<td>' + fmt(r.up_pct, 1) + '%</td>' : '<td class="na">—</td>') + ycRiskCells(r) + '</tr>';
     }
-    return '<tr' + (k != null && k > 0 ? ' class="pick"' : '') + '>' + base + kcell(r) + '</tr>';
+    return '<tr' + (r.yc ? ' class="pick"' : '') + '>' + base + '<td>+' + fmt(r.bk) + '%</td>' + ycTagCell(r) + '</tr>';
   }
 
   function renderFbcLive() {
@@ -459,42 +543,45 @@
     $('fbc-live-block').hidden = !showLive;
     if (!showLive) return;
     const rows = j.fbc_rows.slice().sort((a, b) => (b.vx - a.vx));
-    const kr = rows.filter((r) => r.k != null && r.k > 0).sort((a, b) => b.k - a.k);
+    const fScore = j.fear_score != null ? Number(j.fear_score) : (FEAR_LATEST ? FEAR_LATEST.score : null);
+    const fearBlocked = fScore != null && fScore > 75;
+    const yc = fearBlocked ? [] : rows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
     const luCount = rows.filter((r) => r.lu).length;
     const waitClose = isPostCloseWaiting(j.session);
     const scanTime = new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
-    const kTag = rows.length ? (j.kronos_done ? '・Kronos 已推論' : '・Kronos 推論未完成') : '';
     $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤行情）　' : '盤中掃描　') + esc(j.session) + '　掃描時間 ' + scanTime +
-      '（報價 ' + esc(j.quote_time) + '，台北時間' + kTag + '）';
-    $('fbc-live-warn').textContent = (waitClose
+      '（報價 ' + esc(j.quote_time) + '，台北時間）' + fearBadgeHtml(fScore);
+    $('fbc-live-warn').textContent = waitClose
       ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情，完成後將自動切換為上方「收盤選股總覽」。'
-      : '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，Kronos 亦以此暫時日 K 推論；收盤前名單與預測皆可能增減。') +
-      (rows.length && !j.kronos_done ? '（本次盤中 Kronos 推論略過或未完成。）' : '');
+      : '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，收盤前名單皆可能增減。';
     const fLin = j.frac_lin != null ? Math.round(j.frac_lin * 100) : null;
     const fCur = j.frac_cur != null ? Math.round(j.frac_cur * 100) : null;
     const fUse = (fLin != null && fCur != null) ? Math.max(fLin, fCur) : (fLin ?? fCur);
     $('fbc-live-stats').innerHTML = [
       stat('第一根大陽線（盤中）', rows.length + ' 檔', luCount ? '其中已漲停 ' + luCount + ' 檔' : (j.fbc_quoted != null ? '已查報價 ' + j.fbc_quoted + ' / ' + j.fbc_cand + ' 候選' : '')),
-      stat('Kronos 選入（盤中）', kr.length + ' 檔', rows.length ? (j.kronos_done ? '預測 5 日 > 0' : '本次未完成推論') : '無候選股'),
+      stat('雲聰嚴選（盤中）', yc.length + ' 檔', fearBlocked ? '恐慌 ' + fmtFear(fScore) + ' > 75 暫停' : '漲幅 ≥ 8.5%、上影 ≤ 15%、量比 2–5x'),
       stat('推估量進度', fUse != null ? fUse + '%' : '—', (fLin != null && fCur != null) ? ('線性 ' + fLin + '% ／ U 型 ' + fCur + '%') : ''),
     ].join('');
     $('fbc-live-a-n').textContent = rows.length;
     $('fbc-live-a-tbl').innerHTML = rows.length
-      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>Kronos 預測5日</th><th>Kronos</th></tr></thead><tbody>' +
+      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>雲聰嚴選</th></tr></thead><tbody>' +
         rows.map((r) => liveRowHtml(r, false)).join('') + '</tbody>'
       : '';
     $('fbc-live-a-tbl').parentNode.hidden = !rows.length;
     $('fbc-live-a-empty').hidden = rows.length > 0;
-    $('fbc-live-k-n').textContent = kr.length;
-    $('fbc-live-k-tbl').innerHTML = kr.length
-      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>Kronos 預測5日</th><th>預測10日</th><th>預測10日最高</th></tr></thead><tbody>' +
-        kr.map((r) => liveRowHtml(r, true)).join('') + '</tbody>'
+    $('fbc-live-k-n').textContent = yc.length;
+    $('fbc-live-fear').innerHTML = fearBadgeHtml(fScore);
+    $('fbc-live-fear-alert').hidden = !fearBlocked;
+    if (fearBlocked) $('fbc-live-fear-alert').textContent = '⚠ ' + fearBlockMsg(fScore);
+    $('fbc-live-k-tbl').innerHTML = yc.length
+      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>上影線</th><th>防守停損(箱頂)</th><th>停損幅度</th><th>1:2 目標價</th></tr></thead><tbody>' +
+        yc.map((r) => liveRowHtml(r, true)).join('') + '</tbody>'
       : '';
-    $('fbc-live-k-tbl').parentNode.hidden = !kr.length;
-    $('fbc-live-k-empty').hidden = kr.length > 0;
+    $('fbc-live-k-tbl').parentNode.hidden = !yc.length;
+    $('fbc-live-k-empty').hidden = yc.length > 0 || fearBlocked;
     $('fbc-live-k-empty').textContent = !rows.length
-      ? '目前沒有符合「第一根大陽線」的股票，所以 Kronos 也沒有可選標的。'
-      : (!j.kronos_done ? '本次盤中 Kronos 推論尚未完成或略過，請稍候再看。' : '目前盤中符合條件的股票中，Kronos 沒有預測上漲的標的。');
+      ? '目前沒有符合「第一根大陽線」的股票，所以雲聰嚴選也沒有可選標的。'
+      : '目前盤中符合條件的股票中，沒有同時滿足雲聰嚴選條件的標的。';
   }
 
   async function refreshCloseRows(d, force) {
@@ -509,11 +596,13 @@
 
   async function loadLm() {
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
-    const [idy, cls_, newIdx] = await Promise.all([
+    const [idy, cls_, newIdx, twFear] = await Promise.all([
       get(INTRADAY_URL + '?t=' + Date.now()),
       get('data/picks/livermore.json'),
       IDX ? get('data/picks/index.json') : Promise.resolve(null),
+      get('data/fear/tw.json'),
     ]);
+    if (twFear) loadFearData(twFear);
     lastIntraday = idy;
     lastLmClose = cls_;
     if (newIdx && newIdx.d && newIdx.d.length) {
@@ -533,7 +622,6 @@
         if (wasOnLatest) show(last);
       }
     }
-    // 盤中檔只在還沒有該日收盤結果時使用
     const iso = (idy && idy.session) || '';
     if (idy && iso && (!cls_ || iso > cls_.date)) lmRender(idy, true);
     else if (cls_) lmRender(cls_, false);
@@ -546,7 +634,12 @@
 
   async function init() {
     try {
-      IDX = await (await fetch('data/picks/index.json', { cache: 'no-cache' })).json();
+      const [idxRes, fearRes] = await Promise.all([
+        fetch('data/picks/index.json', { cache: 'no-cache' }),
+        fetch('data/fear/tw.json', { cache: 'no-cache' }).catch(() => null),
+      ]);
+      IDX = await idxRes.json();
+      if (fearRes && fearRes.ok) { const tw = await fearRes.json().catch(() => null); if (tw) loadFearData(tw); }
     } catch (e) {
       $('meta').textContent = '資料讀取失敗，請稍後重新整理。';
       return;
