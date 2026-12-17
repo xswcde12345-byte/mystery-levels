@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>富途公式回測儀表板 — 台指期 / 美期多空回測</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #090C12;
+      color: #E8ECF4;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card { background-color: #111622; border: 1px solid #1E2638; border-radius: 14px; }
+    .subcard { background-color: #161C2B; border: 1px solid #242E44; border-radius: 10px; }
+    .input-dark {
+      background-color: #0B0F18;
+      border: 1px solid #263148;
+      color: #F1F5F9;
+      border-radius: 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-dark:focus {
+      outline: none;
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+    }
+    .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+    .code-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0F18; }
+    ::-webkit-scrollbar-thumb { background: #28334A; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3A4969; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-lg border border-blue-500/40 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur"></div>
+
+  <div class="mx-auto max-w-7xl px-3 py-4 sm:px-5 sm:py-6">
+    <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl font-bold tracking-tight text-white sm:text-2xl">富途公式回測儀表板</h1>
+          <span class="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-300">FTNN 語法即時解析</span>
+          <span id="dataSourceBadge" class="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-300">內建示範 5分K（600根）</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-400 sm:text-sm">直接貼上富途牛牛公式（支援 <code class="text-slate-300">REF / MA / EMA / HHV / LLV / CROSS / BARSLAST / IF / AND / OR</code>），一鍵檢驗台指期與美期多空雙向績效。</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnColorScheme" type="button" class="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">配色：台股紅賺綠虧</button>
+        <button id="btnExportCsv" type="button" class="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">匯出交易明細 CSV</button>
+      </div>
+    </header>
+
+    <div class="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200/95">
+      <span class="font-semibold text-amber-300">回測假設提醒：</span>
+      預設採訊號當根收盤進場（可改下一根開盤）、進場當根不重複觸發同根平倉、預設扣來回滑價與單邊電子單手續費（大台單邊 120 元＋期交稅十萬分之二）。畫圖語法（<code class="text-amber-100">DRAWICON / STICKLINE / DRAWTEXT</code>）會自動略過不影響運算。目前預載為範例走勢，正式驗證請上傳你的真實 K 線 CSV。
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <section class="flex flex-col gap-4 lg:col-span-5">
+        <div class="card p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">1. 市場與 K 線資料</h2>
+            <button id="btnResetSample" type="button" class="text-xs text-blue-400 hover:text-blue-300">載入示範 5分K</button>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="marketPreset" class="mb-1 block text-xs text-slate-400">市場預設規格</label>
+              <select id="marketPreset" class="input-dark w-full px-3 py-2 text-sm">
+                <option value="TX" selected>大台指期 TX（200元/點）</option>
+                <option value="MTX">小台指期 MTX（50元/點）</option>
+                <option value="TMF">微台指期 TMF（10元/點）</option>
+                <option value="NQ">那斯達克 NQ（20 USD/點）</option>
+                <option value="MNQ">微那指 MNQ（2 USD/點）</option>
+                <option value="TWSTOCK">台股現股（1000元/點）</option>
+              </select>
+            </div>
+            <div>
+              <label for="tradeDir" class="mb-1 block text-xs text-slate-400">交易方向</label>
+              <select id="tradeDir" class="input-dark w-full px-3 py-2 text-sm">
+                <option value="both" selected>多空雙向（預設）</option>
+                <option value="long">僅做多</option>
+                <option value="short">僅做空</option>
+              </select>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label for="csvFileInput" class="mb-1 block text-xs text-slate-400">上傳 K 線 CSV（欄位：date, open, high, low, close, volume）</label>
+            <input id="csvFileInput" type="file" accept=".csv,.txt" class="input-dark w-full cursor-pointer px-2.5 py-1.5 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1 file:text-xs file:font-medium file:text-white hover:file:bg-blue-500" />
+          </div>
+          <div class="mt-3">
+            <button id="btnToggleCsvPaste" type="button" class="text-xs font-medium text-slate-300 underline decoration-slate-600 underline-offset-4 hover:text-white">或直接貼上 CSV 文字資料 ▾</button>
+            <div id="csvPasteWrap" class="mt-2 hidden">
+              <textarea id="csvTextInput" rows="4" placeholder="date,open,high,low,close,volume&#10;2026-12-01 08:45,22800,22825,22790,22818,1420" class="input-dark code-area w-full p-2.5 text-xs"></textarea>
+              <div class="mt-1.5 flex justify-end">
+                <button id="btnApplyCsvText" type="button" class="rounded-md bg-slate-700 px-3 py-1 text-xs font-medium text-white hover:bg-slate-600">套用貼上的 CSV</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">2. 富途牛牛原公式（可直接貼上）</h2>
+            <select id="formulaTemplate" class="input-dark px-2.5 py-1 text-xs">
+              <option value="fvg" selected>範例：FVG 富途原公式</option>
+              <option value="ema_cross">範例：EMA 8/21 交叉</option>
+              <option value="donchian">範例：20根高低突破</option>
+              <option value="custom">空白自訂</option>
+            </select>
+          </div>
+          <textarea id="formulaInput" rows="10" spellcheck="false" class="input-dark code-area w-full p-3 text-xs text-emerald-200"></textarea>
+          <div id="parseStatus" class="mt-2 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-300"></div>
+          <div class="mt-3 grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="longVarSelect" class="mb-1 block text-xs text-slate-400">做多訊號變數</label>
+              <select id="longVarSelect" class="input-dark w-full px-2.5 py-1.5 text-xs"></select>
+            </div>
+            <div>
+              <label for="shortVarSelect" class="mb-1 block text-xs text-slate-400">做空訊號變數</label>
+              <select id="shortVarSelect" class="input-dark w-full px-2.5 py-1.5 text-xs"></select>
+            </div>
+            <div>
+              <label for="exitLongVarSelect" class="mb-1 block text-xs text-slate-400">平多變數（選填）</label>
+              <select id="exitLongVarSelect" class="input-dark w-full px-2.5 py-1.5 text-xs"></select>
+            </div>
+            <div>
+              <label for="exitShortVarSelect" class="mb-1 block text-xs text-slate-400">平空變數（選填）</label>
+              <select id="exitShortVarSelect" class="input-dark w-full px-2.5 py-1.5 text-xs"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-4">
+          <h2 class="mb-3 text-sm font-semibold text-white">3. 進出場與成本參數</h2>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div>
+              <label for="stopLossPts" class="mb-1 block text-xs text-slate-400">固定停損（點）</label>
+              <input id="stopLossPts" type="number" min="0" step="1" value="60" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="takeProfitPts" class="mb-1 block text-xs text-slate-400">固定停利（點）</label>
+              <input id="takeProfitPts" type="number" min="0" step="1" value="120" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="entryMode" class="mb-1 block text-xs text-slate-400">進場價格</label>
+              <select id="entryMode" class="input-dark w-full px-2 py-1.5 text-xs">
+                <option value="close" selected>當根收盤</option>
+                <option value="next_open">下根開盤</option>
+              </select>
+            </div>
+            <div>
+              <label for="pointValue" class="mb-1 block text-xs text-slate-400">每點價值</label>
+              <input id="pointValue" type="number" min="1" step="1" value="200" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="feePerSide" class="mb-1 block text-xs text-slate-400">單邊手續費</label>
+              <input id="feePerSide" type="number" min="0" step="1" value="120" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="slippagePts" class="mb-1 block text-xs text-slate-400">來回滑價（點）</label>
+              <input id="slippagePts" type="number" min="0" step="0.5" value="2" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="contracts" class="mb-1 block text-xs text-slate-400">口數 / 張數</label>
+              <input id="contracts" type="number" min="1" step="1" value="1" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="initCapital" class="mb-1 block text-xs text-slate-400">初始資金</label>
+              <input id="initCapital" type="number" min="1000" step="10000" value="1000000" class="input-dark num w-full px-2.5 py-1.5 text-sm" />
+            </div>
+            <div class="flex flex-col justify-end gap-1.5 pb-1">
+              <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+                <input id="chkReverse" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 accent-blue-500" />
+                反向訊號反手
+              </label>
+              <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+                <input id="chkFuturesTax" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 accent-blue-500" />
+                計期交稅(2/10萬)
+              </label>
+            </div>
+          </div>
+          <button id="btnRunBacktest" type="button" class="mt-4 w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500 active:scale-[0.99]">
+            執行回測
+          </button>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-4 lg:col-span-7">
+        <div class="card p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">績效總覽</h2>
+            <span id="runMeta" class="num text-xs text-slate-400">—</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">總淨損益 / 報酬</div>
+              <div id="kpiNetProfit" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiReturnPct" class="num mt-0.5 text-xs text-slate-400">—</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">勝率</div>
+              <div id="kpiWinRate" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiWinLossCount" class="num mt-0.5 text-xs text-slate-400">—</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">最大回撤 (MDD)</div>
+              <div id="kpiMaxDD" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiMaxDDPct" class="num mt-0.5 text-xs text-slate-400">—</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">獲利因子 (PF)</div>
+              <div id="kpiPF" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiPayoff" class="num mt-0.5 text-xs text-slate-400">賺賠比 —</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">交易次數</div>
+              <div id="kpiTrades" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiLongShortSplit" class="num mt-0.5 text-xs text-slate-400">—</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">最終資金</div>
+              <div id="kpiFinalEq" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiTotalCost" class="num mt-0.5 text-xs text-slate-400">總成本 —</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">多方訊號觸發</div>
+              <div id="kpiLongSignals" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiLongVarLabel" class="truncate text-xs text-slate-400">—</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="text-xs text-slate-400">空方訊號觸發</div>
+              <div id="kpiShortSignals" class="num mt-1 text-base font-bold text-white">—</div>
+              <div id="kpiShortVarLabel" class="truncate text-xs text-slate-400">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">資金曲線與回撤</h2>
+            <div class="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+              <button id="tabEquity" type="button" class="rounded-md bg-blue-600 px-3 py-1 font-medium text-white">資金曲線</button>
+              <button id="tabDrawdown" type="button" class="rounded-md px-3 py-1 font-medium text-slate-400 hover:text-white">回撤曲線</button>
+            </div>
+          </div>
+          <div class="relative h-64 w-full sm:h-72">
+            <canvas id="mainChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">逐筆交易明細</h2>
+            <div class="flex flex-wrap gap-1 text-xs">
+              <button data-filter="all" type="button" class="filter-btn rounded-md bg-blue-600 px-2.5 py-1 font-medium text-white">全部</button>
+              <button data-filter="LONG" type="button" class="filter-btn rounded-md bg-slate-800 px-2.5 py-1 text-slate-300 hover:bg-slate-700">多單</button>
+              <button data-filter="SHORT" type="button" class="filter-btn rounded-md bg-slate-800 px-2.5 py-1 text-slate-300 hover:bg-slate-700">空單</button>
+              <button data-filter="WIN" type="button" class="filter-btn rounded-md bg-slate-800 px-2.5 py-1 text-slate-300 hover:bg-slate-700">獲利</button>
+              <button data-filter="LOSS" type="button" class="filter-btn rounded-md bg-slate-800 px-2.5 py-1 text-slate-300 hover:bg-slate-700">虧損</button>
+            </div>
+          </div>
+          <div class="max-h-80 overflow-x-auto overflow-y-auto rounded-lg border border-slate-800">
+            <table class="w-full text-left text-xs">
+              <thead class="sticky top-0 bg-slate-900/95 text-slate-400">
+                <tr>
+                  <th class="px-2.5 py-2 font-medium">#</th>
+                  <th class="px-2.5 py-2 font-medium">方向</th>
+                  <th class="px-2.5 py-2 font-medium">進場時間</th>
+                  <th class="px-2.5 py-2 text-right font-medium">進場價</th>
+                  <th class="px-2.5 py-2 font-medium">出場時間</th>
+                  <th class="px-2.5 py-2 text-right font-medium">出場價</th>
+                  <th class="px-2.5 py-2 font-medium">原因</th>
+                  <th class="px-2.5 py-2 text-right font-medium">點數</th>
+                  <th class="px-2.5 py-2 text-right font-medium">淨損益</th>
+                </tr>
+              </thead>
+              <tbody id="tradeTableBody" class="num divide-y divide-slate-800/80 text-slate-200">
+                <tr><td colspan="9" class="px-3 py-6 text-center text-slate-500">尚未執行回測</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const MARKET_PRESETS = {
+        TX:      { name: "大台指期 TX", pointValue: 200, feePerSide: 120, slippagePts: 2, tax: true,  currency: "TWD" },
+        MTX:     { name: "小台指期 MTX", pointValue: 50,  feePerSide: 20,  slippagePts: 2, tax: true,  currency: "TWD" },
+        TMF:     { name: "微台指期 TMF", pointValue: 10,  feePerSide: 16,  slippagePts: 2, tax: true,  currency: "TWD" },
+        NQ:      { name: "那斯達克 NQ", pointValue: 20,  feePerSide: 2.5, slippagePts: 1, tax: false, currency: "USD" },
+        MNQ:     { name: "微那指 MNQ",  pointValue: 2,   feePerSide: 0.8, slippagePts: 1, tax: false, currency: "USD" },
+        TWSTOCK: { name: "台股現股",    pointValue: 1000,feePerSide: 150, slippagePts: 0.5, tax: false, currency: "TWD" }
+      };
+
+      const FORMULA_TEMPLATES = {
+        fvg: `{ 富途牛牛 FVG 原公式 — 支援直接貼上改寫 }
+RNG:=H-L;
+AVGR:=REF(MA(RNG,10),2);
+MIDR:=REF(RNG,1);
+MIDBODY:=ABS(REF(C,1)-REF(O,1));
+MIDOK:=MIDR>0 AND AVGR>0
+  AND MIDBODY>=MIDR*0.5
+  AND MIDR>=AVGR;
+BULLFVG:=L>REF(H,2)
+  AND L-REF(H,2)>=AVGR*0.1
+  AND REF(C,1)>REF(O,1) AND MIDOK;
+BEARFVG:=H<REF(L,2)
+  AND REF(L,2)-H>=AVGR*0.1
+  AND REF(C,1)<REF(O,1) AND MIDOK;`,
+        ema_cross: `{ EMA 8 / 21 順勢交叉多空策略 }
+E8:=EMA(C,8);
+E21:=EMA(C,21);
+TREND_UP:=E8>E21;
+TREND_DN:=E8<E21;
+BUY_SIG:=CROSS(E8,E21) AND C>O;
+SELL_SIG:=CROSS(E21,E8) AND C<O;`,
+        donchian: `{ 20 根高低點區間突破 }
+HI20:=REF(HHV(H,20),1);
+LO20:=REF(LLV(L,20),1);
+BUY_SIG:=C>HI20 AND REF(C,1)<=HI20;
+SELL_SIG:=C<LO20 AND REF(C,1)>=LO20;`,
+        custom: `{ 請貼上你的富途牛牛公式，每行以分號 ; 結尾 }
+MA5:=MA(C,5);
+MA20:=MA(C,20);
+BUY_SIG:=CROSS(MA5,MA20);
+SELL_SIG:=CROSS(MA20,MA5);`
+      };
+
+      function generateSampleBars(count = 600) {
+        let seed = 20261217;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const bars = [];
+        let price = 22850, trend = 0, day = 1, minuteOfDay = 8 * 60 + 45;
+        for (let i = 0; i < count; i++) {
+          if (i % 45 === 0) trend = (rand() - 0.48) * 14;
+          const isImpulse = (i % 27 === 9 || i % 39 === 18);
+          const shock = isImpulse ? (rand() > 0.5 ? 1 : -1) * (28 + rand() * 32) : (rand() - 0.5) * 26;
+          const open = Math.round(price);
+          const close = Math.round(open + trend * 0.35 + shock);
+          const bodyHi = Math.max(open, close), bodyLo = Math.min(open, close);
+          const high = Math.round(bodyHi + rand() * (isImpulse ? 10 : 18));
+          const low = Math.round(bodyLo - rand() * (isImpulse ? 10 : 18));
+          const volume = Math.round(450 + rand() * 1400 + (isImpulse ? 900 : 0));
+          const hh = String(Math.floor(minuteOfDay / 60)).padStart(2, "0");
+          const mm = String(minuteOfDay % 60).padStart(2, "0");
+          const dd = String(day).padStart(2, "0");
+          bars.push({ date: `2026-11-${dd} ${hh}:${mm}`, open, high, low, close, volume });
+          price = close;
+          minuteOfDay += 5;
+          if (minuteOfDay > 13 * 60 + 45) {
+            day += 1;
+            minuteOfDay = 8 * 60 + 45;
+            price += Math.round((rand() - 0.5) * 45);
+          }
+        }
+        return bars;
+      }
+
+      function parseCsvData(text) {
+        const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").map(l => l.trim()).filter(Boolean);
+        if (lines.length < 3) throw new Error("CSV 資料行數不足（至少需標題列與 2 根 K 線）");
+        const sep = lines[0].includes("\t") ? "\t" : ",";
+        const headers = lines[0].split(sep).map(h => h.trim().replace(/^["']|["']$/g, "").toLowerCase());
+        const findCol = (aliases) => headers.findIndex(h => aliases.some(a => h === a || h.includes(a)));
+        const iDate = findCol(["date", "time", "datetime", "ts", "timestamp", "日期", "時間"]);
+        const iOpen = findCol(["open", "開盤", "開"]);
+        const iHigh = findCol(["high", "最高", "高"]);
+        const iLow  = findCol(["low", "最低", "低"]);
+        const iClose = findCol(["close", "收盤", "收"]);
+        const iVol  = findCol(["vol", "volume", "成交量", "量"]);
+        if (iOpen < 0 || iHigh < 0 || iLow < 0 || iClose < 0) {
+          throw new Error("找不到必要欄位：請確認第一列包含 open, high, low, close");
+        }
+        const bars = [];
+        for (let r = 1; r < lines.length; r++) {
+          const cols = lines[r].split(sep).map(c => c.trim().replace(/^["']|["']$/g, ""));
+          const o = parseFloat(cols[iOpen]), h = parseFloat(cols[iHigh]), l = parseFloat(cols[iLow]), c = parseFloat(cols[iClose]);
+          if ([o, h, l, c].some(Number.isNaN)) continue;
+          const v = iVol >= 0 ? (parseFloat(cols[iVol]) || 0) : 0;
+          const d = iDate >= 0 ? cols[iDate] : `Bar #${bars.length + 1}`;
+          bars.push({ date: d, open: o, high: h, low: l, close: c, volume: v });
+        }
+        if (bars.length < 5) throw new Error("有效 K 線不足 5 根，請檢查數值格式");
+        return bars;
+      }
+
+      function toSeries(val, n) {
+        if (val instanceof Float64Array) return val;
+        const arr = new Float64Array(n);
+        arr.fill(Number(val));
+        return arr;
+      }
+
+      function createBuiltinEnv(bars) {
+        const n = bars.length;
+        const O = new Float64Array(n), H = new Float64Array(n), L = new Float64Array(n), C = new Float64Array(n), V = new Float64Array(n), TR = new Float64Array(n);
+        for (let i = 0; i < n; i++) {
+          O[i] = bars[i].open; H[i] = bars[i].high; L[i] = bars[i].low; C[i] = bars[i].close; V[i] = bars[i].volume || 0;
+          TR[i] = i === 0 ? H[i] - L[i] : Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1]));
+        }
+        return { O, OPEN: O, H, HIGH: H, L, LOW: L, C, CLOSE: C, V, VOL: V, VOLUME: V, TR, TRUERANGE: TR };
+      }
+
+      function createFtnnFunctions(n) {
+        const s = (x) => toSeries(x, n);
+        const numArg = (x, def = 1) => {
+          const v = x instanceof Float64Array ? x[n - 1] : Number(x);
+          return Number.isFinite(v) ? Math.max(0, Math.round(v)) : def;
+        };
+        const funcs = {
+          REF(x, period) {
+            const a = s(x), p = numArg(period, 1), out = new Float64Array(n);
+            out.fill(NaN);
+            for (let i = p; i < n; i++) out[i] = a[i - p];
+            return out;
+          },
+          MA(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 5)), out = new Float64Array(n);
+            out.fill(NaN);
+            let sum = 0, valid = 0;
+            for (let i = 0; i < n; i++) {
+              if (!Number.isNaN(a[i])) { sum += a[i]; valid++; }
+              if (i >= p && !Number.isNaN(a[i - p])) { sum -= a[i - p]; valid--; }
+              if (i >= p - 1 && valid === p) out[i] = sum / p;
+            }
+            return out;
+          },
+          EMA(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 12)), out = new Float64Array(n);
+            out.fill(NaN);
+            const k = 2 / (p + 1);
+            let prev = NaN;
+            for (let i = 0; i < n; i++) {
+              if (Number.isNaN(a[i])) continue;
+              prev = Number.isNaN(prev) ? a[i] : a[i] * k + prev * (1 - k);
+              out[i] = prev;
+            }
+            return out;
+          },
+          SMA(x, period, weight) {
+            const a = s(x), p = Math.max(1, numArg(period, 14)), m = Math.max(1, numArg(weight, 1)), out = new Float64Array(n);
+            out.fill(NaN);
+            let prev = NaN;
+            for (let i = 0; i < n; i++) {
+              if (Number.isNaN(a[i])) continue;
+              prev = Number.isNaN(prev) ? a[i] : (m * a[i] + (p - m) * prev) / p;
+              out[i] = prev;
+            }
+            return out;
+          },
+          HHV(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 10)), out = new Float64Array(n);
+            out.fill(NaN);
+            for (let i = 0; i < n; i++) {
+              let mx = -Infinity;
+              for (let j = Math.max(0, i - p + 1); j <= i; j++) if (!Number.isNaN(a[j]) && a[j] > mx) mx = a[j];
+              out[i] = mx === -Infinity ? NaN : mx;
+            }
+            return out;
+          },
+          LLV(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 10)), out = new Float64Array(n);
+            out.fill(NaN);
+            for (let i = 0; i < n; i++) {
+              let mn = Infinity;
+              for (let j = Math.max(0, i - p + 1); j <= i; j++) if (!Number.isNaN(a[j]) && a[j] < mn) mn = a[j];
+              out[i] = mn === Infinity ? NaN : mn;
+            }
+            return out;
+          },
+          CROSS(aIn, bIn) {
+            const a = s(aIn), b = s(bIn), out = new Float64Array(n);
+            for (let i = 1; i < n; i++) {
+              out[i] = (!Number.isNaN(a[i]) && !Number.isNaN(b[i]) && !Number.isNaN(a[i - 1]) && !Number.isNaN(b[i - 1]) && a[i] > b[i] && a[i - 1] <= b[i - 1]) ? 1 : 0;
+            }
+            return out;
+          },
+          ABS(x) { const a = s(x), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = Math.abs(a[i]); return out; },
+          MAX(aIn, bIn) { const a = s(aIn), b = s(bIn), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = Math.max(a[i], b[i]); return out; },
+          MIN(aIn, bIn) { const a = s(aIn), b = s(bIn), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = Math.min(a[i], b[i]); return out; },
+          SQRT(x) { const a = s(x), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = a[i] >= 0 ? Math.sqrt(a[i]) : NaN; return out; },
+          POW(aIn, bIn) { const a = s(aIn), b = s(bIn), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = Math.pow(a[i], b[i]); return out; },
+          IF(condIn, tIn, fIn) { const c = s(condIn), t = s(tIn), f = s(fIn), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = (c[i] && !Number.isNaN(c[i])) ? t[i] : f[i]; return out; },
+          SUM(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 10)), out = new Float64Array(n);
+            out.fill(NaN);
+            let sum = 0;
+            for (let i = 0; i < n; i++) {
+              sum += Number.isNaN(a[i]) ? 0 : a[i];
+              if (i >= p) sum -= Number.isNaN(a[i - p]) ? 0 : a[i - p];
+              if (i >= p - 1) out[i] = sum;
+            }
+            return out;
+          },
+          STD(x, period) {
+            const a = s(x), p = Math.max(1, numArg(period, 20)), out = new Float64Array(n);
+            out.fill(NaN);
+            for (let i = p - 1; i < n; i++) {
+              let sum = 0, bad = false;
+              for (let j = i - p + 1; j <= i; j++) { if (Number.isNaN(a[j])) { bad = true; break; } sum += a[j]; }
+              if (bad) continue;
+              const mean = sum / p;
+              let sq = 0;
+              for (let j = i - p + 1; j <= i; j++) sq += (a[j] - mean) ** 2;
+              out[i] = Math.sqrt(sq / p);
+            }
+            return out;
+          },
+          COUNT(condIn, period) {
+            const a = s(condIn), p = Math.max(1, numArg(period, 10)), out = new Float64Array(n);
+            for (let i = 0; i < n; i++) {
+              let cnt = 0;
+              for (let j = Math.max(0, i - p + 1); j <= i; j++) if (a[j] && !Number.isNaN(a[j])) cnt++;
+              out[i] = cnt;
+            }
+            return out;
+          },
+          EVERY(condIn, period) {
+            const p = Math.max(1, numArg(period, 5)), cnt = funcs.COUNT(condIn, p), out = new Float64Array(n);
+            for (let i = 0; i < n; i++) out[i] = (i >= p - 1 && cnt[i] === p) ? 1 : 0;
+            return out;
+          },
+          EXIST(condIn, period) {
+            const cnt = funcs.COUNT(condIn, period), out = new Float64Array(n);
+            for (let i = 0; i < n; i++) out[i] = cnt[i] > 0 ? 1 : 0;
+            return out;
+          },
+          BARSLAST(condIn) {
+            const a = s(condIn), out = new Float64Array(n);
+            let last = -1;
+            for (let i = 0; i < n; i++) { if (a[i] && !Number.isNaN(a[i])) last = i; out[i] = last < 0 ? NaN : (i - last); }
+            return out;
+          },
+          NOT(condIn) { const a = s(condIn), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = (!a[i] || Number.isNaN(a[i])) ? 1 : 0; return out; }
+        };
+        funcs.IFF = funcs.IF;
+        return funcs;
+      }
+
+      function tokenizeExpr(expr) {
+        const tokens = [];
+        let i = 0;
+        while (i < expr.length) {
+          const ch = expr[i];
+          if (/\s/.test(ch)) { i++; continue; }
+          if (/[0-9.]/.test(ch)) {
+            let num = "";
+            while (i < expr.length && /[0-9.]/.test(expr[i])) num += expr[i++];
+            tokens.push({ type: "NUM", val: parseFloat(num) });
+            continue;
+          }
+          if (/[A-Za-z_\u4e00-\u9fff]/.test(ch)) {
+            let id = "";
+            while (i < expr.length && /[A-Za-z0-9_\u4e00-\u9fff]/.test(expr[i])) id += expr[i++];
+            const upper = id.toUpperCase();
+            if (upper === "AND" || upper === "OR" || upper === "NOT") tokens.push({ type: "OP", val: upper });
+            else tokens.push({ type: "ID", val: upper });
+            continue;
+          }
+          const two = expr.slice(i, i + 2);
+          if ([">=", "<=", "<>", "!=", "==", "&&", "||"].includes(two)) {
+            const map = { "&&": "AND", "||": "OR", "==": "=", "!=": "<>" };
+            tokens.push({ type: "OP", val: map[two] || two });
+            i += 2;
+            continue;
+          }
+          if ("+-*/><=(),!".includes(ch)) {
+            if (ch === "(") tokens.push({ type: "LP", val: "(" });
+            else if (ch === ")") tokens.push({ type: "RP", val: ")" });
+            else if (ch === ",") tokens.push({ type: "COMMA", val: "," });
+            else if (ch === "!") tokens.push({ type: "OP", val: "NOT" });
+            else tokens.push({ type: "OP", val: ch });
+            i++;
+            continue;
+          }
+          throw new Error(`無法辨識的字元「${ch}」`);
+        }
+        return tokens;
+      }
+
+      function evalVectorExpr(expr, env, funcs, n) {
+        const tokens = tokenizeExpr(expr);
+        let pos = 0;
+        const peek = () => tokens[pos], next = () => tokens[pos++];
+        const binOp = (aIn, bIn, op) => {
+          const a = toSeries(aIn, n), b = toSeries(bIn, n), out = new Float64Array(n);
+          for (let i = 0; i < n; i++) {
+            const x = a[i], y = b[i];
+            switch (op) {
+              case "+": out[i] = x + y; break;
+              case "-": out[i] = x - y; break;
+              case "*": out[i] = x * y; break;
+              case "/": out[i] = y === 0 ? NaN : x / y; break;
+              case ">": out[i] = x > y ? 1 : 0; break;
+              case "<": out[i] = x < y ? 1 : 0; break;
+              case ">=": out[i] = x >= y ? 1 : 0; break;
+              case "<=": out[i] = x <= y ? 1 : 0; break;
+              case "=": out[i] = x === y ? 1 : 0; break;
+              case "<>": out[i] = x !== y ? 1 : 0; break;
+              case "AND": out[i] = (x && !Number.isNaN(x) && y && !Number.isNaN(y)) ? 1 : 0; break;
+              case "OR": out[i] = ((x && !Number.isNaN(x)) || (y && !Number.isNaN(y))) ? 1 : 0; break;
+            }
+          }
+          return out;
+        };
+        function parseOr() { let l = parseAnd(); while (peek()?.type === "OP" && peek().val === "OR") { next(); l = binOp(l, parseAnd(), "OR"); } return l; }
+        function parseAnd() { let l = parseComp(); while (peek()?.type === "OP" && peek().val === "AND") { next(); l = binOp(l, parseComp(), "AND"); } return l; }
+        function parseComp() { let l = parseAdd(); while (peek()?.type === "OP" && [">", "<", ">=", "<=", "=", "<>"].includes(peek().val)) { const op = next().val; l = binOp(l, parseAdd(), op); } return l; }
+        function parseAdd() { let l = parseMul(); while (peek()?.type === "OP" && (peek().val === "+" || peek().val === "-")) { const op = next().val; l = binOp(l, parseMul(), op); } return l; }
+        function parseMul() { let l = parseUnary(); while (peek()?.type === "OP" && (peek().val === "*" || peek().val === "/")) { const op = next().val; l = binOp(l, parseUnary(), op); } return l; }
+        function parseUnary() {
+          if (peek()?.type === "OP" && peek().val === "-") { next(); return binOp(0, parseUnary(), "-"); }
+          if (peek()?.type === "OP" && peek().val === "+") { next(); return parseUnary(); }
+          if (peek()?.type === "OP" && peek().val === "NOT") { next(); return funcs.NOT(parseUnary()); }
+          return parsePrimary();
+        }
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) throw new Error("運算式不完整");
+          if (tok.type === "NUM") { next(); return tok.val; }
+          if (tok.type === "LP") { next(); const v = parseOr(); if (peek()?.type !== "RP") throw new Error("缺少右括號 )"); next(); return v; }
+          if (tok.type === "ID") {
+            const name = next().val;
+            if (peek()?.type === "LP") {
+              next();
+              const args = [];
+              if (peek()?.type !== "RP") { args.push(parseOr()); while (peek()?.type === "COMMA") { next(); args.push(parseOr()); } }
+              if (peek()?.type !== "RP") throw new Error(`函數 ${name} 缺少右括號 )`);
+              next();
+              if (name === "ATR") return funcs.MA(env.TR, args[0] ?? 14);
+              if (!funcs[name]) throw new Error(`不支援的函數「${name}」`);
+              return funcs[name](...args);
+            }
+            if (!(name in env)) throw new Error(`未定義的變數「${name}」`);
+            return env[name];
+          }
+          throw new Error(`非預期符號「${tok.val}」`);
+        }
+        const res = parseOr();
+        if (pos < tokens.length) throw new Error(`多餘符號「${tokens[pos].val}」`);
+        return toSeries(res, n);
+      }
+
+      function stripPlotModifiers(rhs) {
+        let depth = 0;
+        for (let i = 0; i < rhs.length; i++) {
+          if (rhs[i] === "(") depth++;
+          else if (rhs[i] === ")") depth = Math.max(0, depth - 1);
+          else if (rhs[i] === "," && depth === 0) return rhs.slice(0, i).trim();
+        }
+        return rhs.trim();
+      }
+
+      function evaluateFormula(formulaText, bars) {
+        const n = bars.length, env = createBuiltinEnv(bars), funcs = createFtnnFunctions(n);
+        const userVars = [], ignoredDraws = [];
+        const cleaned = formulaText.replace(/\{[\s\S]*?\}/g, " ").replace(/\/\/[^\n]*/g, " ");
+        const statements = cleaned.split(";").map(s => s.trim()).filter(Boolean);
+        for (let idx = 0; idx < statements.length; idx++) {
+          const stmt = statements[idx];
+          if (/^(DRAWICON|DRAWTEXT|STICKLINE|DRAWLINE|DRAWKLINE|PLOYLINE|DRAWBAND|DRAWNUMBER)\s*\(/i.test(stmt)) {
+            ignoredDraws.push(stmt.split("(")[0].toUpperCase());
+            continue;
+          }
+          const match = stmt.match(/^([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*)\s*(:=|:)\s*([\s\S]+)$/);
+          if (!match) throw new Error(`第 ${idx + 1} 句格式錯誤：「${stmt.slice(0, 36)}」請確認變數賦值語法（:= 或 :）`);
+          const varName = match[1].toUpperCase(), rhs = stripPlotModifiers(match[3]);
+          try {
+            env[varName] = evalVectorExpr(rhs, env, funcs, n);
+            if (!userVars.includes(varName)) userVars.push(varName);
+          } catch (err) {
+            throw new Error(`變數 ${varName} 運算錯誤：${err.message}`);
+          }
+        }
+        if (userVars.length === 0) throw new Error("公式中未定義任何變數，請貼上含 := 或 : 的富途公式");
+        return { env, userVars, ignoredDraws };
+      }
+
+      function runBacktestEngine(bars, signals, cfg) {
+        const { longArr, shortArr, exitLongArr, exitShortArr } = signals;
+        const n = bars.length;
+        let equity = cfg.initCapital, peakEquity = equity, maxDD = 0, maxDDPct = 0, totalCost = 0, pos = null;
+        const trades = [], equityCurve = new Array(n), ddCurve = new Array(n);
+        const countTrue = (arr) => { if (!arr) return 0; let c = 0; for (let i = 0; i < n; i++) if (arr[i] > 0 && !Number.isNaN(arr[i])) c++; return c; };
+        const calcCost = (entryP, exitP) => {
+          const fee = cfg.feePerSide * 2 * cfg.contracts;
+          const slip = cfg.slippagePts * cfg.pointValue * cfg.contracts;
+          const tax = cfg.futuresTax ? Math.round((entryP + exitP) * cfg.pointValue * 0.00002 * cfg.contracts) : 0;
+          return fee + slip + tax;
+        };
+        const closePos = (exitIdx, exitPrice, reason) => {
+          const pts = pos.side === "LONG" ? (exitPrice - pos.entryPrice) : (pos.entryPrice - exitPrice);
+          const gross = pts * cfg.pointValue * cfg.contracts;
+          const cost = calcCost(pos.entryPrice, exitPrice);
+          const net = gross - cost;
+          equity += net; totalCost += cost;
+          trades.push({ id: trades.length + 1, side: pos.side, entryDate: pos.entryDate, entryPrice: pos.entryPrice, exitDate: bars[exitIdx].date, exitPrice, reason, pts, cost, net, equityAfter: equity });
+          pos = null;
+        };
+        const openPos = (side, barIdx, price) => { pos = { side, entryIdx: barIdx, entryPrice: price, entryDate: bars[barIdx].date }; };
+
+        for (let i = 0; i < n; i++) {
+          const bar = bars[i];
+          const sigL = cfg.tradeDir !== "short" && longArr && longArr[i] > 0;
+          const sigS = cfg.tradeDir !== "long" && shortArr && shortArr[i] > 0;
+          const sigExitL = exitLongArr && exitLongArr[i] > 0;
+          const sigExitS = exitShortArr && exitShortArr[i] > 0;
+
+          if (pos && i > pos.entryIdx) {
+            let exited = false;
+            if (pos.side === "LONG") {
+              const slPrice = cfg.stopLossPts > 0 ? pos.entryPrice - cfg.stopLossPts : -Infinity;
+              const tpPrice = cfg.takeProfitPts > 0 ? pos.entryPrice + cfg.takeProfitPts : Infinity;
+              if (bar.low <= slPrice) { closePos(i, slPrice, "停損"); exited = true; }
+              else if (bar.high >= tpPrice) { closePos(i, tpPrice, "停利"); exited = true; }
+              else if (sigExitL) { closePos(i, bar.close, "公式平多"); exited = true; }
+              else if (cfg.allowReverse && sigS) { closePos(i, bar.close, "反手平多"); exited = true; }
+            } else {
+              const slPrice = cfg.stopLossPts > 0 ? pos.entryPrice + cfg.stopLossPts : Infinity;
+              const tpPrice = cfg.takeProfitPts > 0 ? pos.entryPrice - cfg.takeProfitPts : -Infinity;
+              if (bar.high >= slPrice) { closePos(i, slPrice, "停損"); exited = true; }
+              else if (bar.low <= tpPrice) { closePos(i, tpPrice, "停利"); exited = true; }
+              else if (sigExitS) { closePos(i, bar.close, "公式平空"); exited = true; }
+              else if (cfg.allowReverse && sigL) { closePos(i, bar.close, "反手平空"); exited = true; }
+            }
+            if (exited && cfg.allowReverse) {
+              if (sigL && !sigS) { if (cfg.entryMode === "close") openPos("LONG", i, bar.close); else if (i + 1 < n) openPos("LONG", i + 1, bars[i + 1].open); }
+              else if (sigS && !sigL) { if (cfg.entryMode === "close") openPos("SHORT", i, bar.close); else if (i + 1 < n) openPos("SHORT", i + 1, bars[i + 1].open); }
+            }
+          }
+          if (!pos) {
+            if (sigL && !sigS) { if (cfg.entryMode === "close") openPos("LONG", i, bar.close); else if (i + 1 < n) openPos("LONG", i + 1, bars[i + 1].open); }
+            else if (sigS && !sigL) { if (cfg.entryMode === "close") openPos("SHORT", i, bar.close); else if (i + 1 < n) openPos("SHORT", i + 1, bars[i + 1].open); }
+          }
+          let unreal = 0;
+          if (pos && i >= pos.entryIdx) unreal = (pos.side === "LONG" ? (bar.close - pos.entryPrice) : (pos.entryPrice - bar.close)) * cfg.pointValue * cfg.contracts;
+          const mtm = equity + unreal;
+          equityCurve[i] = mtm;
+          if (mtm > peakEquity) peakEquity = mtm;
+          const dd = peakEquity - mtm, ddP = peakEquity > 0 ? (dd / peakEquity) * 100 : 0;
+          ddCurve[i] = -dd;
+          if (dd > maxDD) maxDD = dd;
+          if (ddP > maxDDPct) maxDDPct = ddP;
+        }
+        if (pos) { closePos(n - 1, bars[n - 1].close, "期末平倉"); equityCurve[n - 1] = equity; }
+
+        const wins = trades.filter(t => t.net > 0), losses = trades.filter(t => t.net <= 0);
+        const grossWin = wins.reduce((s, t) => s + t.net, 0), grossLoss = Math.abs(losses.reduce((s, t) => s + t.net, 0));
+        const netProfit = equity - cfg.initCapital, returnPct = cfg.initCapital > 0 ? (netProfit / cfg.initCapital) * 100 : 0;
+        const winRate = trades.length > 0 ? (wins.length / trades.length) * 100 : 0;
+        const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0);
+        const avgWin = wins.length > 0 ? grossWin / wins.length : 0, avgLoss = losses.length > 0 ? grossLoss / losses.length : 0;
+        const payoff = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? Infinity : 0);
+        return {
+          trades, equityCurve, ddCurve, labels: bars.map(b => b.date),
+          summary: {
+            netProfit, returnPct, winRate, winCount: wins.length, lossCount: losses.length,
+            maxDD, maxDDPct, pf, payoff, totalTrades: trades.length,
+            longTrades: trades.filter(t => t.side === "LONG").length,
+            shortTrades: trades.filter(t => t.side === "SHORT").length,
+            finalEquity: equity, totalCost, longSignals: countTrue(longArr), shortSignals: countTrue(shortArr)
+          }
+        };
+      }
+
+      const state = {
+        bars: generateSampleBars(600),
+        dataSourceLabel: "內建示範 5分K（600根）",
+        isSample: true, twColor: true, chartTab: "equity", tradeFilter: "all",
+        lastParse: null, lastResult: null, chartInstance: null
+      };
+      const el = (id) => document.getElementById(id);
+
+      function showToast(msg, isErr = false) {
+        const t = el("toast");
+        t.textContent = msg;
+        t.className = `fixed top-4 right-4 z-50 max-w-sm rounded-lg border px-4 py-3 text-sm shadow-2xl backdrop-blur ${isErr ? "border-rose-500/50 bg-rose-950/95 text-rose-100" : "border-blue-500/40 bg-slate-900/95 text-slate-100"}`;
+        t.classList.remove("hidden");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add("hidden"), 3200);
+      }
+
+      function profitColorClass(val) {
+        if (val === 0) return "text-slate-200";
+        if (state.twColor) return val > 0 ? "text-rose-400" : "text-emerald-400";
+        return val > 0 ? "text-emerald-400" : "text-rose-400";
+      }
+      function fmtMoney(v) { return (v > 0 ? "+" : "") + Math.round(v).toLocaleString("zh-TW"); }
+      function autoSelectSignalVar(vars, patterns) { for (const pat of patterns) { const hit = vars.find(v => pat.test(v)); if (hit) return hit; } return ""; }
+
+      function populateSignalSelects(userVars, preserveSelection = false) {
+        const prev = { long: el("longVarSelect").value, short: el("shortVarSelect").value, exitLong: el("exitLongVarSelect").value, exitShort: el("exitShortVarSelect").value };
+        const fill = (selectId, selectedVal) => {
+          const sel = el(selectId); sel.innerHTML = "";
+          const noneOpt = document.createElement("option"); noneOpt.value = ""; noneOpt.textContent = "（不使用）"; sel.appendChild(noneOpt);
+          userVars.forEach(v => { const opt = document.createElement("option"); opt.value = v; opt.textContent = v; sel.appendChild(opt); });
+          if (selectedVal && userVars.includes(selectedVal)) sel.value = selectedVal;
+        };
+        fill("longVarSelect", preserveSelection && userVars.includes(prev.long) ? prev.long : autoSelectSignalVar(userVars, [/BULL/, /BUY/, /LONG/, /^B$/, /多/]));
+        fill("shortVarSelect", preserveSelection && userVars.includes(prev.short) ? prev.short : autoSelectSignalVar(userVars, [/BEAR/, /SELL/, /SHORT/, /^S$/, /空/]));
+        fill("exitLongVarSelect", preserveSelection && userVars.includes(prev.exitLong) ? prev.exitLong : autoSelectSignalVar(userVars, [/EXIT_?LONG/, /CLOSE_?LONG/, /平多/, /^BEV$/]));
+        fill("exitShortVarSelect", preserveSelection && userVars.includes(prev.exitShort) ? prev.exitShort : autoSelectSignalVar(userVars, [/EXIT_?SHORT/, /CLOSE_?SHORT/, /平空/, /^SEV$/]));
+      }
+
+      function parseAndSyncFormula(preserveSelection = false) {
+        const status = el("parseStatus");
+        try {
+          const parsed = evaluateFormula(el("formulaInput").value, state.bars);
+          state.lastParse = parsed;
+          populateSignalSelects(parsed.userVars, preserveSelection);
+          const drawNote = parsed.ignoredDraws.length ? `（已自動略過畫圖語法：${[...new Set(parsed.ignoredDraws)].join(", ")}）` : "";
+          status.className = "mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200";
+          status.textContent = `解析成功：共 ${parsed.userVars.length} 個變數（${parsed.userVars.join(", ")}）${drawNote}`;
+          return true;
+        } catch (err) {
+          state.lastParse = null;
+          status.className = "mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200";
+          status.textContent = `語法錯誤：${err.message}`;
+          return false;
+        }
+      }
+
+      function renderChart() {
+        if (!state.lastResult) return;
+        const ctx = el("mainChart").getContext("2d");
+        if (state.chartInstance) state.chartInstance.destroy();
+        const isEq = state.chartTab === "equity";
+        const dataArr = isEq ? state.lastResult.equityCurve : state.lastResult.ddCurve;
+        const positive = state.lastResult.summary.netProfit >= 0;
+        const eqColor = state.twColor ? (positive ? "#FB7185" : "#34D399") : (positive ? "#34D399" : "#FB7185");
+        state.chartInstance = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: state.lastResult.labels,
+            datasets: [{ label: isEq ? "資金曲線" : "回撤金額", data: dataArr, borderColor: isEq ? eqColor : "#F59E0B", backgroundColor: isEq ? "rgba(59, 130, 246, 0.08)" : "rgba(245, 158, 11, 0.14)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.1 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: "rgba(15, 23, 42, 0.95)", borderColor: "#334155", borderWidth: 1, titleColor: "#CBD5E1", bodyColor: "#F8FAFC", callbacks: { label: (c) => `${isEq ? "資金" : "回撤"}: ${Math.round(c.parsed.y).toLocaleString("zh-TW")}` } }
+            },
+            scales: {
+              x: { ticks: { color: "#64748B", maxTicksLimit: 7, maxRotation: 0 }, grid: { color: "rgba(30, 41, 59, 0.4)" } },
+              y: { ticks: { color: "#94A3B8", callback: (v) => Number(v).toLocaleString("zh-TW") }, grid: { color: "rgba(30, 41, 59, 0.5)" } }
+            }
+          }
+        });
+      }
+
+      function renderTradeTable() {
+        const tbody = el("tradeTableBody");
+        if (!state.lastResult) return;
+        let list = state.lastResult.trades;
+        if (state.tradeFilter === "LONG") list = list.filter(t => t.side === "LONG");
+        else if (state.tradeFilter === "SHORT") list = list.filter(t => t.side === "SHORT");
+        else if (state.tradeFilter === "WIN") list = list.filter(t => t.net > 0);
+        else if (state.tradeFilter === "LOSS") list = list.filter(t => t.net <= 0);
+        if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="9" class="px-3 py-6 text-center text-slate-500">此篩選條件下無交易紀錄</td></tr>`; return; }
+        tbody.innerHTML = list.map(t => {
+          const sideBadge = t.side === "LONG" ? `<span class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-medium text-rose-300">多</span>` : `<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300">空</span>`;
+          const cls = profitColorClass(t.net);
+          return `<tr class="hover:bg-slate-800/40"><td class="px-2.5 py-2 text-slate-400">${t.id}</td><td class="px-2.5 py-2">${sideBadge}</td><td class="px-2.5 py-2 whitespace-nowrap text-slate-300">${t.entryDate}</td><td class="px-2.5 py-2 text-right">${t.entryPrice.toLocaleString("zh-TW")}</td><td class="px-2.5 py-2 whitespace-nowrap text-slate-300">${t.exitDate}</td><td class="px-2.5 py-2 text-right">${t.exitPrice.toLocaleString("zh-TW")}</td><td class="px-2.5 py-2 whitespace-nowrap text-slate-300">${t.reason}</td><td class="px-2.5 py-2 text-right ${cls}">${t.pts > 0 ? "+" : ""}${t.pts.toFixed(1)}</td><td class="px-2.5 py-2 text-right font-semibold ${cls}">${fmtMoney(t.net)}</td></tr>`;
+        }).join("");
+      }
+
+      function executeBacktest(preserveSelection = true) {
+        if (!parseAndSyncFormula(preserveSelection)) return;
+        const longVar = el("longVarSelect").value, shortVar = el("shortVarSelect").value, exitLongVar = el("exitLongVarSelect").value, exitShortVar = el("exitShortVarSelect").value;
+        const cfg = {
+          tradeDir: el("tradeDir").value, entryMode: el("entryMode").value,
+          stopLossPts: Math.max(0, parseFloat(el("stopLossPts").value) || 0),
+          takeProfitPts: Math.max(0, parseFloat(el("takeProfitPts").value) || 0),
+          pointValue: Math.max(0.01, parseFloat(el("pointValue").value) || 200),
+          feePerSide: Math.max(0, parseFloat(el("feePerSide").value) || 0),
+          slippagePts: Math.max(0, parseFloat(el("slippagePts").value) || 0),
+          contracts: Math.max(1, parseInt(el("contracts").value, 10) || 1),
+          initCapital: Math.max(1000, parseFloat(el("initCapital").value) || 1000000),
+          allowReverse: el("chkReverse").checked, futuresTax: el("chkFuturesTax").checked
+        };
+        const env = state.lastParse.env;
+        const res = runBacktestEngine(state.bars, { longArr: longVar ? env[longVar] : null, shortArr: shortVar ? env[shortVar] : null, exitLongArr: exitLongVar ? env[exitLongVar] : null, exitShortArr: exitShortVar ? env[exitShortVar] : null }, cfg);
+        state.lastResult = res;
+        const s = res.summary;
+        const netEl = el("kpiNetProfit");
+        netEl.textContent = fmtMoney(s.netProfit);
+        netEl.className = `num mt-1 text-base font-bold ${profitColorClass(s.netProfit)}`;
+        el("kpiReturnPct").textContent = `${s.returnPct >= 0 ? "+" : ""}${s.returnPct.toFixed(2)}%`;
+        el("kpiWinRate").textContent = `${s.winRate.toFixed(1)}%`;
+        el("kpiWinLossCount").textContent = `${s.winCount} 勝 / ${s.lossCount} 負`;
+        el("kpiMaxDD").textContent = `-${Math.round(s.maxDD).toLocaleString("zh-TW")}`;
+        el("kpiMaxDD").className = "num mt-1 text-base font-bold text-amber-400";
+        el("kpiMaxDDPct").textContent = `-${s.maxDDPct.toFixed(2)}%`;
+        el("kpiPF").textContent = s.pf === Infinity ? "∞" : s.pf.toFixed(2);
+        el("kpiPayoff").textContent = `賺賠比 ${s.payoff === Infinity ? "∞" : s.payoff.toFixed(2)}`;
+        el("kpiTrades").textContent = `${s.totalTrades} 筆`;
+        el("kpiLongShortSplit").textContent = `多 ${s.longTrades} / 空 ${s.shortTrades}`;
+        el("kpiFinalEq").textContent = Math.round(s.finalEquity).toLocaleString("zh-TW");
+        el("kpiTotalCost").textContent = `總成本 ${Math.round(s.totalCost).toLocaleString("zh-TW")}`;
+        el("kpiLongSignals").textContent = `${s.longSignals} 次`;
+        el("kpiLongVarLabel").textContent = longVar ? `變數：${longVar}` : "未指定";
+        el("kpiShortSignals").textContent = `${s.shortSignals} 次`;
+        el("kpiShortVarLabel").textContent = shortVar ? `變數：${shortVar}` : "未指定";
+        el("runMeta").textContent = `K線 ${state.bars.length} 根 · 停損 ${cfg.stopLossPts}pt / 停利 ${cfg.takeProfitPts}pt`;
+        renderChart(); renderTradeTable();
+      }
+
+      el("marketPreset").addEventListener("change", (e) => {
+        const p = MARKET_PRESETS[e.target.value]; if (!p) return;
+        el("pointValue").value = p.pointValue; el("feePerSide").value = p.feePerSide; el("slippagePts").value = p.slippagePts; el("chkFuturesTax").checked = p.tax;
+        executeBacktest(true);
+      });
+      el("formulaTemplate").addEventListener("change", (e) => { const code = FORMULA_TEMPLATES[e.target.value]; if (code) { el("formulaInput").value = code; executeBacktest(false); } });
+      el("btnRunBacktest").addEventListener("click", () => { executeBacktest(true); showToast("回測完成，已更新績效與資金曲線"); });
+      ["longVarSelect", "shortVarSelect", "exitLongVarSelect", "exitShortVarSelect", "tradeDir", "entryMode"].forEach(id => el(id).addEventListener("change", () => executeBacktest(true)));
+      el("btnToggleCsvPaste").addEventListener("click", () => el("csvPasteWrap").classList.toggle("hidden"));
+      el("btnApplyCsvText").addEventListener("click", () => {
+        try {
+          const bars = parseCsvData(el("csvTextInput").value);
+          state.bars = bars; state.isSample = false; state.dataSourceLabel = `自訂貼上 CSV（${bars.length}根）`;
+          el("dataSourceBadge").textContent = state.dataSourceLabel;
+          el("dataSourceBadge").className = "rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300";
+          executeBacktest(true); showToast(`成功載入 ${bars.length} 根 K 線並完成回測`);
+        } catch (err) { showToast(err.message, true); }
+      });
+      el("csvFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const bars = parseCsvData(String(reader.result || ""));
+            state.bars = bars; state.isSample = false; state.dataSourceLabel = `${file.name}（${bars.length}根）`;
+            el("dataSourceBadge").textContent = state.dataSourceLabel;
+            el("dataSourceBadge").className = "rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300";
+            executeBacktest(true); showToast(`已載入 ${file.name}（${bars.length} 根 K 線）`);
+          } catch (err) { showToast(err.message, true); }
+        };
+        reader.readAsText(file, "UTF-8");
+      });
+      el("btnResetSample").addEventListener("click", () => {
+        state.bars = generateSampleBars(600); state.isSample = true; state.dataSourceLabel = "內建示範 5分K（600根）";
+        el("dataSourceBadge").textContent = state.dataSourceLabel;
+        el("dataSourceBadge").className = "rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-300";
+        el("csvFileInput").value = ""; executeBacktest(true); showToast("已切回內建示範 5分K 資料");
+      });
+      el("tabEquity").addEventListener("click", () => { state.chartTab = "equity"; el("tabEquity").className = "rounded-md bg-blue-600 px-3 py-1 font-medium text-white"; el("tabDrawdown").className = "rounded-md px-3 py-1 font-medium text-slate-400 hover:text-white"; renderChart(); });
+      el("tabDrawdown").addEventListener("click", () => { state.chartTab = "drawdown"; el("tabDrawdown").className = "rounded-md bg-blue-600 px-3 py-1 font-medium text-white"; el("tabEquity").className = "rounded-md px-3 py-1 font-medium text-slate-400 hover:text-white"; renderChart(); });
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.tradeFilter = btn.dataset.filter;
+          document.querySelectorAll(".filter-btn").forEach(b => { b.className = b === btn ? "filter-btn rounded-md bg-blue-600 px-2.5 py-1 font-medium text-white" : "filter-btn rounded-md bg-slate-800 px-2.5 py-1 text-slate-300 hover:bg-slate-700"; });
+          renderTradeTable();
+        });
+      });
+      el("btnColorScheme").addEventListener("click", () => { state.twColor = !state.twColor; el("btnColorScheme").textContent = state.twColor ? "配色：台股紅賺綠虧" : "配色：美股綠賺紅虧"; executeBacktest(true); });
+      el("btnExportCsv").addEventListener("click", () => {
+        if (!state.lastResult || state.lastResult.trades.length === 0) { showToast("目前沒有可匯出的交易明細", true); return; }
+        const header = "序號,方向,進場時間,進場價,出場時間,出場價,出場原因,點數損益,交易成本,淨損益,累計資金";
+        const rows = state.lastResult.trades.map(t => [t.id, t.side, t.entryDate, t.entryPrice, t.exitDate, t.exitPrice, t.reason, t.pts.toFixed(2), Math.round(t.cost), Math.round(t.net), Math.round(t.equityAfter)].join(","));
+        const blob = new Blob(["\uFEFF" + [header, ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = "ftnn_backtest_trades.csv";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        showToast("已匯出交易明細 CSV");
+      });
+
+      el("formulaInput").value = FORMULA_TEMPLATES.fvg;
+      executeBacktest(false);
+    })();
+  </script>
+</body>
+</html>
