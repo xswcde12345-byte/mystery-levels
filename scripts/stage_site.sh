@@ -10,7 +10,7 @@ if [ -f data/us.json ]; then cp data/us.json _site/data/; cp data/us_hist/*.json
 du -sh _site/data/hist
 mkdir -p _site/data/fear && cp data/fear/tw.json data/fear/us.json data/fear/nasdaq.json data/fear/sox.json data/fear/margin.json data/fear/btc.json _site/data/fear/ 2>/dev/null || true
 mkdir -p _site/data/gamma && cp data/gamma/latest.json _site/data/gamma/ 2>/dev/null || true
-mkdir -p _site/data && cp data/bonds_dashboard.json _site/data/ 2>/dev/null || true
+mkdir -p _site/data && cp data/bonds_dashboard.json data/yield_inversion.json _site/data/ 2>/dev/null || true
 mkdir -p _site/data/ai_market && cp data/ai_market/*.json _site/data/ai_market/ 2>/dev/null || true
 mkdir -p _site/reports/ai_market && cp reports/ai_market/*.pdf reports/ai_market/*.png _site/reports/ai_market/ 2>/dev/null || true
 touch _site/.nojekyll
