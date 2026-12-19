@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""期交所 TAIFEX OpenAPI 台指期籌碼模組 → data/fear/taifex_chips.json。
+"""期交所 TAIFEX OpenAPI 台指期籌碼模組 → data/taifex/chips.json（純後端背景累積供 AI 回測用，不部署至網站）。
 
 直接以 GET 讀取免金鑰官方 JSON：
 1. 三大法人台指期未平倉（篩選 臺股期貨）：
@@ -8,7 +8,7 @@
    https://openapi.taifex.com.tw/v1/PutCallRatio
 
 三大法人未平倉依日期去重累積歷史序列（不覆蓋成單日快照），
-上游連線失敗時輸出 ::warning:: 並以 exit 0 結束，保留既有已發布資料。
+上游連線失敗時輸出 ::warning:: 並以 exit 0 結束，保留既有資料。
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DEFAULT_OUT = os.path.join(ROOT, "data", "fear", "taifex_chips.json")
+DEFAULT_OUT = os.path.join(ROOT, "data", "taifex", "chips.json")
 
 INST_URL = "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"
 PCR_URL = "https://openapi.taifex.com.tw/v1/PutCallRatio"
@@ -166,11 +166,11 @@ def parse_inst_rows(rows: list[dict]) -> list[dict]:
 
     ident_keys = ("Item", "InstitutionalInvestorName", "IdentityName", "身份別")
     vol_net_keys = (
-        "Trading(Net)", "NetTradeVolume", "TradingNet", "NetTradingVolume",
+        "TradingVolume(Net)", "Trading(Net)", "NetTradeVolume", "TradingNet", "NetTradingVolume",
         "多空交易口數淨額",
     )
-    vol_long_keys = ("Trading(Long)", "LongTradeVolume", "TradingLong", "多方交易口數")
-    vol_short_keys = ("Trading(Short)", "ShortTradeVolume", "TradingShort", "空方交易口數")
+    vol_long_keys = ("TradingVolume(Long)", "Trading(Long)", "LongTradeVolume", "TradingLong", "多方交易口數")
+    vol_short_keys = ("TradingVolume(Short)", "Trading(Short)", "ShortTradeVolume", "TradingShort", "空方交易口數")
     oi_net_keys = (
         "OpenInterest(Net)", "OpenInterestNetPosition", "OpenInterestNet",
         "OINet", "NetPositionOI", "多空未平倉口數淨額",
@@ -391,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     log(
         f"taifex_chips: wrote {args.out} "
         f"(asof={payload['asof']}, inst_days={len(payload['inst_hist'])}, pcr_days={len(payload['pcr_hist'])}, "
+        f"foreign_vol={payload['latest']['foreign_net_vol']}, total_vol={payload['latest']['total_net_vol']}, "
         f"foreign_oi={payload['latest']['foreign_net_oi']}, total_oi={payload['latest']['total_net_oi']}, "
         f"pcr_oi={payload['latest']['pcr_oi']})"
     )
