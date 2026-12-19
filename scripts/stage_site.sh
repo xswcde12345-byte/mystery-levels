@@ -8,7 +8,7 @@ cp data/picks/*.json _site/data/picks/        # includes intraday.json when the 
 python3 scripts/build_hist.py _site/data/hist
 if [ -f data/us.json ]; then cp data/us.json _site/data/; cp data/us_hist/*.json _site/data/hist/; fi
 du -sh _site/data/hist
-mkdir -p _site/data/fear && cp data/fear/tw.json data/fear/us.json data/fear/nasdaq.json data/fear/sox.json data/fear/margin.json data/fear/btc.json _site/data/fear/ 2>/dev/null || true
+mkdir -p _site/data/fear && cp data/fear/tw.json data/fear/us.json data/fear/nasdaq.json data/fear/sox.json data/fear/margin.json data/fear/btc.json data/fear/taifex_chips.json _site/data/fear/ 2>/dev/null || true
 mkdir -p _site/data/gamma && cp data/gamma/latest.json _site/data/gamma/ 2>/dev/null || true
 mkdir -p _site/data && cp data/bonds_dashboard.json _site/data/ 2>/dev/null || true
 mkdir -p _site/data/ai_market && cp data/ai_market/*.json _site/data/ai_market/ 2>/dev/null || true

@@ -140,6 +140,13 @@ jobs:
           python scripts/fear_tw.py
           python3 scripts/picks_scan.py --recompute-yc
 
+      # 期交所 TAIFEX OpenAPI 台指期三大法人未平倉與選擇權 P/C Ratio（盤後，純標準庫）。失敗不影響其他步驟。
+      - name: TAIFEX futures & options chips (OpenAPI)
+        if: steps.gate.outputs.run == 'true' || steps.gate.outputs.run_fear == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: python3 scripts/taifex_chips_fetch.py
+
       - name: Save fear cache
         if: always() && steps.gate.outputs.run_fear == 'true'
         uses: actions/cache/save@v4

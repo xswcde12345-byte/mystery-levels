@@ -115,6 +115,22 @@
     footer { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-top: 12px; }
     a { color: var(--accent); }
     .err { color: var(--up); }
+    .tx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 12px; }
+    .tx-head h2 { margin: 0; }
+    .tx-badge { font-size: .82rem; font-weight: 600; color: var(--muted); background: var(--bg-nested, var(--bg)); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+    .tx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+    @media (max-width: 720px) { .tx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+    .tx-kpi { background: var(--bg-nested, var(--bg)); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; min-width: 0; }
+    .tx-kpi .k { font-size: .82rem; color: var(--muted); line-height: 1.35; }
+    .tx-kpi .v { font-size: 1.32rem; font-weight: 700; line-height: 1.25; margin: 4px 0 3px; font-variant-numeric: tabular-nums; word-break: break-word; }
+    @media (max-width: 480px) { .tx-kpi .v { font-size: 1.15rem; } .tx-kpi { padding: 10px 11px; } }
+    .tx-kpi .s { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+    .tx-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .84rem; color: var(--muted); margin: 0 0 8px; align-items: center; }
+    .tx-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .tx-sw { display: inline-block; width: 14px; height: 2.5px; border-radius: 2px; }
+    .tx-sw.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); height: 2px; }
+    :root { --tx-total: #7c3aed; --tx-ref: #d97706; }
+    @media (prefers-color-scheme: dark) { :root { --tx-total: #a78bfa; --tx-ref: #f59e0b; } }
   </style>
   <link rel="stylesheet" href="apple-theme.css">
 </head>
@@ -169,6 +185,30 @@
       </div>
     </section>
 
+    <section class="block" id="taifex-chips" hidden>
+      <div class="tx-head">
+        <h2>台指期官方籌碼（盤後）</h2>
+        <span class="tx-badge" id="tx-badge">TAIFEX OpenAPI</span>
+      </div>
+      <div class="tx-kpis" id="tx-kpis"></div>
+      <div class="tx-legend" id="tx-legend" hidden>
+        <span><i class="tx-sw" style="background:var(--accent)"></i>選擇權未平倉 P/C 比</span>
+        <span><i class="tx-sw dash" style="color:var(--muted)"></i>成交量 P/C 比</span>
+        <span><i class="tx-sw dash" style="color:var(--tx-ref)"></i>100% 多空分界</span>
+        <span><i class="tx-sw" style="background:var(--up)"></i>外資台指期淨未平倉</span>
+        <span><i class="tx-sw" style="background:var(--tx-total)"></i>三大法人合計</span>
+      </div>
+      <div class="chartbox" id="tx-chart"></div>
+      <p class="note" id="tx-empty" hidden>尚待盤後排程抓取期交所（TAIFEX OpenAPI）台指期三大法人未平倉與選擇權 P/C Ratio 資料。</p>
+      <div class="plain" style="margin-top:12px">
+        <div class="plain-title">白話怎麼看</div>
+        <ul>
+          <li><strong>三大法人台指期淨未平倉</strong>：正值代表淨多單、負值代表淨空單；外資常以期貨空單避險現貨部位，重點觀察「水位變化與連日增減」。</li>
+          <li><strong>選擇權 P/C OI Ratio（100% 多空分界）</strong>：賣權未平倉 ÷ 買權未平倉。因大戶多為賣方，數值 <b>&gt; 100%</b> 代表下方賣權支撐較強（偏多）、<b>&lt; 100%</b> 代表上方買權壓力較大（偏空）。</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="block" id="trend">
       <h2 id="trend-title">恐慌度與指數走勢</h2>
       <div class="rng" id="rng"></div>
@@ -207,7 +247,8 @@
         <li><strong>美股納指</strong>：比照標普500方法自建（對照網站無納指），使用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance）與相同金融壓力指數；因無足夠長期的公開 3 個月 VXN，故未納入期限結構。</li>
         <li><strong>費半</strong>：費城半導體指數、那斯達克綜合指數（Yahoo Finance）與 Cboe VXN。</li>
         <li><strong>比特幣</strong>：採用 Alternative.me 官方恐懼與貪婪指數（每日約 UTC 0 時／台北時間上午 8 時更新，含週末），走勢價格取自 Yahoo Finance BTC-USD。本頁已統一反向換算為「100 − 官方值」（0＝極度貪婪／平靜、100＝極度恐慌），與各股市分頁方向一致。</li>
-        <li><strong>未收錄項目</strong>：台指 VIX、選擇權 Put/Call 比、散戶多空比。</li>
+        <li><strong>台指期官方籌碼（盤後）</strong>：取自臺灣期貨交易所 TAIFEX OpenAPI（免金鑰公開 JSON），包含三大法人「臺股期貨」每日淨交易與淨未平倉（依日期累積序列）及臺指選擇權近 23 日 Put/Call 比（不計入恐慌總分）。</li>
+        <li><strong>未收錄項目</strong>：台指 VIX、散戶多空比。</li>
       </ul>
     </section>
 
@@ -374,6 +415,11 @@ function select(k) {
     <td>${e.max_dd_120 == null ? '–' : e.max_dd_120 === 0 ? '沒有再跌' : sgn(e.max_dd_120,1,'%') + (e.partial ? '<span class="na">（未滿）</span>' : '')}</td>
     <td>${sgn(e.r20,1,'%')}</td><td>${sgn(e.r60,1,'%')}</td><td>${sgn(e.r120,1,'%')}</td></tr>`).join('') : '<tr><td colspan="7" class="na">這段期間沒有</td></tr>');
   chart();
+  const txSec = $('taifex-chips');
+  if (txSec) {
+    txSec.hidden = k !== 'tw';
+    if (k === 'tw') renderTaifexChips();
+  }
 }
 function calMA(msArr, vals, calDays) {
   const win = calDays * 86400000;
@@ -498,8 +544,202 @@ function chart() {
   svg.addEventListener('mousemove', move); svg.addEventListener('touchmove', move, {passive: true});
   svg.addEventListener('mouseleave', hideTip); svg.addEventListener('touchend', hideTip); svg.addEventListener('touchcancel', hideTip);
 }
+let TAIFEX_CHIPS = null;
+function fmtLots(n) {
+  if (n == null || isNaN(n)) return '<span class="na">–</span>';
+  const v = Math.round(n);
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString() + ' 口';
+}
+function lotsCls(n) { return n == null ? 'na' : n > 0 ? 'up' : n < 0 ? 'down' : ''; }
+function renderTaifexChips() {
+  const j = TAIFEX_CHIPS;
+  const kpiEl = $('tx-kpis'), chartEl = $('tx-chart'), emptyEl = $('tx-empty'), legEl = $('tx-legend'), badgeEl = $('tx-badge');
+  if (!j || ((!j.inst_hist || !j.inst_hist.length) && (!j.pcr_hist || !j.pcr_hist.length))) {
+    kpiEl.innerHTML = '';
+    chartEl.innerHTML = '';
+    legEl.hidden = true;
+    emptyEl.hidden = false;
+    return;
+  }
+  emptyEl.hidden = true;
+  const L = j.latest || {};
+  const inst = j.inst_hist || [];
+  const pcr = j.pcr_hist || [];
+  const asof = j.asof || L.date || L.pcr_date || '';
+  if (badgeEl) badgeEl.textContent = 'TAIFEX 官方 · 累積 ' + inst.length + ' 日 / PCR ' + pcr.length + ' 日';
+
+  const pcrOi = L.pcr_oi;
+  const pcrCls = pcrOi == null ? 'na' : pcrOi >= 100 ? 'up' : 'down';
+  const pcrTag = pcrOi == null ? '' : pcrOi >= 100 ? '≥100% 偏多支撐' : '<100% 偏空壓力';
+  const subInst = (L.trust_net_oi != null || L.dealer_net_oi != null)
+    ? `投信 ${L.trust_net_oi != null ? (L.trust_net_oi > 0 ? '+' : '−') + Math.abs(L.trust_net_oi).toLocaleString() : '–'} · 自營 ${L.dealer_net_oi != null ? (L.dealer_net_oi > 0 ? '+' : '−') + Math.abs(L.dealer_net_oi).toLocaleString() : '–'}`
+    : '臺股期貨（TX）';
+
+  kpiEl.innerHTML = [
+    `<div class="tx-kpi"><div class="k">外資淨未平倉</div><div class="v ${lotsCls(L.foreign_net_oi)}">${fmtLots(L.foreign_net_oi)}</div><div class="s">當日淨交易 ${fmtLots(L.foreign_net_vol)}</div></div>`,
+    `<div class="tx-kpi"><div class="k">三大法人合計淨未平倉</div><div class="v ${lotsCls(L.total_net_oi)}">${fmtLots(L.total_net_oi)}</div><div class="s">${subInst}</div></div>`,
+    `<div class="tx-kpi"><div class="k">最新 P/C OI Ratio</div><div class="v ${pcrCls}">${pcrOi != null ? pcrOi.toFixed(1) + '%' : '<span class="na">–</span>'}</div><div class="s">${L.pcr_vol != null ? '量比 ' + L.pcr_vol.toFixed(1) + '% · ' : ''}${pcrTag}</div></div>`,
+    `<div class="tx-kpi"><div class="k">資料日期</div><div class="v">${asof ? ymd(asof) : '–'}</div><div class="s">TAIFEX 盤後官方</div></div>`,
+  ].join('');
+
+  legEl.hidden = false;
+  const W = 1000, PL = 64, PR = 16, PT = 14, H1 = 156, G = 34, H2 = 136, PB = 26;
+  const hasPcr = pcr.length >= 2;
+  const hasInstMulti = inst.length >= 2;
+  const hasInstOne = inst.length === 1;
+  const totalH = PT + (hasPcr ? H1 : 0) + (hasPcr && (hasInstMulti || hasInstOne) ? G : 0) + (hasInstMulti || hasInstOne ? H2 : 0) + PB;
+  if (!hasPcr && !hasInstMulti && !hasInstOne) { chartEl.innerHTML = ''; return; }
+
+  let svgStr = `<svg viewBox="0 0 ${W} ${totalH}" role="img" aria-label="台指期三大法人淨未平倉與選擇權 P/C Ratio 趨勢圖">`;
+  let curY = PT;
+
+  // Panel 1: 選擇權 P/C Ratio 近 23 日（含 100% 多空分界線）
+  const pcrMeta = { dates: [], X: null, yTop: curY, h: H1 };
+  if (hasPcr) {
+    const m = pcr.length;
+    const X = i => PL + (m <= 1 ? 0 : i / (m - 1) * (W - PL - PR));
+    pcrMeta.dates = pcr.map(r => r.date);
+    pcrMeta.X = X;
+    const vals = [];
+    pcr.forEach(r => { if (r.oi_ratio != null) vals.push(r.oi_ratio); if (r.vol_ratio != null) vals.push(r.vol_ratio); });
+    const lo = Math.min(85, Math.floor((Math.min(...vals) - 5) / 5) * 5);
+    const hi = Math.max(115, Math.ceil((Math.max(...vals) + 5) / 5) * 5);
+    const Y = v => curY + (hi - v) / ((hi - lo) || 1) * H1;
+    const y100 = Y(100);
+    // 100% 上下淡底
+    svgStr += `<rect x="${PL}" y="${curY}" width="${W-PL-PR}" height="${Math.max(0, y100 - curY).toFixed(1)}" fill="#c62828" fill-opacity=".045"/>`;
+    svgStr += `<rect x="${PL}" y="${y100.toFixed(1)}" width="${W-PL-PR}" height="${Math.max(0, curY + H1 - y100).toFixed(1)}" fill="#126b40" fill-opacity=".045"/>`;
+    // 格線
+    const step = (hi - lo) <= 45 ? 10 : 20;
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      const y = Y(v);
+      svgStr += `<line x1="${PL}" x2="${W-PR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity=".09"/>`;
+      svgStr += `<text x="${PL-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".62">${v}%</text>`;
+    }
+    // 100% 多空分界線
+    svgStr += `<line x1="${PL}" x2="${W-PR}" y1="${y100.toFixed(1)}" y2="${y100.toFixed(1)}" stroke="var(--tx-ref)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+    svgStr += `<text x="${PL+6}" y="${(y100-5).toFixed(1)}" font-size="11" font-weight="650" fill="var(--tx-ref)">100% 多空分界</text>`;
+    // 成交量比（虛線）
+    const pVol = pcr.reduce((a, r, i) => r.vol_ratio == null ? a : a + (a ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r.vol_ratio).toFixed(1), '');
+    if (pVol) svgStr += `<path d="${pVol}" fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    // 未平倉比（實線主線）
+    const pOi = pcr.reduce((a, r, i) => r.oi_ratio == null ? a : a + (a ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r.oi_ratio).toFixed(1), '');
+    if (pOi) svgStr += `<path d="${pOi}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pcr.forEach((r, i) => {
+      if (r.oi_ratio != null) svgStr += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.oi_ratio).toFixed(1)}" r="2.8" fill="var(--accent)"/>`;
+    });
+    // X 軸日期標籤（若下方無多日序列則畫在這裡，否則留給最下方）
+    const ev = Math.max(1, Math.ceil(m / 6));
+    pcr.forEach((r, i) => {
+      if (i === 0 || i === m - 1 || i % ev === 0) {
+        svgStr += `<text x="${X(i).toFixed(1)}" y="${(curY + H1 + 16).toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".58">${md(r.date)}</text>`;
+      }
+    });
+    curY += H1 + G;
+  }
+
+  // Panel 2: 三大法人台指期淨未平倉（累積 ≥ 2 日畫折線，單日畫橫條對照）
+  const instMap = Object.fromEntries(inst.map(r => [r.date, r]));
+  if (hasInstMulti) {
+    const m = inst.length;
+    const X = i => PL + (m <= 1 ? 0 : i / (m - 1) * (W - PL - PR));
+    const vals = [0];
+    inst.forEach(r => { if (r.foreign_net_oi != null) vals.push(r.foreign_net_oi); if (r.total_net_oi != null) vals.push(r.total_net_oi); });
+    const rawMin = Math.min(...vals), rawMax = Math.max(...vals);
+    const pad = Math.max(2000, Math.round((rawMax - rawMin) * 0.12));
+    const lo = rawMin - pad, hi = rawMax + pad;
+    const Y = v => curY + (hi - v) / ((hi - lo) || 1) * H2;
+    const y0 = Y(0);
+    // Y 格線（口數以千口 k 顯示，避免端點標籤與 0 軸貼齊）
+    const ticks = [0, hi, lo].filter((v, idx) => idx === 0 || Math.abs(Y(v) - y0) >= 16);
+    ticks.forEach(v => {
+      const y = Y(v);
+      svgStr += `<line x1="${PL}" x2="${W-PR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${v === 0 ? '.25' : '.09'}"${v === 0 ? ' stroke-dasharray="4 3"' : ''}/>`;
+      const lbl = v === 0 ? '0' : (v > 0 ? '+' : '−') + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1) + 'k' : Math.round(Math.abs(v)));
+      svgStr += `<text x="${PL-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".62">${lbl}</text>`;
+    });
+    svgStr += `<text x="${PL+6}" y="${(curY+12).toFixed(1)}" font-size="11" font-weight="600" fill="currentColor" fill-opacity=".62">台指期淨未平倉（口）</text>`;
+    const pTot = inst.reduce((a, r, i) => r.total_net_oi == null ? a : a + (a ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r.total_net_oi).toFixed(1), '');
+    const pFor = inst.reduce((a, r, i) => r.foreign_net_oi == null ? a : a + (a ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r.foreign_net_oi).toFixed(1), '');
+    if (pTot) svgStr += `<path d="${pTot}" fill="none" stroke="var(--tx-total)" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if (pFor) svgStr += `<path d="${pFor}" fill="none" stroke="var(--up)" stroke-width="2.3" stroke-linejoin="round"/>`;
+    if (m <= 30) {
+      inst.forEach((r, i) => {
+        if (r.foreign_net_oi != null) svgStr += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.foreign_net_oi).toFixed(1)}" r="2.8" fill="var(--up)"/>`;
+        if (r.total_net_oi != null) svgStr += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.total_net_oi).toFixed(1)}" r="2.4" fill="var(--tx-total)"/>`;
+      });
+    }
+    const ev = Math.max(1, Math.ceil(m / 6));
+    inst.forEach((r, i) => {
+      if (i === 0 || i === m - 1 || i % ev === 0) {
+        svgStr += `<text x="${X(i).toFixed(1)}" y="${(curY + H2 + 16).toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".58">${md(r.date)}</text>`;
+      }
+    });
+  } else if (hasInstOne) {
+    const r = inst[0];
+    const items = [
+      { lb: '外資', v: r.foreign_net_oi ?? 0 },
+      { lb: '投信', v: r.trust_net_oi ?? 0 },
+      { lb: '自營商', v: r.dealer_net_oi ?? 0 },
+      { lb: '三大合計', v: r.total_net_oi ?? 0 },
+    ];
+    const maxAbs = Math.max(1000, ...items.map(x => Math.abs(x.v)));
+    const x0 = PL + (W - PL - PR) * 0.5;
+    const halfW = (W - PL - PR) * 0.38;
+    svgStr += `<text x="${PL}" y="${(curY+10).toFixed(1)}" font-size="11" font-weight="600" fill="currentColor" fill-opacity=".65">${ymd(r.date)} 三大法人台指期淨未平倉（已啟用每日累積序列）</text>`;
+    svgStr += `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${curY+20}" y2="${curY+H2}" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="4 3"/>`;
+    items.forEach((it, idx) => {
+      const y = curY + 26 + idx * 27;
+      const bw = Math.abs(it.v) / maxAbs * halfW;
+      const bx = it.v >= 0 ? x0 : x0 - bw;
+      const col = it.v >= 0 ? 'var(--up)' : 'var(--down)';
+      svgStr += `<text x="${PL-8}" y="${y+13}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".75">${it.lb}</text>`;
+      svgStr += `<rect x="${bx.toFixed(1)}" y="${y}" width="${Math.max(2, bw).toFixed(1)}" height="16" rx="4" fill="${col}" fill-opacity=".82"/>`;
+      const tx = it.v >= 0 ? x0 + bw + 6 : x0 - bw - 6;
+      const anc = it.v >= 0 ? 'start' : 'end';
+      const txt = (it.v > 0 ? '+' : it.v < 0 ? '−' : '') + Math.abs(it.v).toLocaleString() + ' 口';
+      svgStr += `<text x="${tx.toFixed(1)}" y="${y+12.5}" text-anchor="${anc}" font-size="11.5" font-weight="650" fill="currentColor" fill-opacity=".85">${txt}</text>`;
+    });
+  }
+
+  if (hasPcr) {
+    svgStr += `<line id="tx-cx" x1="0" x2="0" y1="${PT}" y2="${PT+H1}" stroke="currentColor" stroke-opacity=".35" visibility="hidden"/>`;
+    svgStr += `<rect id="tx-hit" x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H1}" fill="transparent"/>`;
+  }
+  svgStr += `</svg><div class="tip" id="tx-tip"></div>`;
+  chartEl.innerHTML = svgStr;
+
+  if (hasPcr) {
+    const svg = chartEl.querySelector('svg'), tip = $('tx-tip'), cx = $('tx-cx');
+    const m = pcr.length;
+    const hide = () => { tip.style.display = 'none'; cx.setAttribute('visibility', 'hidden'); };
+    const move = ev => {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+      const xs = px / r.width * W;
+      let i = Math.round((xs - PL) / ((W - PL - PR) / Math.max(1, m - 1)));
+      i = Math.max(0, Math.min(m - 1, i));
+      const row = pcr[i];
+      const xi = pcrMeta.X(i);
+      cx.setAttribute('x1', xi); cx.setAttribute('x2', xi); cx.setAttribute('visibility', 'visible');
+      const ir = instMap[row.date];
+      const instLine = ir ? `<br>外資淨未平倉 <b>${fmtLots(ir.foreign_net_oi)}</b><br>三大法人合計 <b>${fmtLots(ir.total_net_oi)}</b>` : '';
+      tip.innerHTML = `<b>${ymd(row.date)}</b><br>未平倉 P/C 比 <b>${row.oi_ratio != null ? row.oi_ratio.toFixed(2) + '%' : '–'}</b><br>成交量 P/C 比 ${row.vol_ratio != null ? row.vol_ratio.toFixed(2) + '%' : '–'}${instLine}`;
+      tip.style.display = 'block';
+      const tw = tip.offsetWidth || 170;
+      const tx = xi / W * r.width;
+      tip.style.left = Math.max(0, Math.min(r.width - tw - 4, tx + 10 > r.width - tw ? tx - tw - 10 : tx + 10)) + 'px';
+      tip.style.top = '8px';
+    };
+    svg.addEventListener('mousemove', move); svg.addEventListener('touchmove', move, {passive: true});
+    svg.addEventListener('mouseleave', hide); svg.addEventListener('touchend', hide); svg.addEventListener('touchcancel', hide);
+  }
+}
 (async () => {
-  await Promise.all(MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = normalizeBtc(await r.json()); } catch (e) {} }));
+  await Promise.all([
+    ...MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = normalizeBtc(await r.json()); } catch (e) {} }),
+    (async () => { try { const r = await fetch('data/fear/taifex_chips.json', {cache: 'no-cache'}); if (r.ok) TAIFEX_CHIPS = await r.json(); } catch (e) {} })(),
+  ]);
   $('tabs').innerHTML = MK.map(m => `<button type="button" data-k="${m.key}">${m.label}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => select(b.dataset.k));
   if (!D[cur]) cur = 'tw';
