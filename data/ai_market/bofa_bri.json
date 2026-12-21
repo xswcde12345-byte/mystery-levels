@@ -1,6 +1,15 @@
 {
   "records": [
     {
+      "date": "2026-12-17",
+      "title": "AI bubble, hyperscaler credit risks top market concerns; 56% expect capex cuts: BofA - ANI News",
+      "source": "ANI News",
+      "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPOXpKMjNER0t5N1A2MG1nTGJTdGpDdlU0bEUxay1EZDlVME9uRks4d0xfOUUxbkdRNWtmMTk0Z2pVVEdMa1ZkX1c1b3E5dklXNkxGTlBYS2RGWWctaFRGYTk5dFJ2cU9WNFF0b2FoN2dKNXhSM1cweTZqZlNvTmpUZ0tOVXN1ME4yLW5WRHRVay0wVXZ0OXdiclVwV3JwTEUwSVl5RmtSanZJZkNRR2dpSGZxUmdlMGprS2lBS29kSF9McFFrOWVjNURmcVM?oc=5",
+      "exact_value": null,
+      "classification": "僅定性敘述（查無確切讀數）",
+      "verified": false
+    },
+    {
       "date": "2026-12-01",
       "title": "美銀 2027 全球展望：Ben Bowler 團隊指出 BRI 尚未跨過歷史泡沫警戒門檻（0.80）",
       "source": "BofA / PR Newswire (官方新聞稿)",
@@ -145,9 +154,9 @@
       "verified": false
     }
   ],
-  "last_pdf_updated": "2026-12-14T15:25:24+08:00",
-  "last_checked_at": "2026-12-16T16:24:23+08:00",
-  "has_recent_7d": false,
+  "last_pdf_updated": "2026-12-21T10:08:26+08:00",
+  "last_checked_at": "2026-12-21T10:08:26+08:00",
+  "has_recent_7d": true,
   "sector_snapshot": {
     "asof": "2026-10-23",
     "published": "2026-10-28",

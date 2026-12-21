@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T15:49:42+08:00",
+  "updated_at": "2026-12-21T10:08:53+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
@@ -419,9 +419,9 @@
     },
     "bofa_bri": {
       "title": "美銀泡沫風險指標（BofA BRI）",
-      "asof": "2026-12-01",
-      "updated_at": "2026-12-16T16:24:23+08:00",
-      "last_checked_at": "2026-12-16T16:24:23+08:00",
+      "asof": "2026-12-17",
+      "updated_at": "2026-12-21T10:08:26+08:00",
+      "last_checked_at": "2026-12-21T10:08:26+08:00",
       "pdf": "reports/ai_market/bofa_bri_report.pdf",
       "charts": [
         {
@@ -442,6 +442,14 @@
         "來源與標題"
       ],
       "rows": [
+        {
+          "date": "2026-12-17",
+          "value": null,
+          "classification": "僅定性敘述（查無確切讀數）",
+          "title": "AI bubble, hyperscaler credit risks top market concerns; 56% expect capex cuts: BofA - ANI News",
+          "source": "ANI News",
+          "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPOXpKMjNER0t5N1A2MG1nTGJTdGpDdlU0bEUxay1EZDlVME9uRks4d0xfOUUxbkdRNWtmMTk0Z2pVVEdMa1ZkX1c1b3E5dklXNkxGTlBYS2RGWWctaFRGYTk5dFJ2cU9WNFF0b2FoN2dKNXhSM1cweTZqZlNvTmpUZ0tOVXN1ME4yLW5WRHRVay0wVXZ0OXdiclVwV3JwTEUwSVl5RmtSanZJZkNRR2dpSGZxUmdlMGprS2lBS29kSF9McFFrOWVjNURmcVM?oc=5"
+        },
         {
           "date": "2026-12-01",
           "value": null,
@@ -497,14 +505,6 @@
           "title": "Bank of America Says Tech Bubble Signals Are Clear, Recommends QQQ Call Options to Ride the Rally - finance.biggo.com",
           "source": "finance.biggo.com",
           "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1Qc0JxbDF5QUYxTk9qVm10Z2QxWU5SWENkdGlWdWNCOWQ3eUxrVm9xcXhneVpaMWNrb1pTdEpOTmNBMUJvZVhsMVVscTF1M25QQXgyOWtRRlpJUEtmWU5iaVNJNkl1TEU1Y2Y0bmY0TGdOQ0twV3c?oc=5"
-        },
-        {
-          "date": "2026-10-06",
-          "value": 0.76,
-          "classification": "確切數值（區間 0.72–0.80）",
-          "title": "美銀警示科技泡沫風險：Nasdaq 100 與科技板塊 BRI 升至 0.72–0.80（均值 0.76）",
-          "source": "PrimeXBT / BofA GEVI",
-          "url": "https://primexbt.com/news/bank-of-america-flags-tech-bubble-risk-tells-clients-to-stay-in-the-rally-with-c/"
         }
       ]
     }
