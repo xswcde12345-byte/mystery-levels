@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-21T16:31:15+08:00",
+  "updated_at": "2026-12-22T16:33:28+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
       "asof": "2026-12-17",
-      "updated_at": "2026-12-21T16:30:06+08:00",
+      "updated_at": "2026-12-22T16:32:51+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "charts": [
         {
@@ -175,7 +175,7 @@
     "credit_spread": {
       "title": "美股 AI 公司債信用利差",
       "asof": "2026-12-18",
-      "updated_at": "2026-12-21T16:31:10+08:00",
+      "updated_at": "2026-12-22T16:33:23+08:00",
       "pdf": "reports/ai_market/credit_spread_report.pdf",
       "charts": [
         {
@@ -192,8 +192,8 @@
         }
       ],
       "highlights": [
-        "總經基準：FRED 美國 IG OAS 為 99 bps、HY OAS 為 371 bps、10 年期美債殖利率 4.99%。",
-        "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 15.46%（利差 1062.0 bps）；Oracle 代表債 YTW 8.29%（利差 342.0 bps）。",
+        "總經基準：FRED 美國 IG OAS 為 97 bps、HY OAS 為 365 bps、10 年期美債殖利率 4.98%。",
+        "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 15.38%（利差 1055.0 bps）；Oracle 代表債 YTW 8.29%（利差 342.0 bps）。",
         "Super Micro（SMCI）僅發行可轉債、無普通公募債，依真實口徑標註「查無」。"
       ],
       "caveat": "口徑與延遲限制：BondTerminal 債券成交報價與 FRED OAS 通常落後 1–2 個交易日；代表債優先取 5–10 年期美元公募債。",
@@ -210,10 +210,10 @@
           "company": "CoreWeave",
           "ticker": "CRWV",
           "bond": "CRWV 9.625 32",
-          "treasury_pct": 4.84,
-          "spread_bps": 1062.0,
-          "ytw_pct": 15.46,
-          "date": "2026-12-17",
+          "treasury_pct": 4.83,
+          "spread_bps": 1055.0,
+          "ytw_pct": 15.38,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/coreweave-inc",
           "note": ""
         },
@@ -233,9 +233,9 @@
           "ticker": "SPCX",
           "bond": "SPCX 5.65 33",
           "treasury_pct": 4.87,
-          "spread_bps": 294.0,
-          "ytw_pct": 7.81,
-          "date": "2026-12-17",
+          "spread_bps": 292.0,
+          "ytw_pct": 7.79,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/space-exploration-technologies-corp",
           "note": ""
         },
@@ -243,10 +243,10 @@
           "company": "Intel",
           "ticker": "INTC",
           "bond": "INTC 5.3 36",
-          "treasury_pct": 4.97,
-          "spread_bps": 161.0,
-          "ytw_pct": 6.58,
-          "date": "2026-12-17",
+          "treasury_pct": 4.96,
+          "spread_bps": 159.0,
+          "ytw_pct": 6.55,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/intel-corporation",
           "note": ""
         },
@@ -255,9 +255,9 @@
           "ticker": "AMD",
           "bond": "AMD 5.25 33",
           "treasury_pct": 4.87,
-          "spread_bps": 71.0,
-          "ytw_pct": 5.58,
-          "date": "2026-12-17",
+          "spread_bps": 63.0,
+          "ytw_pct": 5.5,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/advanced-micro-devices-inc",
           "note": ""
         },
@@ -266,9 +266,9 @@
           "ticker": "NVDA",
           "bond": "NVDA 4.75 33",
           "treasury_pct": 4.87,
-          "spread_bps": 101.0,
-          "ytw_pct": 5.88,
-          "date": "2026-12-17",
+          "spread_bps": 96.0,
+          "ytw_pct": 5.83,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/nvidia-corporation",
           "note": ""
         },
@@ -277,9 +277,9 @@
           "ticker": "AVGO",
           "bond": "AVGO 5.2 35",
           "treasury_pct": 4.94,
-          "spread_bps": 139.0,
-          "ytw_pct": 6.33,
-          "date": "2026-12-17",
+          "spread_bps": 137.0,
+          "ytw_pct": 6.31,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/broadcom-inc",
           "note": ""
         },
@@ -287,10 +287,10 @@
           "company": "Meta",
           "ticker": "META",
           "bond": "META 6.25 33",
-          "treasury_pct": 4.88,
-          "spread_bps": 117.0,
-          "ytw_pct": 6.05,
-          "date": "2026-12-17",
+          "treasury_pct": 4.87,
+          "spread_bps": 115.0,
+          "ytw_pct": 6.02,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/meta-platforms-inc",
           "note": ""
         },
@@ -299,19 +299,19 @@
           "ticker": "GOOGL",
           "bond": "GOOGL 4.375 32",
           "treasury_pct": 4.85,
-          "spread_bps": 53.0,
-          "ytw_pct": 5.38,
-          "date": "2026-12-17",
+          "spread_bps": 52.0,
+          "ytw_pct": 5.37,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/alphabet-inc",
           "note": ""
         },
         {
           "company": "Amazon",
           "ticker": "AMZN",
-          "bond": "AMZN 4.7 32",
-          "treasury_pct": 4.85,
-          "spread_bps": 53.0,
-          "ytw_pct": 5.38,
+          "bond": "AMZN 5.1 33",
+          "treasury_pct": 4.87,
+          "spread_bps": 75.0,
+          "ytw_pct": 5.62,
           "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/amazon-com-inc",
           "note": ""
@@ -321,9 +321,9 @@
           "ticker": "MSFT",
           "bond": "MSFT 5.35 33",
           "treasury_pct": 4.88,
-          "spread_bps": 44.0,
-          "ytw_pct": 5.32,
-          "date": "2026-12-17",
+          "spread_bps": 42.0,
+          "ytw_pct": 5.3,
+          "date": "2026-12-18",
           "url": "https://bondterminal.com/issuers/microsoft-corporation",
           "note": ""
         },
@@ -342,8 +342,8 @@
     },
     "gpu_price": {
       "title": "NVIDIA GPU 算力租賃價格",
-      "asof": "2026-12-21",
-      "updated_at": "2026-12-21T16:31:13+08:00",
+      "asof": "2026-12-22",
+      "updated_at": "2026-12-22T16:33:26+08:00",
       "pdf": "reports/ai_market/gpu_price_report.pdf",
       "charts": [
         {
@@ -356,7 +356,7 @@
         }
       ],
       "highlights": [
-        "Ornn OCPI 實際成交指數：H100 SXM $2.74/hr（1W 1.11%、較 10/31 -8.67%），世代旗艦 B300 $10.29/hr。",
+        "Ornn OCPI 實際成交指數：H100 SXM $2.81/hr（1W 2.93%、較 10/31 -6.33%），世代旗艦 B300 $10.67/hr。",
         "H200 / B200 / B300 公開 API 僅提供即時價，本系統自建每日累積序列於 gpu_prices.json，缺漏日嚴格不插值。",
         "Page 2 並列 GetDeploying 週報公開牌價（涵蓋 Crusoe / Nebius / Lambda 等雲商），與 Ornn 實際成交口徑分開呈現不混比。"
       ],
@@ -373,47 +373,47 @@
       "rows": [
         {
           "gpu": "H100 SXM",
-          "ornn_usd": 2.74,
-          "ornn_date": "2026-12-21",
-          "chg_1d": 4.18,
-          "chg_1w": 1.11,
-          "chg_mtd": -12.46,
-          "chg_oct31": -8.67,
-          "gd_median_usd": 4.1,
-          "gd_date": "2026-12-14"
+          "ornn_usd": 2.81,
+          "ornn_date": "2026-12-22",
+          "chg_1d": -0.35,
+          "chg_1w": 2.93,
+          "chg_mtd": -10.22,
+          "chg_oct31": -6.33,
+          "gd_median_usd": 4.04,
+          "gd_date": "2026-12-21"
         },
         {
           "gpu": "H200",
-          "ornn_usd": 4.94,
-          "ornn_date": "2026-12-21",
-          "chg_1d": -0.6,
-          "chg_1w": -11.63,
+          "ornn_usd": 5.25,
+          "ornn_date": "2026-12-22",
+          "chg_1d": 6.28,
+          "chg_1w": 0.77,
           "chg_mtd": null,
           "chg_oct31": null,
-          "gd_median_usd": 5.0,
-          "gd_date": "2026-12-14"
+          "gd_median_usd": 4.97,
+          "gd_date": "2026-12-21"
         },
         {
           "gpu": "B200",
-          "ornn_usd": 7.82,
-          "ornn_date": "2026-12-21",
-          "chg_1d": -4.52,
-          "chg_1w": -8.0,
+          "ornn_usd": 7.85,
+          "ornn_date": "2026-12-22",
+          "chg_1d": 0.38,
+          "chg_1w": -7.65,
           "chg_mtd": null,
           "chg_oct31": null,
-          "gd_median_usd": 8.62,
-          "gd_date": "2026-12-14"
+          "gd_median_usd": 8.63,
+          "gd_date": "2026-12-21"
         },
         {
           "gpu": "B300",
-          "ornn_usd": 10.29,
-          "ornn_date": "2026-12-21",
-          "chg_1d": 0.29,
-          "chg_1w": -3.47,
+          "ornn_usd": 10.67,
+          "ornn_date": "2026-12-22",
+          "chg_1d": 3.69,
+          "chg_1w": 1.04,
           "chg_mtd": null,
           "chg_oct31": null,
-          "gd_median_usd": 9.9,
-          "gd_date": "2026-12-14"
+          "gd_median_usd": 9.98,
+          "gd_date": "2026-12-21"
         }
       ]
     },
