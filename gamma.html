@@ -108,18 +108,50 @@
     @keyframes gblink { 50% { opacity: .25; } }
 
     .c-gex {
-      display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
-      margin: 2px 0 10px; font-variant-numeric: tabular-nums; font-size: .94rem; color: var(--muted);
+      display: flex; align-items: baseline; gap: 6px 8px; flex-wrap: wrap;
+      margin: 2px 0 8px; font-variant-numeric: tabular-nums; font-size: .94rem; color: var(--muted);
     }
     .c-gex b { font-size: 1.15rem; }
     .c-gex b.pos { color: var(--pos); }
     .c-gex b.neg { color: var(--neg); }
+    .c-sub-pills { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; }
     .c-near {
-      font-size: .86rem; color: var(--ink-soft); background: var(--bg);
-      border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px;
-      margin-left: auto;
+      font-size: .82rem; color: var(--ink-soft); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 7px; padding: 2px 7px;
+      white-space: nowrap;
     }
-    .c-near b { font-size: .88rem; }
+    .c-near b { font-size: .84rem; }
+    .c-near.c-na { color: var(--muted); opacity: .78; }
+
+    .vol-box { margin: 0 0 9px; font-variant-numeric: tabular-nums; }
+    .vol-pill {
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;
+      font-size: .78rem; font-weight: 650; border-radius: 999px;
+      padding: 2px 9px; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+      max-width: 100%;
+    }
+    .vol-pill.watch {
+      background: rgba(245, 158, 11, .14); border-color: rgba(217, 119, 6, .45); color: #9a5b00;
+    }
+    .vol-pill.alert {
+      background: rgba(234, 88, 12, .14); border-color: rgba(220, 38, 38, .48); color: #b91c1c;
+    }
+    .vol-reason {
+      margin-top: 5px; font-size: .78rem; line-height: 1.45; font-weight: 600;
+      padding: 5px 9px; border-radius: 8px; word-break: break-word;
+    }
+    .vol-reason.watch {
+      background: rgba(245, 158, 11, .11); border: 1px solid rgba(217, 119, 6, .35); color: #8c5000;
+    }
+    .vol-reason.alert {
+      background: rgba(220, 38, 38, .11); border: 1px solid rgba(220, 38, 38, .38); color: #b82020;
+    }
+    @media (prefers-color-scheme: dark) {
+      .vol-pill.watch { background: rgba(245, 158, 11, .20); border-color: rgba(251, 191, 36, .48); color: #fcd34d; }
+      .vol-pill.alert { background: rgba(239, 68, 68, .22); border-color: rgba(248, 113, 113, .55); color: #fca5a5; }
+      .vol-reason.watch { background: rgba(245, 158, 11, .16); border-color: rgba(251, 191, 36, .36); color: #fde68a; }
+      .vol-reason.alert { background: rgba(239, 68, 68, .18); border-color: rgba(248, 113, 113, .42); color: #fecaca; }
+    }
 
     .lv-grid {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
@@ -150,6 +182,7 @@
       color: var(--ink); border-radius: 8px; padding: 5px 12px; cursor: pointer;
     }
     .seg button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; background: var(--bg-elev); }
+    .seg button:disabled { opacity: .48; cursor: not-allowed; color: var(--muted); }
     .seg .seg-note { color: var(--muted); font-size: .85rem; }
 
     .metrics {
@@ -267,6 +300,8 @@
       <ul>
         <li><strong>正／負 Gamma</strong>：正 Gamma（Net GEX ＞ 0）易走區間震盪；負 Gamma（Net GEX ＜ 0）易走大單邊（急漲或急殺）。採 SpotGamma 標準假設（造市商買權淨多、賣權淨空）。</li>
         <li><strong>標普500（SPX）／納指100（NDX）</strong>：取自 CBOE 官方公開延遲選擇權報價，以 IV 重算 Black-Scholes Gamma（每點 US$100）；正盤與 ES／NQ 期貨時段每 10 分鐘自動更新，OCC 清晨滾動 OI 後自動補算。</li>
+        <li><strong>0DTE（當日到期）</strong>：僅統計當日到期合約（DTE＝0），遇週末、休市或無當日到期時顯示無當日到期，不以隔日合約充數。</li>
+        <li><strong>VIX／VXN 軋空背離燈</strong>：用於補強靜態 Gamma 模型看不到上方狂掃買權（負 Gamma 助漲）的盲區；當指數明顯上漲且波動率逆勢走高時亮燈提醒。</li>
       </ul>
     </details>
 
@@ -332,6 +367,20 @@
       const isPos = m.all.net_gex >= 0;
       const cls = isPos ? "pos" : "neg";
       const nearCls = m.near.net_gex >= 0 ? "pos" : "neg";
+      const dte0Pill = m.dte0
+        ? `<span class="c-near">0DTE <b class="${m.dte0.net_gex >= 0 ? "pos" : "neg"}">${fmtShort(m.dte0.net_gex)}</b></span>`
+        : `<span class="c-near c-na">0DTE 無當日到期</span>`;
+      const va = m.vol_alert;
+      let volHtml = "";
+      if (va && va.value != null) {
+        const lv = va.level === "alert" ? "alert" : (va.level === "watch" ? "watch" : "normal");
+        const pctSign = va.chg_pct > 0 ? "+" : (va.chg_pct < 0 ? "−" : "");
+        const pctStr = `${pctSign}${Math.abs(Number(va.chg_pct || 0)).toFixed(1)}%`;
+        const valStr = `${esc(va.symbol || "")} ${Number(va.value).toFixed(1)} (${pctStr})`;
+        const pillText = lv === "normal" ? valStr : `⚠ ${valStr} · ${esc(va.label || "")}`;
+        const reasonHtml = (lv !== "normal" && va.reason) ? `<div class="vol-reason ${lv}">${esc(va.reason)}</div>` : "";
+        volHtml = `<div class="vol-box"><span class="vol-pill ${lv}">${pillText}</span>${reasonHtml}</div>`;
+      }
       const modeLbl = isPos ? "易走區間震盪" : "易走大單邊";
       const sessLbl = m.session === "night" ? "夜盤" : m.session === "futures" ? "期貨" : "盤中";
       const updMs = Date.parse(m.updated_at || DATA.generated_at || 0) || 0;
@@ -370,8 +419,12 @@
         <div class="c-gex">
           <b class="${cls}">${fmtShort(m.all.net_gex)}</b>
           <span>${esc(m.unit)}</span>
-          <span class="c-near">近7天 <b class="${nearCls}">${fmtShort(m.near.net_gex)}</b></span>
+          <span class="c-sub-pills">
+            <span class="c-near">近7天 <b class="${nearCls}">${fmtShort(m.near.net_gex)}</b></span>
+            ${dte0Pill}
+          </span>
         </div>
+        ${volHtml}
         <div class="lv-grid">
           <div class="lv spot"><small>${spotLbl}</small><strong>${fmtPx(m.spot)}</strong></div>
           <div class="lv flip"><small>翻轉點</small><strong>${m.gamma_flip != null ? fmtPx(m.gamma_flip) : "區間外"}</strong></div>
@@ -405,16 +458,21 @@
       $("hist-tbl").innerHTML = "";
       return;
     }
-    const prof = scope === "near" ? m.near : m.all;
+    if (scope === "dte0" && !m.dte0) scope = "all";
+    const prof = scope === "dte0" && m.dte0 ? m.dte0 : (scope === "near" ? m.near : m.all);
     $("prof-title").textContent = `${m.short} 各履約價分布`;
 
     const binNote = prof.bin_step ? `每 ${prof.bin_step} 點` : "";
+    const dte0Btn = m.dte0
+      ? `<button type="button" data-s="dte0" aria-pressed="${scope === "dte0"}">0DTE（${fmtShort(m.dte0.net_gex)}）</button>`
+      : `<button type="button" data-s="dte0" disabled title="無當日到期合約">0DTE（無當日到期）</button>`;
     $("seg").innerHTML = `
       <button type="button" data-s="all" aria-pressed="${scope === "all"}">全部（${fmtShort(m.all.net_gex)}）</button>
       <button type="button" data-s="near" aria-pressed="${scope === "near"}">近 7 天（${fmtShort(m.near.net_gex)}）</button>
+      ${dte0Btn}
       <span class="seg-note">${esc(binNote)}</span>
     `;
-    $("seg").querySelectorAll("button").forEach(b => {
+    $("seg").querySelectorAll("button:not(:disabled)").forEach(b => {
       b.addEventListener("click", () => { scope = b.dataset.s; renderDetail(); });
     });
 

@@ -318,6 +318,78 @@ def fetch_us_futures_quote(fut_sym: str, base_unix: int = 0) -> tuple[float, flo
     return None
 
 
+def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.date) -> dict | None:
+    """抓取 Yahoo Finance VIX（SPX）或 VXN（NDX）並計算軋空背離警示。
+
+    任何網路或解析失敗皆降級回傳 None，不中斷主流程。
+    """
+    is_spx = (key == "spx")
+    vol_sym = "VIX" if is_spx else "VXN"
+    vol_url_sym = "%5EVIX" if is_spx else "%5EVXN"
+    idx_url_sym = "%5EGSPC" if is_spx else "%5ENDX"
+    try:
+        v_body = curl_fetch(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{vol_url_sym}?interval=1d&range=1d",
+            timeout=15,
+        )
+        v_meta = json.loads(v_body.decode("utf-8", "replace"))["chart"]["result"][0]["meta"]
+        v_val = float(v_meta.get("regularMarketPrice") or 0.0)
+        v_prev = float(v_meta.get("chartPreviousClose") or v_meta.get("previousClose") or 0.0)
+        if v_val <= 0.0 or v_prev <= 0.0:
+            return None
+        chg_pts = round(v_val - v_prev, 2)
+        chg_pct = round((v_val - v_prev) / v_prev * 100.0, 2)
+
+        # 取得現貨前收價：優先使用 Yahoo chartPreviousClose，失敗則退回 history[-1].spot
+        prev_spot = 0.0
+        try:
+            s_body = curl_fetch(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{idx_url_sym}?interval=1d&range=1d",
+                timeout=15,
+            )
+            s_meta = json.loads(s_body.decode("utf-8", "replace"))["chart"]["result"][0]["meta"]
+            prev_spot = float(s_meta.get("chartPreviousClose") or s_meta.get("previousClose") or 0.0)
+        except Exception as se:
+            warn(f"Yahoo spot prev close {idx_url_sym} failed (falling back to history): {se}")
+
+        if prev_spot <= 0.0 and prev_hist:
+            asof_iso = asof_date.isoformat()
+            # 優先取非同日的最後一筆歷史收盤，否則退回最後一筆
+            cand = [h for h in prev_hist if isinstance(h, dict) and h.get("spot") and h.get("date") != asof_iso]
+            ref = cand[-1] if cand else prev_hist[-1]
+            if isinstance(ref, dict) and ref.get("spot"):
+                prev_spot = float(ref["spot"])
+
+        spot_chg_pct = round((spot - prev_spot) / prev_spot * 100.0, 2) if prev_spot > 0.0 else 0.0
+
+        if spot_chg_pct >= 0.8 and (chg_pct >= 2.0 or chg_pts >= 0.5):
+            level = "alert"
+            label = "軋空背離高警戒"
+            reason = "指數大漲但波動率未跌反升，留意上方買權軋空助漲與急回風險"
+        elif spot_chg_pct >= 0.4 and (chg_pct > 0.0 or chg_pts >= 0.3):
+            level = "watch"
+            label = "軋空背離留意"
+            reason = "指數上漲且波動率逆勢走高，留意上方負 Gamma 加速波動"
+        else:
+            level = "normal"
+            label = "波動率正常"
+            reason = ""
+
+        return {
+            "symbol": vol_sym,
+            "value": round(v_val, 2),
+            "chg_pts": chg_pts,
+            "chg_pct": chg_pct,
+            "spot_chg_pct": spot_chg_pct,
+            "level": level,
+            "label": label,
+            "reason": reason,
+        }
+    except Exception as e:
+        warn(f"Yahoo {vol_sym} vol_alert failed (degrading to null): {e}")
+        return None
+
+
 def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: str,
                      prev_hist: list[dict], use_futures: bool = False) -> tuple[dict | None, list[dict]]:
     url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{cboe_sym}.json"
@@ -466,6 +538,13 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
 
     all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06)
     near_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.06)
+    has_dte0 = any(c["dte"] == 0 for c in contracts)
+    dte0_p = (
+        summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=0, strike_band_pct=0.04)
+        if has_dte0 else None
+    )
+    next_expiry_dte = min((c["dte"] for c in contracts), default=None)
+    vol_alert = fetch_vol_alert(key, spot, prev_hist, asof_date)
     flip = find_gamma_flip(contracts, spot, mult=100.0, r=r_rate, q=q_rate)
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
@@ -488,6 +567,9 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         "flip_dist_pct": flip_pct,
         "all": all_p,
         "near": near_p,
+        "dte0": dte0_p,
+        "next_expiry_dte": next_expiry_dte,
+        "vol_alert": vol_alert,
         "n_contracts": len(contracts),
         "n_expiries": len({c["dte"] for c in contracts}),
         "source": f"CBOE 官方延遲選擇權報價（{cboe_sym}）" + (f" ＋ {fut_name} 期貨即時報價" if fut_name else ""),
