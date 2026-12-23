@@ -377,7 +377,8 @@
         const pctSign = va.chg_pct > 0 ? "+" : (va.chg_pct < 0 ? "−" : "");
         const pctStr = `${pctSign}${Math.abs(Number(va.chg_pct || 0)).toFixed(1)}%`;
         const valStr = `${esc(va.symbol || "")} ${Number(va.value).toFixed(1)} (${pctStr})`;
-        const pillText = lv === "normal" ? valStr : `⚠ ${valStr} · ${esc(va.label || "")}`;
+        const rthSuffix = (m.session === "futures" || va.is_rth_close) ? " · 前盤" : "";
+        const pillText = lv === "normal" ? `${valStr}${rthSuffix}` : `⚠ ${valStr}${rthSuffix} · ${esc(va.label || "")}`;
         const reasonHtml = (lv !== "normal" && va.reason) ? `<div class="vol-reason ${lv}">${esc(va.reason)}</div>` : "";
         volHtml = `<div class="vol-box"><span class="vol-pill ${lv}">${pillText}</span>${reasonHtml}</div>`;
       }

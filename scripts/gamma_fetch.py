@@ -318,9 +318,12 @@ def fetch_us_futures_quote(fut_sym: str, base_unix: int = 0) -> tuple[float, flo
     return None
 
 
-def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.date) -> dict | None:
+def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.date,
+                    session: str = "eod") -> dict | None:
     """抓取 Yahoo Finance VIX（SPX）或 VXN（NDX）並計算軋空背離警示。
 
+    指數漲跌幅優先取自同一份 Yahoo ^GSPC/^NDX 的 regularMarketPrice 與 chartPreviousClose，
+    確保與 VIX/VXN 100% 鎖定在同一個美股正盤交易日，避免亞洲盤期貨混算前盤波動率。
     任何網路或解析失敗皆降級回傳 None，不中斷主流程。
     """
     is_spx = (key == "spx")
@@ -340,7 +343,9 @@ def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.
         chg_pts = round(v_val - v_prev, 2)
         chg_pct = round((v_val - v_prev) / v_prev * 100.0, 2)
 
-        # 取得現貨前收價：優先使用 Yahoo chartPreviousClose，失敗則退回 history[-1].spot
+        # 優先使用同一份 Yahoo ^GSPC / ^NDX 的 regularMarketPrice 與 chartPreviousClose，
+        # 鎖定與 VIX/VXN 相同的美股正盤交易日；抓不到時才退回比對 prev_hist[-1].spot
+        s_val = 0.0
         prev_spot = 0.0
         try:
             s_body = curl_fetch(
@@ -348,19 +353,21 @@ def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.
                 timeout=15,
             )
             s_meta = json.loads(s_body.decode("utf-8", "replace"))["chart"]["result"][0]["meta"]
+            s_val = float(s_meta.get("regularMarketPrice") or 0.0)
             prev_spot = float(s_meta.get("chartPreviousClose") or s_meta.get("previousClose") or 0.0)
         except Exception as se:
-            warn(f"Yahoo spot prev close {idx_url_sym} failed (falling back to history): {se}")
+            warn(f"Yahoo spot quote {idx_url_sym} failed (falling back to history): {se}")
 
-        if prev_spot <= 0.0 and prev_hist:
-            asof_iso = asof_date.isoformat()
-            # 優先取非同日的最後一筆歷史收盤，否則退回最後一筆
-            cand = [h for h in prev_hist if isinstance(h, dict) and h.get("spot") and h.get("date") != asof_iso]
-            ref = cand[-1] if cand else prev_hist[-1]
-            if isinstance(ref, dict) and ref.get("spot"):
-                prev_spot = float(ref["spot"])
-
-        spot_chg_pct = round((spot - prev_spot) / prev_spot * 100.0, 2) if prev_spot > 0.0 else 0.0
+        if s_val > 0.0 and prev_spot > 0.0:
+            spot_chg_pct = round((s_val - prev_spot) / prev_spot * 100.0, 2)
+        else:
+            if prev_spot <= 0.0 and prev_hist:
+                asof_iso = asof_date.isoformat()
+                cand = [h for h in prev_hist if isinstance(h, dict) and h.get("spot") and h.get("date") != asof_iso]
+                ref = cand[-1] if cand else prev_hist[-1]
+                if isinstance(ref, dict) and ref.get("spot"):
+                    prev_spot = float(ref["spot"])
+            spot_chg_pct = round((spot - prev_spot) / prev_spot * 100.0, 2) if prev_spot > 0.0 else 0.0
 
         if spot_chg_pct >= 0.8 and (chg_pct >= 2.0 or chg_pts >= 0.5):
             level = "alert"
@@ -381,6 +388,7 @@ def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.
             "chg_pts": chg_pts,
             "chg_pct": chg_pct,
             "spot_chg_pct": spot_chg_pct,
+            "is_rth_close": session == "futures",
             "level": level,
             "label": label,
             "reason": reason,
@@ -544,7 +552,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         if has_dte0 else None
     )
     next_expiry_dte = min((c["dte"] for c in contracts), default=None)
-    vol_alert = fetch_vol_alert(key, spot, prev_hist, asof_date)
+    vol_alert = fetch_vol_alert(key, spot, prev_hist, asof_date, session=session)
     flip = find_gamma_flip(contracts, spot, mult=100.0, r=r_rate, q=q_rate)
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
