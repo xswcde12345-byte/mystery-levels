@@ -432,7 +432,7 @@
           <div class="lv cw"><small>Call Wall${cwBadge}</small><strong>${fmtInt(cw)}</strong>${wm.cwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.cwSub}</small>` : ""}</div>
           <div class="lv pw"><small>Put Wall${pwBadge}</small><strong>${fmtInt(pw)}</strong>${wm.pwSub ? `<small style="display:block;font-size:.72rem;margin-top:1px">${wm.pwSub}</small>` : ""}</div>
         </div>
-        ${wm.extremeMsg ? `<div style="margin-top:8px;padding:6px 9px;border-radius:8px;background:rgba(198,40,40,.11);border:1px solid rgba(198,40,40,.35);color:#b82020;font-size:.78rem;font-weight:700;text-align:left;line-height:1.45">${wm.extremeMsg}</div>` : ""}
+        ${wm.extremeMsg ? `<div style="margin-top:8px;padding:6px 9px;border-radius:8px;background:var(--neg-bg);border:1px solid var(--neg-bd);color:var(--neg);font-size:.78rem;font-weight:700;text-align:left;line-height:1.45">${wm.extremeMsg}</div>` : ""}
       </button>`;
     }).join("");
     $("cards").innerHTML = html;
@@ -460,7 +460,12 @@
       return;
     }
     if (scope === "dte0" && !m.dte0) scope = "all";
-    const prof = scope === "dte0" && m.dte0 ? m.dte0 : (scope === "near" ? m.near : m.all);
+    const prof = (scope === "dte0" && m.dte0 ? m.dte0 : (scope === "near" ? m.near : m.all)) || m.all || m.near;
+    if (!prof) {
+      $("chart").innerHTML = '<p class="meta">此區間無資料</p>';
+      $("metrics").innerHTML = "";
+      return;
+    }
     $("prof-title").textContent = `${m.short} 各履約價分布`;
 
     const binNote = prof.bin_step ? `每 ${prof.bin_step} 點` : "";
@@ -468,8 +473,8 @@
       ? `<button type="button" data-s="dte0" aria-pressed="${scope === "dte0"}">0DTE（${fmtShort(m.dte0.net_gex)}）</button>`
       : `<button type="button" data-s="dte0" disabled title="無當日到期合約">0DTE（無當日到期）</button>`;
     $("seg").innerHTML = `
-      <button type="button" data-s="all" aria-pressed="${scope === "all"}">全部（${fmtShort(m.all.net_gex)}）</button>
-      <button type="button" data-s="near" aria-pressed="${scope === "near"}">近 7 天（${fmtShort(m.near.net_gex)}）</button>
+      <button type="button" data-s="all" aria-pressed="${scope === "all"}">全部（${fmtShort(m.all && m.all.net_gex)}）</button>
+      <button type="button" data-s="near" aria-pressed="${scope === "near"}">近 7 天（${fmtShort(m.near && m.near.net_gex)}）</button>
       ${dte0Btn}
       <span class="seg-note">${esc(binNote)}</span>
     `;
@@ -488,7 +493,7 @@
     const cwNote = invW ? "（牆位倒掛）" : (sameW ? "（重疊）" : (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot ? "（已突破）" : ""));
     const pwNote = invW ? "（牆位倒掛）" : (sameW ? "（重疊）" : (prof.put_wall != null && m.spot != null && prof.put_wall >= m.spot ? "（在上方）" : ""));
     const alertHtml = (invW || sameW || triW)
-      ? `<div style="flex-basis:100%;padding:8px 12px;border-radius:10px;background:rgba(198,40,40,.10);border:1px solid rgba(198,40,40,.38);color:#b82020;font-size:.86rem;font-weight:700">⚠ 極端部位／${invW ? "牆位倒掛（Call Wall < Put Wall）" : (triW ? "三牆重疊（Call/Put Wall 與翻轉點重疊）" : "多空牆位重疊（Call Wall = Put Wall）")}：目前籌碼結構屬極端狀態，傳統上下界支撐阻力參考性降低，請留意劇烈波動。</div>`
+      ? `<div style="flex-basis:100%;padding:8px 12px;border-radius:10px;background:var(--neg-bg);border:1px solid var(--neg-bd);color:var(--neg);font-size:.86rem;font-weight:700">⚠ 極端部位／${invW ? "牆位倒掛（Call Wall < Put Wall）" : (triW ? "三牆重疊（Call/Put Wall 與翻轉點重疊）" : "多空牆位重疊（Call Wall = Put Wall）")}：目前籌碼結構屬極端狀態，傳統上下界支撐阻力參考性降低，請留意劇烈波動。</div>`
       : "";
     const extraChips = [
       (prof.call_wall != null && m.spot != null && prof.call_wall <= m.spot && cwAbove != null && cwAbove !== prof.call_wall) ? `<div class="mchip">上方阻力牆<b>${fmtInt(cwAbove)}</b></div>` : "",
@@ -522,8 +527,9 @@
     const ch = H - padT - padB;
     const fs = isMob ? 12 : 11.5;
 
-    const maxPos = Math.max(0, ...rows.map(r => r.net));
-    const maxNeg = Math.min(0, ...rows.map(r => r.net));
+    const nets = rows.map(r => r.net).filter(Number.isFinite);
+    const maxPos = Math.max(0, ...nets);
+    const maxNeg = Math.min(0, ...nets);
     const span = Math.max(maxPos - maxNeg, 1e-4);
     const yMax = maxPos + span * 0.12;
     const yMin = maxNeg - span * 0.12;

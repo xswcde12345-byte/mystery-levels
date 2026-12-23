@@ -301,7 +301,7 @@
         <div>
           <h2>${esc(mod.title)}<span class="badge">${asof}</span></h2>
         </div>
-        <a class="pdf-btn" href="${esc(mod.pdf)}${cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : ''}" target="_blank" rel="noopener">完整向量 PDF ↗</a>
+        ${mod.pdf ? `<a class="pdf-btn" href="${esc(mod.pdf)}${cacheVer ? `?v=${encodeURIComponent(cacheVer)}` : ''}" target="_blank" rel="noopener">完整向量 PDF ↗</a>` : ''}
       </div>
       <ul class="bullets">${bullets}</ul>
       ${chartHtml}

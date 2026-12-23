@@ -264,8 +264,8 @@
   const yearCache = {};
   const MK = { L: '上市', O: '上櫃' };
 
-  const fmt = (x, d) => x == null ? null : x.toFixed(d == null ? 2 : d);
-  const sgn = (x, d) => x == null ? null : (x > 0 ? '+' : '') + x.toFixed(d == null ? 2 : d) + '%';
+  const fmt = (x, d) => (x == null || !Number.isFinite(Number(x))) ? '—' : Number(x).toFixed(d == null ? 2 : d);
+  const sgn = (x, d) => (x == null || !Number.isFinite(Number(x))) ? '—' : (Number(x) > 0 ? '+' : '') + Number(x).toFixed(d == null ? 2 : d) + '%';
   const cls = (x) => x == null ? 'na' : (x > 0 ? 'up' : (x < 0 ? 'down' : ''));
   const cell = (x, d) => x == null ? '<td class="na">—</td>' : '<td class="' + cls(x) + '">' + sgn(x, d) + '</td>';
   const mean = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -644,6 +644,10 @@
       $('meta').textContent = '資料讀取失敗，請稍後重新整理。';
       return;
     }
+    if (!IDX || !Array.isArray(IDX.d) || !IDX.d.length) {
+      $('meta').textContent = '目前尚無歷史選股資料。';
+      return;
+    }
     const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
     lastCloseDate = IDX.last || last;
     await refreshCloseRows(lastCloseDate, false);
@@ -656,7 +660,7 @@
     renderStats();
     $('prev').onclick = () => { const i = IDX.d.indexOf(cur); if (i > 0) show(IDX.d[i - 1]); };
     $('next').onclick = () => { const i = IDX.d.indexOf(cur); if (i < IDX.d.length - 1) show(IDX.d[i + 1]); };
-    $('latest').onclick = () => show(last);
+    $('latest').onclick = () => { if (IDX && IDX.d && IDX.d.length) show(IDX.d[IDX.d.length - 1]); };
     $('date').onchange = (e) => { if (e.target.value) go(e.target.value); };
     document.addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT') return;

@@ -240,9 +240,6 @@ table, td, th, .stat, .lv, .pct, .badge, .pill, .chip, .mchip, .kpi, code {
 .scale-card,
 .sum-card,
 .stock,
-.banner,
-.live-banner,
-.close-banner,
 .sheet-in {
   background: var(--glass-bg) !important;
   -webkit-backdrop-filter: blur(18px) saturate(165%);
@@ -434,6 +431,8 @@ button:active,
 .rng button.active,
 .chart-tab[aria-selected="true"],
 .chart-tab.active,
+.tog[aria-pressed="true"],
+.btn.on,
 .btn.primary {
   background: var(--accent) !important;
   border-color: var(--accent) !important;

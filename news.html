@@ -48,7 +48,7 @@
     .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 8px; }
     .note { color: var(--ink-soft); font-size: .94rem; line-height: 1.7; max-width: 44rem; margin: 0; }
     a { color: var(--accent); }
-    .bar2 { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); padding: 10px 0 8px; margin-top: 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .bar2 { background: color-mix(in srgb, var(--bg) 94%, transparent); padding: 10px 0 8px; margin-top: 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tabs button, .tog { font: inherit; font-size: .94rem; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); border-radius: 999px; padding: 6px 14px; min-height: 38px; cursor: pointer; font-weight: 650; }
     .tabs button[aria-pressed="true"], .tog[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
@@ -107,7 +107,7 @@
     footer { color: var(--muted); font-size: .9rem; line-height: 1.7; margin-top: 24px; }
     @media (max-width: 480px) {
       #orig { margin-left: 0; }
-      .world { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .world { grid-template-columns: repeat(2, 1fr); gap: 6px; }
       .wcard { padding: 7px 8px; }
       .wcard .wp { font-size: .9rem; }
       .eco-row { grid-template-columns: 5.2rem 1fr; }
@@ -217,7 +217,7 @@
     el.hidden = false;
     el.innerHTML = w.map(function (q) {
       var dec = q.d != null ? q.d : 2;
-      var pv = Number(q.p).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (q.k === "bp" ? "%" : "");
+      var pv = (q.p == null || !isFinite(Number(q.p))) ? "—" : Number(q.p).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (q.k === "bp" ? "%" : "");
       var c = q.c, cls = "fl", ctxt = "—";
       if (c != null) {
         cls = c > 0 ? "up" : (c < 0 ? "dn" : "fl");

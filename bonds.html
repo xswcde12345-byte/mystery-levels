@@ -160,7 +160,7 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3 items-center">
         <div id="c-alloc" class="chart sm" style="height:230px" role="img" aria-label="短中長債分配圓環圖"></div>
         <div class="md:col-span-2">
-          <div class="grid grid-cols-3 gap-2" id="alloc-boxes"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="alloc-boxes"></div>
           <div class="mt-3"><div class="meta" style="font-weight:650">今天套用的調整</div><div id="alloc-obs"></div><ul id="alloc-adj" class="mt-1" style="margin-left:18px;font-size:.9rem;line-height:1.7;color:var(--ink-soft)"></ul></div>
           <p class="meta mt-2" id="alloc-note"></p>
         </div>
@@ -333,7 +333,8 @@
   readTheme();
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function sg(n, d) { d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d); }
+  function sg(n, d) { if (n == null || !isFinite(n)) return "—"; d = d == null ? 2 : d; return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d); }
+  function fx(n, d) { return (n == null || !isFinite(n)) ? "—" : Number(n).toFixed(d == null ? 2 : d); }
   function ch(el, id) {
     var dom = $(id);
     if (charts[id] && charts[id].getDom() !== dom) { charts[id].dispose(); delete charts[id]; }
@@ -353,9 +354,9 @@
       return '<div class="card sig ' + s.light + '"><div class="lab">' + label + '</div><div class="ttl"><span class="lamp"></span>' + esc(s.title) + ' <span class="meta">' + LAMP[s.light] + '</span></div><p>' + esc(s.text) + '</p><div class="nums">' + nums + "</div></div>";
     }
     var c = S.curve, t = S.term_premium, a = S.auction;
-    out.push(card("殖利率曲線狀態（近 20 交易日）", c, c ? "<span>10Y <b>" + c.y10.toFixed(2) + "%</b>（" + sg(c.chg10) + "）</span><span>2Y <b>" + c.y2.toFixed(2) + "%</b>（" + sg(c.chg2) + "）</span><span>利差 <b>" + sg(c.spread) + "</b>（" + sg(c.chg_spread) + "）</span><span>DGS10/DGS2 基準日 " + c.date + "</span>" : ""));
-    out.push(card("10Y 期限溢價水位", t, t ? "<span>現值 <b>" + t.value.toFixed(2) + "%</b></span><span>60 日高 <b>" + t.high60.toFixed(2) + "%</b></span><span>回落 <b>" + t.pullback.toFixed(2) + "</b></span><span>資料 " + t.date + "</span>" : ""));
-    out.push(card("最近一期 10Y／30Y 拍賣", a, a ? a.items.map(function (i) { return "<span>" + i.k + " " + i.date + "：倍數 <b>" + i.btc.toFixed(2) + "</b>、交易商 <b>" + (i.dealer_pct == null ? "—" : i.dealer_pct.toFixed(1) + "%") + "</b></span>"; }).join("") : ""));
+    out.push(card("殖利率曲線狀態（近 20 交易日）", c, c ? "<span>10Y <b>" + fx(c.y10, 2) + "%</b>（" + sg(c.chg10) + "）</span><span>2Y <b>" + fx(c.y2, 2) + "%</b>（" + sg(c.chg2) + "）</span><span>利差 <b>" + sg(c.spread) + "</b>（" + sg(c.chg_spread) + "）</span><span>DGS10/DGS2 基準日 " + esc(c.date || "—") + "</span>" : ""));
+    out.push(card("10Y 期限溢價水位", t, t ? "<span>現值 <b>" + fx(t.value, 2) + "%</b></span><span>60 日高 <b>" + fx(t.high60, 2) + "%</b></span><span>回落 <b>" + fx(t.pullback, 2) + "</b></span><span>資料 " + esc(t.date || "—") + "</span>" : ""));
+    out.push(card("最近一期 10Y／30Y 拍賣", a, a && Array.isArray(a.items) ? a.items.map(function (i) { return "<span>" + esc(i.k) + " " + esc(i.date) + "：倍數 <b>" + fx(i.btc, 2) + "</b>、交易商 <b>" + (i.dealer_pct == null ? "—" : fx(i.dealer_pct, 1) + "%") + "</b></span>"; }).join("") : ""));
     $("sigs").innerHTML = out.join("");
     var b = D.banner;
     if (b && b.fired) { $("banner").hidden = false; $("banner").textContent = "⚠ " + b.text + "（近 20 日 10Y " + sg(b.chg10) + "，" + b.below_ma60.join("／") + " 已跌破 60 日均線）"; }
@@ -489,7 +490,7 @@
       var e = E[k]; if (!e) return "";
       var dp = -e.duration * dy, yld = e.yield_pct, yrs = yld ? dp / yld : null;
       var w = Math.min(Math.abs(dp) / 30, 1) * 50;
-      var bar = '<div class="bar"><i style="left:50%;width:1px;background:" + MUTED + ""></i><i style="' + (dp >= 0 ? "left:50%;" : "right:50%;") + "width:" + w + "%;background:" + (dp >= 0 ? C_RED : C_DOWN) + '"></i></div>';
+      var bar = '<div class="bar"><i style="left:50%;width:1px;background:' + MUTED + '"></i><i style="' + (dp >= 0 ? "left:50%;" : "right:50%;") + "width:" + w + "%;background:" + (dp >= 0 ? C_RED : C_DOWN) + '"></i></div>';
       var yt = yrs == null ? "無配息資料" : (dp < 0 ? "約吃掉 " + Math.abs(yrs).toFixed(1) + " 年配息" : dp > 0 ? "約賺到 " + yrs.toFixed(1) + " 年配息" : "—");
       return '<div class="card p-3"><div class="flex items-baseline justify-between"><h3>' + esc(k) + ' <span class="meta">久期 ' + e.duration + '</span></h3><span class="text-xl font-bold tabular-nums ' + (dp >= 0 ? "up" : "down") + '">' + sg(dp, 2) + '%</span></div>' + bar +
         '<div class="meta mt-1">' + yt + "（近 12 個月配息殖利率 " + (yld == null ? "—" : yld.toFixed(2) + "%") + "）</div><div class=\"meta\" style=\"font-size:.78rem\">殖利率來源：" + esc(e.yield_src || "—") + "（近似）</div></div>";
@@ -511,7 +512,10 @@
       return "<li><b>" + esc(x.rule) + "</b>（" + esc(x.move) + "）：" + esc(x.reason) + "</li>";
     }).join("") : "<li>今天沒有任何調整，維持基礎比例。</li>";
     $("alloc-obs").innerHTML = (a.observe && a.observe.length) ? '<ul style="margin-left:18px;font-size:.9rem;line-height:1.7;color:var(--warn)">' + a.observe.map(function (x) { return "<li>觀察：" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
-    $("alloc-note").textContent = "長債桶內：" + a.long_note + (a.clamp_applied ? "（已套用 10–70 上下限）" : "");
+    var bd = a.bounds && a.bounds.short && a.bounds.mid && a.bounds.long
+      ? ("短 " + a.bounds.short[0] + "–" + a.bounds.short[1] + "／中 " + a.bounds.mid[0] + "–" + a.bounds.mid[1] + "／長 " + a.bounds.long[0] + "–" + a.bounds.long[1])
+      : "短 20–80／中 20–60／長 0–35";
+    $("alloc-note").textContent = "長債桶內：" + a.long_note + (a.clamp_applied ? "（已套用 " + bd + " 上下限）" : "");
     ch(null, "c-alloc").setOption({
       backgroundColor: "transparent", animation: false,
       tooltip: { trigger: "item", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, formatter: "{b}：{c} 元" },

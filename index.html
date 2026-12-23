@@ -296,11 +296,7 @@
     .pill.ok { color: var(--ok); background: var(--atu-bg); }
     .pill.no { color: var(--danger); background: var(--dtd-bg); }
     .toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 5;
       background: color-mix(in srgb, var(--bg) 94%, transparent);
-      backdrop-filter: blur(10px);
       margin: 0 -16px;
       padding: 12px 16px 12px;
       border-bottom: 1px solid transparent;
@@ -336,11 +332,8 @@
     }
     button.chip[aria-pressed="true"] {
       background: var(--accent);
-      color: #f7fffc;
+      color: #ffffff;
       border-color: var(--accent);
-    }
-    @media (prefers-color-scheme: dark) {
-      button.chip[aria-pressed="true"] { color: #0f201b; }
     }
     button.chip:focus-visible, button.sortbtn:focus-visible, button.pagebtn:focus-visible, .search:focus-visible {
       outline: 2px solid var(--accent);
@@ -627,7 +620,7 @@
   <script>
   const PAGE = 50;
   const POS_LABEL = { au: "站上 上軌", bu: "介於 中軌–上軌", bl: "介於 下軌–中軌", dl: "跌破 下軌", flat: "平盤無振幅" };
-  const fmt = (v) => Number(v).toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = (v) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const $ = (id) => document.getElementById(id);
 
   let ROWS = [];
@@ -670,8 +663,9 @@
   // ---------------- 融資維持率趨勢（上市配加權指數、上櫃配櫃買指數）
   let MM = null; const mmRange = { l: "1y", o: "1y" };
   function drawMM(box) {
-    const k = box.dataset.mm, J = MM; if (!J || !J.d.length) return;
-    const ser = J["mm_" + k], idx = J[k === "l" ? "taiex" : "otc"], loan = J["loan_" + k] || [];
+    const k = box.dataset.mm, J = MM; if (!J || !Array.isArray(J.d) || !J.d.length) return;
+    const ser = J["mm_" + k], idx = J[k === "l" ? "taiex" : "otc"] || [], loan = J["loan_" + k] || [];
+    if (!Array.isArray(ser)) { box.innerHTML = ""; return; }
     const last = J.d[J.d.length - 1];
     const yrs = { "1y": 1, "3y": 3 }[mmRange[k]];
     let i0 = 0;
@@ -683,7 +677,9 @@
     const n = pts.length, X = (q) => PL + q / (n - 1) * (W - PL - PR);
     const mv = pts.map((i) => ser[i]); let lo = Math.min(125, ...mv), hi = Math.max(165, ...mv);
     const Y = (v) => PT + (hi - v) / (hi - lo) * H1;
-    const iv = pts.map((i) => idx[i]).filter((v) => v != null); const il = Math.min(...iv), ih = Math.max(...iv);
+    const iv = pts.map((i) => idx[i]).filter((v) => v != null);
+    const hasI = iv.length > 0;
+    const il = hasI ? Math.min(...iv) : 0, ih = hasI ? Math.max(...iv) : 1;
     const YI = (v) => PT + (ih - v) / ((ih - il) || 1) * H1;
     const lv = pts.map((i) => loan[i]).filter((v) => v != null);
     const hasL = lv.length >= 2;
@@ -691,13 +687,17 @@
     const pad = hasL ? (lh - ll) * 0.08 || 1 : 1;
     const YL = (v) => PT + H1 + GAP + (lh + pad - v) / ((lh - ll) + 2 * pad) * H2;
     let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="融資維持率與融資餘額趨勢圖">`;
-    [[130, "#c62828"], [160, "#b07d12"]].forEach(([v, c]) => {
+    [[130, "var(--danger)"], [160, "var(--btd)"]].forEach(([v, c]) => {
       if (v >= lo && v <= hi) g += `<line x1="${PL}" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-dasharray="4 3" stroke-opacity=".8"/><text x="${PL - 3}" y="${Y(v) + 3}" font-size="9" text-anchor="end" fill="${c}">${v}</text>`;
     });
-    let pi = ""; pts.forEach((i, q) => { if (idx[i] != null) pi += (pi ? "L" : "M") + X(q).toFixed(1) + "," + YI(idx[i]).toFixed(1); });
-    g += `<path d="${pi}" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/>`;
+    if (hasI) {
+      let pi = ""; pts.forEach((i, q) => { if (idx[i] != null) pi += (pi ? "L" : "M") + X(q).toFixed(1) + "," + YI(idx[i]).toFixed(1); });
+      g += `<path d="${pi}" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2"/>`;
+    }
     g += `<path d="${pts.map((i, q) => (q ? "L" : "M") + X(q).toFixed(1) + "," + Y(ser[i]).toFixed(1)).join("")}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>`;
-    g += `<text x="${W - PR + 3}" y="${PT + 8}" font-size="9" fill="currentColor" fill-opacity=".55">${Math.round(ih).toLocaleString()}</text><text x="${W - PR + 3}" y="${PT + H1}" font-size="9" fill="currentColor" fill-opacity=".55">${Math.round(il).toLocaleString()}</text>`;
+    if (hasI) {
+      g += `<text x="${W - PR + 3}" y="${PT + 8}" font-size="9" fill="currentColor" fill-opacity=".55">${Math.round(ih).toLocaleString()}</text><text x="${W - PR + 3}" y="${PT + H1}" font-size="9" fill="currentColor" fill-opacity=".55">${Math.round(il).toLocaleString()}</text>`;
+    }
     if (hasL) {
       const line = pts.map((i, q) => loan[i] == null ? null : `${X(q).toFixed(1)},${YL(loan[i]).toFixed(1)}`);
       const first = line.findIndex(Boolean);
@@ -709,27 +709,27 @@
       const lastP = [...pts.keys()].reverse().find((q) => loan[pts[q]] != null);
       const firstP = pts.findIndex((i) => loan[i] != null);
       const area = `M${X(firstP).toFixed(1)},${YL(ll - pad).toFixed(1)} L${d.slice(1)} L${X(lastP).toFixed(1)},${YL(ll - pad).toFixed(1)} Z`;
-      g += `<path d="${area}" fill="#3d6a8a" fill-opacity=".22"/>`;
-      g += `<path d="${d}" fill="none" stroke="#3d6a8a" stroke-width="1.5"/>`;
+      g += `<path d="${area}" fill="var(--accent)" fill-opacity=".18"/>`;
+      g += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
       const yfmt = (v) => (v >= 100 ? Math.round(v).toLocaleString("zh-TW") : v.toFixed(0));
-      g += `<text x="${PL - 3}" y="${PT + H1 + GAP + 8}" font-size="9" text-anchor="end" fill="#3d6a8a">${yfmt(lh)}</text>`;
-      g += `<text x="${PL - 3}" y="${PT + H1 + GAP + H2}" font-size="9" text-anchor="end" fill="#3d6a8a">${yfmt(ll)}</text>`;
-      g += `<text x="${W - PR + 3}" y="${PT + H1 + GAP + 8}" font-size="9" fill="#3d6a8a" fill-opacity=".85">億</text>`;
+      g += `<text x="${PL - 3}" y="${PT + H1 + GAP + 8}" font-size="9" text-anchor="end" fill="var(--accent)">${yfmt(lh)}</text>`;
+      g += `<text x="${PL - 3}" y="${PT + H1 + GAP + H2}" font-size="9" text-anchor="end" fill="var(--accent)">${yfmt(ll)}</text>`;
+      g += `<text x="${W - PR + 3}" y="${PT + H1 + GAP + 8}" font-size="9" fill="var(--accent)" fill-opacity=".85">億</text>`;
     }
     const y0 = J.d[pts[0]].slice(0, 7).replace("-", "/"), y1 = last.slice(0, 7).replace("-", "/");
     g += `<text x="${PL}" y="${H - 3}" font-size="9" fill="currentColor" fill-opacity=".55">${y0}</text><text x="${W - PR}" y="${H - 3}" font-size="9" text-anchor="end" fill="currentColor" fill-opacity=".55">${y1}</text></svg>`;
     const cur = ser[pts[n - 1]], prv = ser[pts[n - 2]], ch = cur - prv;
-    const col = cur < 130 ? "#c62828" : cur < 160 ? "#b07d12" : "var(--accent)";
+    const col = cur < 130 ? "var(--danger)" : cur < 160 ? "var(--btd)" : "var(--accent)";
     const li = pts[n - 1], lj = pts[n - 2];
     const lcur = loan[li], lprv = loan[lj];
     const lch = (lcur != null && lprv != null) ? lcur - lprv : null;
     const lfmt = (v) => Math.round(v).toLocaleString("zh-TW");
-    const lrow = lcur == null ? "" : `<div class="mmloan"><span>融資餘額（官方，含 ETF）</span><b style="color:#3d6a8a">${lfmt(lcur)} 億</b>${lch == null ? "" : `<span class="${lch >= 0 ? "up" : "down"}" style="font-size:.8rem">${lch >= 0 ? "+" : "−"}${lfmt(Math.abs(lch))}</span>`}</div>`;
+    const lrow = lcur == null ? "" : `<div class="mmloan"><span>融資餘額（官方，含 ETF）</span><b style="color:var(--accent)">${lfmt(lcur)} 億</b>${lch == null ? "" : `<span style="font-size:.8rem;color:${lch >= 0 ? "var(--up)" : "var(--down)"}">${lch >= 0 ? "+" : "−"}${lfmt(Math.abs(lch))}</span>`}</div>`;
     box.innerHTML = `<div class="mmhead"><span>${k === "l" ? "上市" : "上櫃"}融資維持率</span><b style="color:${col}">${cur.toFixed(1)}%</b>
-      <span class="${ch >= 0 ? "up" : "down"}" style="font-size:.8rem">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(1)}</span><span style="color:var(--muted);font-size:.76rem">${md(J.d[pts[n - 1]])}</span>
+      <span style="font-size:.8rem;color:${ch >= 0 ? "var(--up)" : "var(--down)"}">${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(1)}</span><span style="color:var(--muted);font-size:.76rem">${md(J.d[pts[n - 1]])}</span>
       <span class="mmr">${["1y", "3y", "all"].map((r) => `<button type="button" data-r="${r}" aria-pressed="${r === mmRange[k]}">${{ "1y": "1年", "3y": "3年", all: "全部" }[r]}</button>`).join("")}</span></div>${lrow}${g}
       <div class="mmnote">
-        <p><strong>圖例</strong>：上圖綠線＝融資維持率（左軸，含 ETF）、灰線＝${k === "l" ? "加權指數" : "櫃買指數"}（右軸）；下圖藍線＝官方融資餘額（億元，含 ETF）。</p>
+        <p><strong>圖例</strong>：上圖藍線＝融資維持率（左軸，含 ETF）、灰線＝${k === "l" ? "加權指數" : "櫃買指數"}（右軸）；下圖藍線＝官方融資餘額（億元，含 ETF）。</p>
         <p><strong>白話</strong>：維持率越低越接近 130% 追繳線，跌破時常有斷頭賣壓；餘額為官方公布尚未償還的融資總額，每日收盤後更新。</p>
       </div>`;
     box.onclick = (e) => e.stopPropagation();
@@ -926,9 +926,13 @@
   ];
   const RANGES = [["1月", 22], ["3月", 66], ["6月", 128], ["全部", 0]];
   let lwcLoading = null, chart = null, CH = null, chartSym = null, chartRO = null;
-  let vis = Object.assign({ u: true, m: true, d: true, w: false, mo: true, MA5: false, MA20: true, MA60: false },
-    JSON.parse(localStorage.getItem("ml_vis") || "{}"));
-  let rangeBars = Number(localStorage.getItem("ml_range")) || (window.innerWidth < 640 ? 66 : 128);
+  let vis = { u: true, m: true, d: true, w: false, mo: true, MA5: false, MA20: true, MA60: false };
+  let rangeBars = window.innerWidth < 640 ? 66 : 128;
+  try {
+    Object.assign(vis, JSON.parse(localStorage.getItem("ml_vis") || "{}"));
+    const savedR = Number(localStorage.getItem("ml_range"));
+    if (Number.isFinite(savedR) && savedR >= 0 && localStorage.getItem("ml_range") !== null) rangeBars = savedR;
+  } catch (_) {}
 
   function loadLwc() {
     if (window.LightweightCharts) return Promise.resolve();
@@ -980,10 +984,11 @@
   }
 
   function sma(c, n) {
-    const out = []; let s = 0;
+    const out = []; let s = 0, valid = 0;
     for (let i = 0; i < c.length; i++) {
-      s += c[i]; if (i >= n) s -= c[i - n];
-      if (i >= n - 1) out.push(Math.round((s / n) * 100) / 100); else out.push(null);
+      if (c[i] != null && Number.isFinite(c[i])) { s += c[i]; valid++; }
+      if (i >= n && c[i - n] != null && Number.isFinite(c[i - n])) { s -= c[i - n]; valid--; }
+      out.push(i >= n - 1 && valid === n ? Math.round((s / n) * 100) / 100 : null);
     }
     return out;
   }
