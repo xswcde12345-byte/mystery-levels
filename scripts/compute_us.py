@@ -123,10 +123,9 @@ def fetch_cboe(code: str, start: date, end: date) -> list[dict]:
 
 def _parse_yahoo_chart(res: dict) -> list[dict]:
     out = []
-    off = res["meta"].get("gmtoffset", -18000)
     q = res["indicators"]["quote"][0]
     for i, ts in enumerate(res.get("timestamp") or []):
-        d = (datetime(1970, 1, 1) + timedelta(seconds=ts + off)).date()
+        d = datetime.fromtimestamp(ts, uc.NY).date()
         h, l, c, o = q["high"][i], q["low"][i], q["close"][i], q["open"][i]
         if h is None or l is None or c is None:
             continue

@@ -6,7 +6,7 @@ name: Update bonds dashboard
 on:
   schedule:
     - cron: "10 23 * * 1-5"
-    - cron: "35 6 * * 1-5"
+    - cron: "52 6 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -79,7 +79,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,5 +91,13 @@ jobs:
         with:
           path: _site
       - name: Deploy to GitHub Pages
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Retry deploy after a short wait
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages (retry)
         id: deploy
+        if: steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v4

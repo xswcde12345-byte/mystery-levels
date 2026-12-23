@@ -103,7 +103,7 @@ def _fetch_index_closes(symbol: str, start_date: str) -> dict[str, float]:
     import yfinance as yf
 
     def go():
-        df = yf.Ticker(symbol).history(start=start_date, interval="1d", auto_adjust=False)
+        df = yf.Ticker(symbol).history(start=start_date, interval="1d", auto_adjust=False, timeout=30)
         if df is None or df.empty:
             raise ValueError("empty history")
         out = {ts.date().isoformat(): round(float(c), 1) for ts, c in df["Close"].items() if c is not None and c == c and c > 0}
@@ -325,7 +325,7 @@ def fetch_etf(symbols: list[str]) -> dict:
     for sym in symbols:
         try:
             def go():
-                df = yf.Ticker(sym).history(period="3y", interval="1d", auto_adjust=False, actions=True)  # 報酬用 Adj Close（含息）
+                df = yf.Ticker(sym).history(period="3y", interval="1d", auto_adjust=False, actions=True, timeout=30)  # 報酬用 Adj Close（含息）
                 if df is None or df.empty:
                     raise ValueError("empty history")
                 return df
@@ -370,7 +370,7 @@ def fetch_etf(symbols: list[str]) -> dict:
                 "ytd_pct": _pct(trc[-1], base_y[-1]) if base_y else None,     # 含息
                 "chg20_pct": _pct(trc[-1], trc[-21]),                          # 含息
                 "returns_basis": "含息總報酬（Adj Close）",
-                "dd_pct": _pct(lc, peak[1]), "peak_date": peak[0].isoformat(), "peak_close": round(peak[1], 3),
+                "dd_pct": _pct(trc[-1], peak[1]), "peak_date": peak[0].isoformat(), "peak_close": round(peak[1], 3),
                 "ma20": round(ma20, 3), "ma60": round(ma60, 3),
                 "below_ma20": round(lc, 2) < round(ma20, 2), "below_ma60": round(lc, 2) < round(ma60, 2),
                 "ttm_div": round(divs, 4), "ttm_yield_pct": round(divs / lc * 100, 2) if divs > 0 else None,
@@ -385,7 +385,7 @@ def fetch_fx() -> dict:
     import yfinance as yf
 
     def go():
-        df = yf.Ticker(FX_SYMBOL).history(period="6mo", interval="1d", auto_adjust=False)
+        df = yf.Ticker(FX_SYMBOL).history(period="6mo", interval="1d", auto_adjust=False, timeout=30)
         if df is None or df.empty:
             raise ValueError("empty history")
         return df
@@ -751,7 +751,7 @@ def fetch_bt_inputs() -> dict:
     px = {}
     for sym in ("SGOV", "IEF", "TLT"):
         def go(sym=sym):
-            df = yf.Ticker(sym).history(period="4y", interval="1d", auto_adjust=True)
+            df = yf.Ticker(sym).history(period="4y", interval="1d", auto_adjust=True, timeout=30)
             if df is None or df.empty:
                 raise ValueError("empty")
             return df

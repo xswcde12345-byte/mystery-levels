@@ -42,18 +42,26 @@ def main() -> int:
     parser.add_argument("--module", default="all", choices=list(MAP.keys()))
     args = parser.parse_args()
 
-    rc = 0
+    ok_count = 0
+    fail_names = []
     for name, fn in MAP[args.module]:
         print(f"\n================ Running {name} ================", flush=True)
         try:
             r = fn()
-            if r != 0:
-                print(f"[WARN] {name} exited with {r}", flush=True)
-                rc = r
+            if r == 0:
+                ok_count += 1
+            else:
+                print(f"::warning::{name} exited with {r}", flush=True)
+                fail_names.append(name)
         except Exception as e:
-            print(f"[ERROR] {name} crashed: {type(e).__name__}: {e}", flush=True)
-            rc = 1
-    return rc
+            print(f"::warning::{name} crashed: {type(e).__name__}: {e}", flush=True)
+            fail_names.append(name)
+    if fail_names and ok_count == 0:
+        print(f"[ERROR] all modules failed: {', '.join(fail_names)}", flush=True)
+        return 1
+    if fail_names:
+        print(f"::warning::partial failure ({', '.join(fail_names)}); keeping {ok_count} succeeded module(s)", flush=True)
+    return 0
 
 
 if __name__ == "__main__":

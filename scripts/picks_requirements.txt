@@ -1,7 +1,2 @@
-# Kronos mini on CPU (torch is installed first from the CPU-only index, see update.yml)
+# 選股回查腳本依賴（scripts/picks_scan.py、scripts/picks_intraday.py）
 numpy
-pandas
-einops==0.8.1
-huggingface_hub
-safetensors
-tqdm

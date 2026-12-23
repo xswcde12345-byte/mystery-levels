@@ -81,10 +81,19 @@ jobs:
           else
             NOW=$(TZ=Asia/Taipei date +"%Y-%m-%d %H:%M")
             git commit -m "chore(ai-market): update ${{ steps.mod.outputs.target }} (${NOW} CST)"
+            PUSHED=0
             for i in 1 2 3; do
-              git pull --rebase -X theirs origin main && git push && break
+              if git pull --rebase origin main && git push; then
+                PUSHED=1
+                break
+              fi
+              git rebase --abort 2>/dev/null || true
               sleep 5
             done
+            if [ "$PUSHED" -ne 1 ]; then
+              echo "::error::git push failed after 3 attempts"
+              exit 1
+            fi
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
