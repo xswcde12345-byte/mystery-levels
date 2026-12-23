@@ -318,12 +318,33 @@ def fetch_us_futures_quote(fut_sym: str, base_unix: int = 0) -> tuple[float, flo
     return None
 
 
-def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.date,
-                    session: str = "eod") -> dict | None:
-    """抓取 Yahoo Finance VIX（SPX）或 VXN（NDX）並計算軋空背離警示。
+def _extract_yahoo_daily_closes(res: dict) -> list[tuple[dt.date, float]]:
+    """從 Yahoo chart result 取出過濾 None 後的 (日期, 收盤價) 日線清單。"""
+    meta = res.get("meta") or {}
+    off = int(meta.get("gmtoffset") or -18000)
+    ts_list = res.get("timestamp") or []
+    quotes = (res.get("indicators") or {}).get("quote") or [{}]
+    closes = (quotes[0].get("close") if quotes else None) or []
+    by_date: dict[dt.date, float] = {}
+    for ts, c in zip(ts_list, closes):
+        if c is None:
+            continue
+        val = float(c)
+        if val <= 0.0:
+            continue
+        d = dt.datetime.fromtimestamp(int(ts) + off, dt.timezone.utc).date()
+        by_date[d] = val
+    return sorted(by_date.items(), key=lambda x: x[0])
 
-    指數漲跌幅優先取自同一份 Yahoo ^GSPC/^NDX 的 regularMarketPrice 與 chartPreviousClose，
-    確保與 VIX/VXN 100% 鎖定在同一個美股正盤交易日，避免亞洲盤期貨混算前盤波動率。
+
+def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.date,
+                    session: str = "eod", rth_spot: float | None = None,
+                    rth_date: dt.date | None = None) -> dict | None:
+    """抓取 Yahoo Finance VIX（SPX）或 VXN（NDX）5 日日線並計算軋空背離警示。
+
+    優先取 Yahoo interval=1d&range=5d 中 indicators.quote[0].close 過濾 None 後的最後兩筆
+    （closes[-1] vs closes[-2]）計算日漲跌幅；若指數最新正盤日於 Yahoo 日線仍為 None，
+    則以同日 CBOE 正盤價補齊當日收盤，抓不到兩筆時才退回 regularMarketPrice / chartPreviousClose。
     任何網路或解析失敗皆降級回傳 None，不中斷主流程。
     """
     is_spx = (key == "spx")
@@ -332,42 +353,66 @@ def fetch_vol_alert(key: str, spot: float, prev_hist: list[dict], asof_date: dt.
     idx_url_sym = "%5EGSPC" if is_spx else "%5ENDX"
     try:
         v_body = curl_fetch(
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{vol_url_sym}?interval=1d&range=1d",
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{vol_url_sym}?interval=1d&range=5d",
             timeout=15,
         )
-        v_meta = json.loads(v_body.decode("utf-8", "replace"))["chart"]["result"][0]["meta"]
-        v_val = float(v_meta.get("regularMarketPrice") or 0.0)
-        v_prev = float(v_meta.get("chartPreviousClose") or v_meta.get("previousClose") or 0.0)
+        v_res = json.loads(v_body.decode("utf-8", "replace"))["chart"]["result"][0]
+        v_meta = v_res.get("meta") or {}
+        v_bars = _extract_yahoo_daily_closes(v_res)
+        v_last_date: dt.date | None = None
+        if len(v_bars) >= 2:
+            v_last_date, v_val = v_bars[-1]
+            _, v_prev = v_bars[-2]
+        else:
+            v_val = float(v_meta.get("regularMarketPrice") or 0.0)
+            v_prev = float(v_meta.get("previousClose") or v_meta.get("chartPreviousClose") or 0.0)
         if v_val <= 0.0 or v_prev <= 0.0:
             return None
         chg_pts = round(v_val - v_prev, 2)
         chg_pct = round((v_val - v_prev) / v_prev * 100.0, 2)
 
-        # 優先使用同一份 Yahoo ^GSPC / ^NDX 的 regularMarketPrice 與 chartPreviousClose，
-        # 鎖定與 VIX/VXN 相同的美股正盤交易日；抓不到時才退回比對 prev_hist[-1].spot
+        # 優先取 Yahoo ^GSPC / ^NDX 5 日日線過濾 None 後的最後兩筆；
+        # 若 Yahoo 最新正盤日欄位仍為 None（例如盤後尚未填入 ^GSPC 當日 close），以同日 CBOE 正盤價補齊當日值
         s_val = 0.0
         prev_spot = 0.0
+        target_d = rth_date or v_last_date or asof_date
         try:
             s_body = curl_fetch(
-                f"https://query1.finance.yahoo.com/v8/finance/chart/{idx_url_sym}?interval=1d&range=1d",
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{idx_url_sym}?interval=1d&range=5d",
                 timeout=15,
             )
-            s_meta = json.loads(s_body.decode("utf-8", "replace"))["chart"]["result"][0]["meta"]
-            s_val = float(s_meta.get("regularMarketPrice") or 0.0)
-            prev_spot = float(s_meta.get("chartPreviousClose") or s_meta.get("previousClose") or 0.0)
+            s_res = json.loads(s_body.decode("utf-8", "replace"))["chart"]["result"][0]
+            s_meta = s_res.get("meta") or {}
+            s_bars = _extract_yahoo_daily_closes(s_res)
+            if (
+                s_bars
+                and target_d is not None
+                and s_bars[-1][0] < target_d
+                and rth_spot is not None
+                and rth_spot > 0.0
+                and (rth_date is None or rth_date == target_d)
+            ):
+                s_bars.append((target_d, float(rth_spot)))
+            if len(s_bars) >= 2:
+                _, s_val = s_bars[-1]
+                _, prev_spot = s_bars[-2]
+            else:
+                s_val = float(s_meta.get("regularMarketPrice") or 0.0)
+                prev_spot = float(s_meta.get("previousClose") or s_meta.get("chartPreviousClose") or 0.0)
         except Exception as se:
             warn(f"Yahoo spot quote {idx_url_sym} failed (falling back to history): {se}")
 
         if s_val > 0.0 and prev_spot > 0.0:
             spot_chg_pct = round((s_val - prev_spot) / prev_spot * 100.0, 2)
         else:
+            base_spot = float(rth_spot) if (rth_spot is not None and rth_spot > 0.0) else spot
             if prev_spot <= 0.0 and prev_hist:
-                asof_iso = asof_date.isoformat()
-                cand = [h for h in prev_hist if isinstance(h, dict) and h.get("spot") and h.get("date") != asof_iso]
+                ref_iso = (rth_date or asof_date).isoformat()
+                cand = [h for h in prev_hist if isinstance(h, dict) and h.get("spot") and h.get("date") != ref_iso]
                 ref = cand[-1] if cand else prev_hist[-1]
                 if isinstance(ref, dict) and ref.get("spot"):
                     prev_spot = float(ref["spot"])
-            spot_chg_pct = round((spot - prev_spot) / prev_spot * 100.0, 2) if prev_spot > 0.0 else 0.0
+            spot_chg_pct = round((base_spot - prev_spot) / prev_spot * 100.0, 2) if prev_spot > 0.0 else 0.0
 
         if spot_chg_pct >= 0.8 and (chg_pct >= 2.0 or chg_pts >= 0.5):
             level = "alert"
@@ -408,6 +453,7 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     if not spot or float(spot) <= 0:
         raise RuntimeError(f"CBOE {cboe_sym} missing spot price")
     spot = float(spot)
+    rth_spot = spot
 
     ts_raw = (j.get("timestamp") or "").strip()  # CBOE 報價檔產生時間（UTC，例如 "2026-12-11 08:12:10"）
     ltt = (data.get("last_trade_time") or "").strip()  # 指數最後成交時間（美東，例如 "2026-12-10T16:14:59"）
@@ -552,7 +598,10 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
         if has_dte0 else None
     )
     next_expiry_dte = min((c["dte"] for c in contracts), default=None)
-    vol_alert = fetch_vol_alert(key, spot, prev_hist, asof_date, session=session)
+    vol_alert = fetch_vol_alert(
+        key, spot, prev_hist, asof_date,
+        session=session, rth_spot=rth_spot, rth_date=cboe_close_d,
+    )
     flip = find_gamma_flip(contracts, spot, mult=100.0, r=r_rate, q=q_rate)
     flip_pct = round((spot - flip) / flip * 100.0, 2) if flip else None
 
