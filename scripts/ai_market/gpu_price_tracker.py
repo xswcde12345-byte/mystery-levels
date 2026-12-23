@@ -314,6 +314,7 @@ def generate_pdf(ornn_hist: dict, gd_data: dict) -> None:
 
 def main() -> int:
     store = C.load_json(DATA_PATH, default={"ornn_history": {}, "getdeploying": {}})
+    old_fp = C.data_fingerprint(store)
     ornn_hist = store.setdefault("ornn_history", {})
 
     print("=== [GPU] Fetching Ornn OCPI live & H100 history ===", flush=True)
@@ -348,6 +349,11 @@ def main() -> int:
     except Exception as e:
         print(f"  [warn] GetDeploying: {e}", flush=True)
         gd_data = store.get("getdeploying") or {}
+
+    assets = (PDF_PATH, os.path.join(C.REPORT_DIR, "gpu_p1.png"), os.path.join(C.REPORT_DIR, "gpu_p2.png"))
+    if C.data_fingerprint(store) == old_fp and all(os.path.exists(p) for p in assets):
+        print("[SKIP] GPU: no data change, keeping existing JSON/PDF/PNG", flush=True)
+        return 0
 
     store["updated_at"] = C.now_taipei_iso()
     C.save_json(DATA_PATH, store)

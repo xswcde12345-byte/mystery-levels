@@ -165,7 +165,7 @@ jobs:
         timeout-minutes: 8
         continue-on-error: true
         run: |
-          pip install -q numpy playwright
+          pip install -q numpy
           python scripts/fear_us.py
 
       # 比特幣恐懼貪婪指數（每天含週末；連線失敗時腳本 exit 0 並保留舊資料）。

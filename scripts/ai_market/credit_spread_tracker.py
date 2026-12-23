@@ -350,6 +350,7 @@ def generate_pdf(fred: dict, issuers: dict, hist: dict) -> None:
 
 def main() -> int:
     store = C.load_json(DATA_PATH, default={"fred": {}, "issuers": {}, "issuer_history": {}})
+    old_fp = C.data_fingerprint(store)
     fred_store = store.setdefault("fred", {})
     issuer_store = store.setdefault("issuers", {})
     hist_store = store.setdefault("issuer_history", {})
@@ -389,6 +390,16 @@ def main() -> int:
                 print(f"  [warn] {comp}: no valid bond rows parsed", flush=True)
         except Exception as e:
             print(f"  [warn] {comp}: {e}", flush=True)
+
+    assets = (
+        PDF_PATH,
+        os.path.join(C.REPORT_DIR, "credit_p1.png"),
+        os.path.join(C.REPORT_DIR, "credit_p2.png"),
+        os.path.join(C.REPORT_DIR, "credit_p3.png"),
+    )
+    if C.data_fingerprint(store) == old_fp and all(os.path.exists(p) for p in assets):
+        print("[SKIP] Credit: no data change, keeping existing JSON/PDF/PNG", flush=True)
+        return 0
 
     store["updated_at"] = C.now_taipei_iso()
     C.save_json(DATA_PATH, store)

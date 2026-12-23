@@ -317,6 +317,12 @@ def save_json(path: str, obj) -> None:
         json.dump(obj, f, ensure_ascii=False, indent=2)
 
 
+def data_fingerprint(obj: dict) -> str:
+    """排除時間戳欄位後序列化，用於判斷追蹤資料是否真有變動。"""
+    clean = {k: v for k, v in (obj or {}).items() if k not in ("updated_at", "last_checked_at")}
+    return json.dumps(clean, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
 def update_summary(module_key: str, module_payload: dict) -> dict:
     """更新 data/ai_market/latest_summary.json 中指定模組的內容，保留其他模組資料。"""
     doc = load_json(SUMMARY_PATH, default={})

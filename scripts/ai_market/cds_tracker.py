@@ -336,6 +336,7 @@ def generate_pdf(investing_data: dict, news_data: dict) -> None:
 
 def main() -> int:
     store = C.load_json(DATA_PATH, default={"investing": {}, "news": {}})
+    old_fp = C.data_fingerprint(store)
     inv_store = store.setdefault("investing", {})
     news_store = store.setdefault("news", {})
 
@@ -375,6 +376,11 @@ def main() -> int:
         elif not prev_valid:
             news_store[comp] = res
         print(f"  {comp:<12}: bps={news_store[comp].get('value_bps')} src={news_store[comp].get('source')} date={news_store[comp].get('date')}", flush=True)
+
+    assets = (PDF_PATH, os.path.join(C.REPORT_DIR, "cds_p1.png"), os.path.join(C.REPORT_DIR, "cds_p2.png"))
+    if C.data_fingerprint(store) == old_fp and all(os.path.exists(p) for p in assets):
+        print("[SKIP] CDS: no data change, keeping existing JSON/PDF/PNG", flush=True)
+        return 0
 
     store["updated_at"] = C.now_taipei_iso()
     C.save_json(DATA_PATH, store)
