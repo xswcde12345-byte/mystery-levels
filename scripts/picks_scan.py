@@ -215,8 +215,8 @@ def main() -> int:
         caps = json.load(open(capf))
         L.log("picks: cap fetch failed, using cached caps")
     else:
-        L.log("picks: no caps available")
-        return 1
+        print("::warning::picks_scan skipped due to upstream network error: no caps available", flush=True)
+        return 0
 
     rows, idx = load_picks()
     known = set(idx["d"])

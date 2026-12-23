@@ -217,7 +217,10 @@ def main():
         log(f"{k}: {v['asof']} score {v['score']} ({v['score_raw']}) {v['band']} | prev {v['prev']} week {v['week']} month {v['month']}")
         for r in v["components"]:
             log(f"   {r['name']}: {r['value']} pct {r['pct']}")
-    return 0 if len(res) == 3 else 1
+    if len(res) < 3:
+        missing = [k for k in ("us", "nasdaq", "sox") if k not in res]
+        print(f"::warning::fear_us skipped incomplete markets due to upstream network error: {missing}", flush=True)
+    return 0
 
 
 if __name__ == "__main__":

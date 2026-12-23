@@ -159,6 +159,16 @@ def warmup() -> None:
     _warmed = True
 
 
+class UpstreamUnavailableError(RuntimeError):
+    """官方行情來源（TWSE / TPEx / TAIFEX）暫時無法連線或無回應。"""
+
+
+def warn_upstream(err: object) -> int:
+    msg = f"compute_all skipped due to upstream network error: {err}"
+    print(f"::warning::{msg}", flush=True)
+    return 0
+
+
 def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, referer: str | None = None) -> bytes:
     last = None
     for i in range(tries):
@@ -177,7 +187,7 @@ def http_get(url: str, tries: int = 3, timeout: int = 90, sleep: bool = True, re
             last = e
             log(f"  retry {i+1}/{tries} GET {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise RuntimeError(f"GET failed {url}: {last}")
+    raise UpstreamUnavailableError(f"GET failed {url}: {last}")
 
 
 def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: str | None = None) -> bytes:
@@ -201,7 +211,7 @@ def http_post(url: str, data: dict, tries: int = 3, timeout: int = 90, referer: 
             last = e
             log(f"  retry {i+1}/{tries} POST {url[:90]}… ({e})")
             time.sleep(SLEEP_SEC * (i + 1))
-    raise RuntimeError(f"POST failed {url}: {last}")
+    raise UpstreamUnavailableError(f"POST failed {url}: {last}")
 
 
 # ---------------- parsers / fetchers ----------------
@@ -336,7 +346,7 @@ def _fetch_twse_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None  # holiday / not published
     if last_err and body is None:
-        raise RuntimeError(f"TWSE unreachable for {iso(d)}: {last_err}")
+        raise UpstreamUnavailableError(f"TWSE unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -560,7 +570,7 @@ def _fetch_tpex_day(d: date, use_cache: bool = True) -> list[dict] | None:
     if date_mismatch:
         return None
     if last_err:
-        raise RuntimeError(f"TPEX unreachable for {iso(d)}: {last_err}")
+        raise UpstreamUnavailableError(f"TPEX unreachable for {iso(d)}: {last_err}")
     return None
 
 
@@ -1046,8 +1056,8 @@ def resolve_asof(explicit: date | None, use_cache: bool = True) -> date | None:
         if rows:
             return d
     if last_err:
-        raise SystemExit(f"無法判斷最近交易日（官方行情連線失敗：{last_err}）")
-    raise SystemExit("無法判斷最近交易日（連續無資料）")
+        raise UpstreamUnavailableError(f"無法判斷最近交易日（官方行情連線失敗：{last_err}）")
+    raise UpstreamUnavailableError("無法判斷最近交易日（連續無資料）")
 
 
 def load_or_fetch_market_days(start: date, end: date, use_cache: bool = True) -> tuple[dict, dict, list[date]]:
@@ -1476,30 +1486,33 @@ def main(argv=None) -> int:
     explicit = None
     if args.date:
         explicit = datetime.strptime(args.date, "%Y-%m-%d").date()
-    asof = resolve_asof(explicit, use_cache=use_cache)
-    if asof is None:
-        log(f"no official session data for {iso(explicit)} (holiday or not yet published); no-op")
-        return 0
-    log(f"as-of {iso(asof)}")
+    try:
+        asof = resolve_asof(explicit, use_cache=use_cache)
+        if asof is None:
+            log(f"no official session data for {iso(explicit)} (holiday or not yet published); no-op")
+            return 0
+        log(f"as-of {iso(asof)}")
 
-    start = window_start(asof)
-    log(f"loading market days {iso(start)} → {iso(asof)} (ISO week Mon {iso(week_monday(asof))}, month start {iso(month_start(asof))})")
-    if not use_cache:
-        for d in daterange(start, asof):
-            for cand in (
-                CACHE_TWSE / f"{iso(d)}.json",
-                CACHE_TWSE / f"{iso(d)}.csv",
-                CACHE_TPEX / f"{iso(d)}.json",
-            ):
-                if cand.exists():
-                    cand.unlink()
-        for y, m in {(start.year, start.month), (asof.year, asof.month)}:
-            for folder, ext in ((CACHE_TAIEX, ".json"), (CACHE_TX, ".csv"), (CACHE_OTC, ".json")):
-                cand = folder / f"{y:04d}-{m:02d}{ext}"
-                if cand.exists():
-                    cand.unlink()
+        start = window_start(asof)
+        log(f"loading market days {iso(start)} → {iso(asof)} (ISO week Mon {iso(week_monday(asof))}, month start {iso(month_start(asof))})")
+        if not use_cache:
+            for d in daterange(start, asof):
+                for cand in (
+                    CACHE_TWSE / f"{iso(d)}.json",
+                    CACHE_TWSE / f"{iso(d)}.csv",
+                    CACHE_TPEX / f"{iso(d)}.json",
+                ):
+                    if cand.exists():
+                        cand.unlink()
+            for y, m in {(start.year, start.month), (asof.year, asof.month)}:
+                for folder, ext in ((CACHE_TAIEX, ".json"), (CACHE_TX, ".csv"), (CACHE_OTC, ".json")):
+                    cand = folder / f"{y:04d}-{m:02d}{ext}"
+                    if cand.exists():
+                        cand.unlink()
 
-    res = compute_asof(asof, use_cache=use_cache)
+        res = compute_asof(asof, use_cache=use_cache)
+    except UpstreamUnavailableError as e:
+        return warn_upstream(e)
     if res is None:
         return 0
     stocks, indices = res
