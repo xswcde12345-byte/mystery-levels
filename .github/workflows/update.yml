@@ -18,6 +18,11 @@ on:
     - cron: "37 0 * * 0,1"           # 台北 週日、週一 08:37（補齊每天）
     - cron: "17 1,2,4 * * *"         # 台北每天 09:17, 10:17, 12:17（備援）
   workflow_dispatch:
+    inputs:
+      force:
+        description: "強制重跑全部模組（預設 false 僅依 should_run 補跑尚未更新至最新收盤日的項目）"
+        required: false
+        default: "false"
   push:
     branches: [main]
 
@@ -44,7 +49,7 @@ jobs:
       - name: Gate (skip if today's data is already final)
         id: gate
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] || { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.force }}" != "true" ]; }; then
             python3 scripts/should_run.py
           else
             echo "run=${{ github.event_name != 'push' }}" >> "$GITHUB_OUTPUT"
@@ -109,7 +114,7 @@ jobs:
 
       - name: Compute US indices (標普500 / 納指 / 費半)
         if: steps.gate.outputs.run_us == 'true'
-        timeout-minutes: 5
+        timeout-minutes: 8
         continue-on-error: true
         run: python3 scripts/compute_us.py
 

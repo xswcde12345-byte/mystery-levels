@@ -278,6 +278,46 @@ def _pct(a: float, b: float) -> float:
     return round((a / b - 1) * 100, 2)
 
 
+def _yahoo_1d_us_etf_bar(sym: str) -> tuple[dt.date, float, float] | None:
+    """Yahoo Finance 長區間日線表在美東收盤後數小時內常將最新日 ETF Close 留空；若單日表已出正式收盤價則補齊。"""
+    if "." in sym:
+        return None
+    try:
+        import requests
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import us_calendar as uc  # noqa: E402
+
+        done = uc.last_completed_session()
+        r = requests.get(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1d&interval=1d&events=div%7Csplit",
+            headers=UA,
+            timeout=(10, 20),
+        )
+        r.raise_for_status()
+        res = r.json()["chart"]["result"][0]
+        rm_ts = res.get("meta", {}).get("regularMarketTime") or 0
+        rm_dt = dt.datetime.fromtimestamp(rm_ts, tz=uc.NY) if rm_ts else None
+        ts_list = res.get("timestamp") or []
+        cl_list = res["indicators"]["quote"][0].get("close") or []
+        adj_list = ((res["indicators"].get("adjclose") or [{}])[0].get("adjclose")) or cl_list
+        for idx, ts in enumerate(ts_list):
+            d1 = dt.datetime.fromtimestamp(ts, tz=uc.NY).date()
+            c1 = cl_list[idx] if idx < len(cl_list) else None
+            a1 = adj_list[idx] if idx < len(adj_list) and adj_list[idx] is not None else c1
+            if (
+                c1 is not None
+                and float(c1) > 0
+                and d1 <= done
+                and rm_dt is not None
+                and rm_dt.date() == d1
+                and (rm_dt.hour, rm_dt.minute) >= (13, 0)
+            ):
+                return d1, float(c1), float(a1)
+    except Exception as e:  # noqa: BLE001
+        warn(f"Yahoo 1d tail check for {sym} failed: {e}")
+    return None
+
+
 def fetch_etf(symbols: list[str]) -> dict:
     import yfinance as yf
 
@@ -299,6 +339,10 @@ def fetch_etf(symbols: list[str]) -> dict:
                 adj = {ts.date(): float(a) for ts, a in df["Adj Close"].items() if a == a and a > 0}
             else:
                 adj = {}
+            tail = _yahoo_1d_us_etf_bar(sym)
+            if tail and tail[0] > pts[-1][0]:
+                pts.append((tail[0], tail[1]))
+                adj[tail[0]] = tail[2]
             tr = [(d, adj.get(d, c)) for d, c in pts]
             ld, lc = pts[-1]
             m = ld.month - 1 or 12
@@ -713,6 +757,9 @@ def fetch_bt_inputs() -> dict:
             return df
         df = retry(go, tries=3, wait=3)
         ser = [(ts.date().isoformat(), float(c)) for ts, c in df["Close"].items() if c == c and c > 0]
+        tail = _yahoo_1d_us_etf_bar(sym)
+        if tail and ser and tail[0].isoformat() > ser[-1][0]:
+            ser.append((tail[0].isoformat(), tail[2]))
         if len(ser) < 700:
             raise ValueError(f"{sym}: only {len(ser)} closes")
         px[sym] = dict(ser)

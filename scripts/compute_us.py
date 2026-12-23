@@ -28,30 +28,37 @@ KEEP = 260
 UA = ca.UA
 
 SYMS = [
-    {"symbol": "SPX", "name": "標準普爾500指數", "short": "標普500", "nasdaq": "SPX", "yahoo": "%5EGSPC",
+    {"symbol": "SPX", "name": "標準普爾500指數", "short": "標普500", "nasdaq": None, "cboe": "_SPX", "yahoo": "%5EGSPC",
      "aliases": ["標普500", "標普", "標準普爾", "S&P500", "S&P 500", "SPX", "GSPC", "SP500", "美股"]},
-    {"symbol": "IXIC", "name": "那斯達克綜合指數", "short": "納指", "nasdaq": "COMP", "yahoo": "%5EIXIC",
+    {"symbol": "IXIC", "name": "那斯達克綜合指數", "short": "納指", "nasdaq": "COMP", "cboe": None, "yahoo": "%5EIXIC",
      "aliases": ["納指", "那斯達克", "那指", "NASDAQ", "IXIC", "COMP", "美股"]},
-    {"symbol": "SOX", "name": "費城半導體指數", "short": "費半", "nasdaq": "SOX", "yahoo": "%5ESOX",
+    {"symbol": "SOX", "name": "費城半導體指數", "short": "費半", "nasdaq": "SOX", "cboe": None, "yahoo": "%5ESOX",
      "aliases": ["費半", "費城半導體", "半導體", "SOX", "PHLX", "美股"]},
 ]
 
+_NASDAQ_UNREACHABLE = False
+UpstreamError = getattr(ca, "UpstreamError", None) or type("UpstreamError", (RuntimeError,), {})
 
-def get_json(url: str, timeout: int = 40) -> dict:
-    req = urllib.request.Request(url, headers={
+
+def get_json(url: str, timeout: int = 20, tries: int = 2, extra_headers: dict | None = None) -> dict:
+    headers = {
         "User-Agent": UA, "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-US,en;q=0.9", "Origin": "https://www.nasdaq.com",
-        "Referer": "https://www.nasdaq.com/"})
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(url, headers=headers)
     last = None
-    for i in range(3):
+    for i in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.loads(r.read().decode("utf-8"))
         except Exception as e:
             last = e
-            ca.log(f"  retry {i+1}/3 {url[:80]} ({e})")
-            import time; time.sleep(3 * (i + 1))
-    raise ca.UpstreamError(f"GET failed {url}: {last}")
+            ca.log(f"  retry {i+1}/{tries} {url[:80]} ({e})")
+            if i + 1 < tries:
+                import time; time.sleep(2 * (i + 1))
+    raise UpstreamError(f"GET failed {url}: {last}")
 
 
 def fnum(s):
@@ -61,9 +68,19 @@ def fnum(s):
 
 
 def fetch_nasdaq(code: str, start: date, end: date) -> list[dict]:
+    global _NASDAQ_UNREACHABLE
+    if _NASDAQ_UNREACHABLE:
+        raise RuntimeError("Nasdaq API skipped after earlier timeout")
     url = (f"https://api.nasdaq.com/api/quote/{code}/historical?assetclass=index"
            f"&fromdate={start.isoformat()}&todate={end.isoformat()}&limit=9999")
-    j = get_json(url)
+    try:
+        j = get_json(url, timeout=8, tries=1, extra_headers={
+            "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/",
+        })
+    except Exception as e:
+        if "timed out" in str(e).lower() or isinstance(e, TimeoutError):
+            _NASDAQ_UNREACHABLE = True
+        raise
     rows = (((j.get("data") or {}).get("tradesTable") or {}).get("rows")) or []
     if not rows:
         status = j.get("status") or {}
@@ -79,18 +96,33 @@ def fetch_nasdaq(code: str, start: date, end: date) -> list[dict]:
     return sorted(out, key=lambda x: x["date"])
 
 
-def fetch_yahoo(code: str) -> list[dict]:
+def fetch_cboe(code: str, start: date, end: date) -> list[dict]:
+    url = f"https://cdn.cboe.com/api/global/delayed_quotes/charts/historical/{code}.json"
+    j = get_json(url, timeout=15, tries=2, extra_headers={
+        "Origin": "https://www.cboe.com", "Referer": "https://www.cboe.com/",
+    })
+    rows = j.get("data") or []
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError(f"CBOE {code}: no historical rows")
     out = []
-    for host in ("query1", "query2"):
+    for r in rows:
         try:
-            j = get_json(f"https://{host}.finance.yahoo.com/v8/finance/chart/{code}?range=2y&interval=1d")
-            res = j["chart"]["result"][0]
-            break
-        except Exception as e:
-            ca.log(f"  yahoo {host} failed: {e}")
-            res = None
-    if not res:
-        return out
+            d = date.fromisoformat(str(r.get("date") or "")[:10])
+        except ValueError:
+            continue
+        if d < start or d > end:
+            continue
+        o, h, l, c = fnum(r.get("open")), fnum(r.get("high")), fnum(r.get("low")), fnum(r.get("close"))
+        if h is None or l is None or c is None or c <= 0:
+            continue
+        vol = fnum(r.get("volume"))
+        out.append({"date": d, "open": round(o if o else c, 2), "high": round(h, 2), "low": round(l, 2),
+                    "close": round(c, 2), "volume": vol if (vol and vol > 0) else None})
+    return sorted(out, key=lambda x: x["date"])
+
+
+def _parse_yahoo_chart(res: dict) -> list[dict]:
+    out = []
     off = res["meta"].get("gmtoffset", -18000)
     q = res["indicators"]["quote"][0]
     for i, ts in enumerate(res.get("timestamp") or []):
@@ -104,28 +136,77 @@ def fetch_yahoo(code: str) -> list[dict]:
     return out
 
 
+def fetch_yahoo(code: str, done: date | None = None) -> list[dict]:
+    res = None
+    used_host = "query1"
+    for host in ("query1", "query2"):
+        try:
+            j = get_json(f"https://{host}.finance.yahoo.com/v8/finance/chart/{code}?range=2y&interval=1d")
+            res = j["chart"]["result"][0]
+            used_host = host
+            break
+        except Exception as e:
+            ca.log(f"  yahoo {host} failed: {e}")
+            res = None
+    if not res:
+        return []
+    out = _parse_yahoo_chart(res)
+    if done is not None and (not out or out[-1]["date"] < done):
+        try:
+            j1 = get_json(f"https://{used_host}.finance.yahoo.com/v8/finance/chart/{code}?range=1d&interval=1d", timeout=15, tries=1)
+            r1 = j1["chart"]["result"][0]
+            rm_ts = r1.get("meta", {}).get("regularMarketTime") or 0
+            rm_dt = datetime.fromtimestamp(rm_ts, uc.NY) if rm_ts else None
+            have = {b["date"] for b in out}
+            for b1 in _parse_yahoo_chart(r1):
+                if (
+                    b1["date"] <= done
+                    and b1["date"] not in have
+                    and rm_dt is not None
+                    and rm_dt.date() == b1["date"]
+                    and (rm_dt.hour, rm_dt.minute) >= (13, 0)
+                ):
+                    out.append(b1)
+            out.sort(key=lambda x: x["date"])
+        except Exception as e:
+            ca.log(f"  yahoo 1d tail check failed for {code}: {e}")
+    return out
+
+
 def load(sym: dict, done: date) -> tuple[list[dict], str]:
     start = done - timedelta(days=420)
     bars, src = [], ""
-    try:
-        bars = fetch_nasdaq(sym["nasdaq"], start, done)
-        src = "Nasdaq"
-    except Exception as e:
-        ca.log(f"{sym['symbol']}: Nasdaq API failed ({e}); trying Yahoo")
+    if sym.get("nasdaq"):
+        try:
+            bars = fetch_nasdaq(sym["nasdaq"], start, done)
+            src = "Nasdaq"
+        except Exception as e:
+            ca.log(f"{sym['symbol']}: Nasdaq API failed ({e}); trying fallback")
+    if (not bars or bars[-1]["date"] < done) and sym.get("cboe"):
+        try:
+            cb = fetch_cboe(sym["cboe"], start, done)
+            cmap = {b["date"]: b for b in cb}
+            have = {b["date"] for b in bars}
+            extra = [b for d, b in sorted(cmap.items()) if d not in have and d >= start]
+            if extra:
+                bars = sorted(bars + extra, key=lambda x: x["date"])
+                src = (src + "+CBOE") if src else "CBOE"
+        except Exception as e:
+            ca.log(f"{sym['symbol']}: CBOE historical failed ({e}); trying Yahoo")
     yb = []
     if not bars or bars[-1]["date"] < done:
-        yb = fetch_yahoo(sym["yahoo"])
+        yb = fetch_yahoo(sym["yahoo"], done=done)
         ymap = {b["date"]: b for b in yb}
         have = {b["date"] for b in bars}
         extra = [b for d, b in sorted(ymap.items()) if d not in have and d >= start]
         if extra:
             bars = sorted(bars + extra, key=lambda x: x["date"])
             src = (src + "+Yahoo") if src else "Yahoo"
-    # volume (Nasdaq API omits index volume): take Yahoo's when it has one
+    # volume (Nasdaq / CBOE index API omits index volume): take Yahoo's when it has one
     if sym["symbol"] in ("SPX", "IXIC"):
         if not yb:
             try:
-                yb = fetch_yahoo(sym["yahoo"])
+                yb = fetch_yahoo(sym["yahoo"], done=done)
             except Exception:
                 yb = []
         vmap = {b["date"]: b["volume"] for b in yb if b.get("volume")}
@@ -206,5 +287,8 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except ca.UpstreamError as e:
-        raise SystemExit(ca.warn_upstream(e))
+    except UpstreamError as e:
+        if hasattr(ca, "warn_upstream"):
+            raise SystemExit(ca.warn_upstream(e))
+        print(f"::warning::compute_us upstream error (keeping existing data): {e}", flush=True)
+        raise SystemExit(0)

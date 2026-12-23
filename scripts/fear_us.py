@@ -45,7 +45,7 @@ def http(url, timeout=60, tries=3):
     return None
 
 
-def yahoo(sym, adj=False):
+def yahoo(sym, adj=False, want=None):
     q = "period1=0&period2=%d" % (time.time() + 86400)
     for host in ("query1", "query2"):
         out = {}
@@ -58,6 +58,29 @@ def yahoo(sym, adj=False):
         for ts, c in zip(j["timestamp"], cl):
             if c is not None:
                 out[dt.datetime.fromtimestamp(ts, tz=uc.NY).date().isoformat()] = float(c)
+        if out and want and want not in out:
+            t1 = http(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?range=1d&interval=1d&events=div%7Csplit", timeout=20, tries=2)
+            try:
+                j1 = json.loads(t1)["chart"]["result"][0]
+                rm_ts = j1.get("meta", {}).get("regularMarketTime") or 0
+                rm_dt = dt.datetime.fromtimestamp(rm_ts, tz=uc.NY) if rm_ts else None
+                cl1 = (
+                    ((j1["indicators"].get("adjclose") or [{}])[0].get("adjclose"))
+                    if adj else None
+                ) or j1["indicators"]["quote"][0]["close"]
+                for ts1, c1 in zip(j1.get("timestamp") or [], cl1 or []):
+                    d1 = dt.datetime.fromtimestamp(ts1, tz=uc.NY).date().isoformat()
+                    if (
+                        c1 is not None
+                        and d1 <= want
+                        and d1 not in out
+                        and rm_dt is not None
+                        and rm_dt.date().isoformat() == d1
+                        and (rm_dt.hour, rm_dt.minute) >= (13, 0)
+                    ):
+                        out[d1] = float(c1)
+            except Exception:
+                pass
         if out:
             return out
     return {}
@@ -148,10 +171,10 @@ def align(dates, series, ffill=False):
 def main():
     done = uc.last_completed_session().isoformat()
     log(f"last completed US session: {done}")
-    spy, sox, ixic, qqq = yahoo("SPY", adj=True), yahoo("%5ESOX"), yahoo("%5EIXIC"), yahoo("QQQ", adj=True)
-    vix = {**yahoo("%5EVIX"), **cboe("VIX")}
-    v3 = {**yahoo("%5EVIX3M"), **cboe("VIX3M")}
-    vxn = {**yahoo("%5EVXN"), **cboe("VXN")}
+    spy, sox, ixic, qqq = yahoo("SPY", adj=True, want=done), yahoo("%5ESOX", want=done), yahoo("%5EIXIC", want=done), yahoo("QQQ", adj=True, want=done)
+    vix = {**yahoo("%5EVIX", want=done), **cboe("VIX")}
+    v3 = {**yahoo("%5EVIX3M", want=done), **cboe("VIX3M")}
+    vxn = {**yahoo("%5EVXN", want=done), **cboe("VXN")}
     fs = fsi()
     res = {}
     # ---------- 美股標普500

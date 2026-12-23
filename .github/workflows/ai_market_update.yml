@@ -1,12 +1,12 @@
 name: AI market update
 
-# AI 市場追蹤自動排程（UTC = 台北 − 8 小時）：
-# - 平日台北 10:00（UTC 02:00）：更新模組 1（CDS）、2（公司債信用利差）、3（GPU 租賃價格）
-# - 每週一台北 09:00（UTC 01:00）：條件檢查模組 4（美銀 BRI，7 日無新報導不覆蓋舊 PDF）
+# AI 市場追蹤自動排程（UTC = 台北 − 8 小時，刻意避開整點 :00 降低 GitHub 排程排隊延遲）：
+# - 平日台北 10:23（UTC 02:23）：更新模組 1（CDS）、2（公司債信用利差）、3（GPU 租賃價格）
+# - 每週一台北 09:23（UTC 01:23）：條件檢查模組 4（美銀 BRI，7 日無新報導不覆蓋舊 PDF）
 on:
   schedule:
-    - cron: "0 2 * * 1-5"
-    - cron: "0 1 * * 1"
+    - cron: "23 2 * * 1-5"
+    - cron: "23 1 * * 1"
   workflow_dispatch:
     inputs:
       module:
@@ -60,7 +60,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "target=${{ github.event.inputs.module || 'all' }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 1 * * 1" ]; then
+          elif [ "${{ github.event.schedule }}" = "23 1 * * 1" ]; then
             echo "target=bri" >> "$GITHUB_OUTPUT"
           else
             echo "target=daily" >> "$GITHUB_OUTPUT"
