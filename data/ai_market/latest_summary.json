@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T17:01:31+08:00",
+  "updated_at": "2026-12-25T02:48:47+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
-      "asof": "2026-12-21",
-      "updated_at": "2026-12-24T17:00:57+08:00",
+      "asof": "2026-12-22",
+      "updated_at": "2026-12-25T02:48:19+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "charts": [
         {
@@ -17,7 +17,7 @@
         }
       ],
       "highlights": [
-        "Investing.com 6 檔穩定標的最新高點為 Oracle 355.5 bps、SpaceX 280.2 bps，最低為 Microsoft 43.4 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
+        "Investing.com 6 檔穩定標的最新高點為 Oracle 357.0 bps、SpaceX 280.3 bps，最低為 Microsoft 43.6 bps，反映市場對高資本支出與資產負債表槓桿的定價分化。",
         "主流媒體揭露 CoreWeave 5Y CDS 約 1000 bps（與 Investing.com 不同口徑，僅觀察方向）",
         "已嚴格排除凍結的 GOOG5YUSAX 與空白的 AVGE5YUSAX，Super Micro 等無公開 CDS 報價者一律標註「查無」。"
       ],
@@ -47,22 +47,22 @@
         {
           "company": "Oracle",
           "ticker": "ORCL",
-          "latest_bps": 355.5,
-          "date": "2026-12-21",
-          "chg_1w_pct": -4.82,
-          "chg_1m_pct": 8.22,
-          "chg_3m_pct": 65.35,
+          "latest_bps": 357.0,
+          "date": "2026-12-22",
+          "chg_1w_pct": -3.25,
+          "chg_1m_pct": 8.68,
+          "chg_3m_pct": 57.96,
           "source": "Investing.com (ORCL5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"
         },
         {
           "company": "SpaceX",
           "ticker": "SPCX",
-          "latest_bps": 280.2,
-          "date": "2026-12-21",
-          "chg_1w_pct": -4.72,
-          "chg_1m_pct": 0.46,
-          "chg_3m_pct": 75.55,
+          "latest_bps": 280.3,
+          "date": "2026-12-22",
+          "chg_1w_pct": -4.73,
+          "chg_1m_pct": 0.48,
+          "chg_3m_pct": 75.59,
           "source": "Investing.com (SPEE5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"
         },
@@ -80,11 +80,11 @@
         {
           "company": "AMD",
           "ticker": "AMD",
-          "latest_bps": 137.0,
-          "date": "2026-12-21",
-          "chg_1w_pct": -5.42,
-          "chg_1m_pct": -4.4,
-          "chg_3m_pct": 56.05,
+          "latest_bps": 138.3,
+          "date": "2026-12-22",
+          "chg_1w_pct": -4.08,
+          "chg_1m_pct": -3.5,
+          "chg_3m_pct": 54.41,
           "source": "Investing.com (AMD5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"
         },
@@ -140,21 +140,21 @@
           "company": "Amazon",
           "ticker": "AMZN",
           "latest_bps": 86.5,
-          "date": "2026-12-21",
-          "chg_1w_pct": -4.77,
-          "chg_1m_pct": -13.76,
-          "chg_3m_pct": 26.2,
+          "date": "2026-12-22",
+          "chg_1w_pct": -4.23,
+          "chg_1m_pct": -13.75,
+          "chg_3m_pct": 17.69,
           "source": "Investing.com (AMZN5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"
         },
         {
           "company": "Microsoft",
           "ticker": "MSFT",
-          "latest_bps": 43.4,
-          "date": "2026-12-21",
-          "chg_1w_pct": -8.55,
-          "chg_1m_pct": -16.99,
-          "chg_3m_pct": -11.36,
+          "latest_bps": 43.6,
+          "date": "2026-12-22",
+          "chg_1w_pct": -6.93,
+          "chg_1m_pct": -16.45,
+          "chg_3m_pct": -13.01,
           "source": "Investing.com (MSFT5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"
         },
