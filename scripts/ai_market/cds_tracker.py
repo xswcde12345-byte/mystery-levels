@@ -45,11 +45,11 @@ INVESTING_STABLE = [
 
 # Investing.com 多組瀏覽器 TLS 指紋與區域網域輪替（降低單一指紋／節點吃 403 機率）
 INVESTING_PROFILES = [
-    ("chrome",     "www", "en-US,en;q=0.9"),
     ("safari17_0", "uk",  "en-GB,en;q=0.9"),
+    ("chrome",     "www", "en-US,en;q=0.9"),
+    ("safari",     "in",  "en-IN,en;q=0.9"),
     ("chrome124",  "ca",  "en-CA,en;q=0.9"),
     ("edge101",    "au",  "en-AU,en;q=0.9"),
-    ("safari",     "in",  "en-IN,en;q=0.9"),
 ]
 DTCC_SEC_URL = "https://pddata.dtcc.com/ppd/api/report/cumulative/sec/SEC_CUMULATIVE_CREDITS_{date_us}.zip"
 DTCC_DASHBOARD_URL = "https://pddata.dtcc.com/ppd/secdashboard"
@@ -592,7 +592,40 @@ def main() -> int:
             failed_metas.append(meta)
 
     if failed_metas:
-        print(f"=== [CDS] {len(failed_metas)} issuer(s) blocked on Investing.com; querying DTCC SEC SDR fallback ===", flush=True)
+        print(f"=== [CDS] Cooling down 12s before retry pass for {len(failed_metas)} blocked issuer(s) ===", flush=True)
+        time.sleep(12)
+        still_failed: list[dict] = []
+        for idx, meta in enumerate(failed_metas):
+            comp = meta["company"]
+            prev_entry = inv_store.get(comp) or {}
+            old_ser = prev_entry.get("series") or {}
+            if idx > 0:
+                time.sleep(random.uniform(1.0, 2.0))
+            try:
+                new_ser, via = fetch_investing_series(meta["pair_id"], meta["slug"])
+                old_last = max(old_ser.keys()) if old_ser else ""
+                new_last = max(new_ser.keys()) if new_ser else ""
+                merged = {**old_ser, **new_ser}
+                keep_prev_src = bool(old_last and new_last < old_last and prev_entry.get("latest_source"))
+                inv_store[comp] = {
+                    "ticker": meta["ticker"],
+                    "symbol": meta["symbol"],
+                    "pair_id": meta["pair_id"],
+                    "url": meta["url"],
+                    "series": dict(sorted(merged.items())),
+                    "latest_source": prev_entry["latest_source"] if keep_prev_src else f"Investing.com ({meta['symbol']})",
+                    "latest_url": prev_entry.get("latest_url", meta["url"]) if keep_prev_src else meta["url"],
+                }
+                last_d = sorted(merged.keys())[-1] if merged else None
+                last_v = merged[last_d] if last_d else None
+                print(f"  {comp:<10} [retry OK] ({meta['symbol']}): {len(merged)} pts, latest={last_v} bps ({last_d}) via {via}", flush=True)
+            except Exception as e:
+                print(f"  [warn] {comp} (retry): {e}", flush=True)
+                still_failed.append(meta)
+        failed_metas = still_failed
+
+    if failed_metas:
+        print(f"=== [CDS] {len(failed_metas)} issuer(s) still blocked on Investing.com; querying DTCC SEC SDR fallback ===", flush=True)
         try:
             dtcc_map = fetch_dtcc_sec_5y_cds(lookback_calendar_days=10)
         except Exception as e:
