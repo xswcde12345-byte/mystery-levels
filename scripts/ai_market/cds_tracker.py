@@ -7,16 +7,23 @@
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import html
+import io
 import json
 import os
+import random
 import re
+import statistics
 import sys
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+import zipfile
 from email.utils import parsedate_to_datetime
 
+from bs4 import BeautifulSoup
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
@@ -28,13 +35,25 @@ DATA_PATH = os.path.join(C.DATA_DIR, "cds_history.json")
 PDF_PATH = os.path.join(C.REPORT_DIR, "cds_report.pdf")
 
 INVESTING_STABLE = [
-    {"company": "Oracle",    "ticker": "ORCL", "symbol": "ORCL5YUSAX", "pair_id": 1253236, "url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"},
-    {"company": "SpaceX",    "ticker": "SPCX", "symbol": "SPEE5YUSAX", "pair_id": 1253237, "url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"},
-    {"company": "AMD",       "ticker": "AMD",  "symbol": "AMD5YUSAX",  "pair_id": 1253243, "url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"},
-    {"company": "Intel",     "ticker": "INTC", "symbol": "INTC5YUSAX", "pair_id": 1253316, "url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"},
-    {"company": "Amazon",    "ticker": "AMZN", "symbol": "AMZN5YUSAX", "pair_id": 1253239, "url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"},
-    {"company": "Microsoft", "ticker": "MSFT", "symbol": "MSFT5YUSAX", "pair_id": 1253308, "url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"},
+    {"company": "Oracle",    "ticker": "ORCL", "symbol": "ORCL5YUSAX", "pair_id": 1253236, "slug": "oracle-corporation-cds-5-year-usd", "url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd", "dtcc_keywords": ("ORACLE CORPORATION",)},
+    {"company": "SpaceX",    "ticker": "SPCX", "symbol": "SPEE5YUSAX", "pair_id": 1253237, "slug": "spcx-cds-5-year-usd",               "url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd",               "dtcc_keywords": ("SPACE EXPLORATION", "SPACEX")},
+    {"company": "AMD",       "ticker": "AMD",  "symbol": "AMD5YUSAX",  "pair_id": 1253243, "slug": "amd-cds-5-year-usd",                "url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd",                "dtcc_keywords": ("ADVANCED MICRO DEVICES",)},
+    {"company": "Intel",     "ticker": "INTC", "symbol": "INTC5YUSAX", "pair_id": 1253316, "slug": "intel-corp-cds-5-year-usd",         "url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd",         "dtcc_keywords": ("INTEL CORPORATION",)},
+    {"company": "Amazon",    "ticker": "AMZN", "symbol": "AMZN5YUSAX", "pair_id": 1253239, "slug": "amazon.com-inc-cds-5-year-usd",     "url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd",     "dtcc_keywords": ("AMAZON.COM",)},
+    {"company": "Microsoft", "ticker": "MSFT", "symbol": "MSFT5YUSAX", "pair_id": 1253308, "slug": "microsoft-corp-cds-5-year-usd",     "url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd",     "dtcc_keywords": ("MICROSOFT CORPORATION",)},
 ]
+
+# Investing.com 多組瀏覽器 TLS 指紋與區域網域輪替（降低單一指紋／節點吃 403 機率）
+INVESTING_PROFILES = [
+    ("chrome",     "www", "en-US,en;q=0.9"),
+    ("safari17_0", "uk",  "en-GB,en;q=0.9"),
+    ("chrome124",  "ca",  "en-CA,en;q=0.9"),
+    ("edge101",    "au",  "en-AU,en;q=0.9"),
+    ("safari",     "in",  "en-IN,en;q=0.9"),
+]
+DTCC_SEC_URL = "https://pddata.dtcc.com/ppd/api/report/cumulative/sec/SEC_CUMULATIVE_CREDITS_{date_us}.zip"
+DTCC_DASHBOARD_URL = "https://pddata.dtcc.com/ppd/secdashboard"
+_PREFERRED_LAYER: str | None = None  # 記住同輪次中成功打通的 Investing 層級，避免後面 5 檔重複撞牆
 
 ALL_12 = [
     ("CoreWeave", "CRWV"),
@@ -99,15 +118,34 @@ def clean_series_spikes(series: dict[str, float]) -> tuple[dict[str, float], int
     return cleaned, removed
 
 
-def fetch_investing_series(pair_id: int, days: int = 190) -> dict[str, float]:
+def _investing_headers(domain: str, slug: str, accept_lang: str, is_json: bool = True) -> dict[str, str]:
+    base = {
+        "Accept-Language": accept_lang,
+        "Referer": f"https://{domain}.investing.com/rates-bonds/{slug}-historical-data",
+        "Origin": f"https://{domain}.investing.com",
+    }
+    if is_json:
+        base["domain-id"] = domain
+        base["Accept"] = "application/json, text/plain, */*"
+    else:
+        base["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+    return base
+
+
+def _fetch_investing_historical_api(pair_id: int, slug: str, days: int, profile: tuple[str, str, str]) -> dict[str, float]:
+    from curl_cffi import requests as creq
+
+    imp, domain, lang = profile
     end_d = C.today_taipei() + dt.timedelta(days=1)
     start_d = end_d - dt.timedelta(days=days)
     url = (
         f"https://api.investing.com/api/financialdata/historical/{pair_id}"
         f"?start-date={start_d:%Y-%m-%d}&end-date={end_d:%Y-%m-%d}&time-frame=Daily&add-missing-rows=false"
     )
-    txt = C.http_get(url, headers={"domain-id": "www", "Accept": "application/json"}, timeout=25)
-    j = json.loads(txt)
+    r = creq.get(url, headers=_investing_headers(domain, slug, lang, is_json=True), impersonate=imp, timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"hist-api HTTP {r.status_code} ({imp}/{domain})")
+    j = r.json()
     out: dict[str, float] = {}
     for row in j.get("data") or []:
         ts = str(row.get("rowDateTimestamp") or "")[:10]
@@ -120,7 +158,185 @@ def fetch_investing_series(pair_id: int, days: int = 190) -> dict[str, float]:
                 out[ts] = round(v, 3)
         except Exception:
             continue
+    if not out:
+        raise RuntimeError(f"hist-api empty data ({imp}/{domain})")
     return dict(sorted(out.items()))
+
+
+def _fetch_investing_chart_api(pair_id: int, slug: str, profile: tuple[str, str, str]) -> dict[str, float]:
+    """備用層 2：Investing.com chart API（不同路由，與歷史 API 小數點後三位完全同口徑）。"""
+    from curl_cffi import requests as creq
+
+    imp, domain, lang = profile
+    url = f"https://api.investing.com/api/financialdata/{pair_id}/historical/chart/?period=P6M&interval=P1D&pointscount=160"
+    r = creq.get(url, headers=_investing_headers(domain, slug, lang, is_json=True), impersonate=imp, timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"chart-api HTTP {r.status_code} ({imp}/{domain})")
+    j = r.json()
+    out: dict[str, float] = {}
+    for pt in j.get("data") or []:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 5:
+            continue
+        try:
+            ts = dt.datetime.fromtimestamp(float(pt[0]) / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d")
+            v = float(pt[4])
+            if v > 0:
+                out[ts] = round(v, 3)
+        except Exception:
+            continue
+    if not out:
+        raise RuntimeError(f"chart-api empty data ({imp}/{domain})")
+    return dict(sorted(out.items()))
+
+
+def _fetch_investing_ssr_html(slug: str, profile: tuple[str, str, str]) -> dict[str, float]:
+    """備用層 3：直接抓取 Investing.com 歷史表格 SSR HTML（不經 api.investing.com）。"""
+    from curl_cffi import requests as creq
+
+    imp, domain, lang = profile
+    # 僅使用英文日期格式之區域網域，確保 "%b %d, %Y" 解析一致
+    html_domain = domain if domain in ("www", "uk", "ca", "au", "in") else "www"
+    url = f"https://{html_domain}.investing.com/rates-bonds/{slug}-historical-data"
+    r = creq.get(url, headers=_investing_headers(html_domain, slug, lang, is_json=False), impersonate=imp, timeout=22)
+    if r.status_code != 200:
+        raise RuntimeError(f"ssr-html HTTP {r.status_code} ({imp}/{html_domain})")
+    soup = BeautifulSoup(r.text, "html.parser")
+    out: dict[str, float] = {}
+    for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) >= 2 and re.match(r"^[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}$", cells[0]):
+            try:
+                ds = dt.datetime.strptime(cells[0], "%b %d, %Y").strftime("%Y-%m-%d")
+                v = round(float(cells[1].replace(",", "")), 3)
+                if v > 0:
+                    out[ds] = v
+            except Exception:
+                continue
+    if not out:
+        raise RuntimeError(f"ssr-html no table rows ({imp}/{html_domain})")
+    return dict(sorted(out.items()))
+
+
+def fetch_investing_series(pair_id: int, slug: str, days: int = 190) -> tuple[dict[str, float], str]:
+    """依序透過 3 層 Investing.com 路徑 + 多組 TLS 指紋／區域網域輪替抓取 5Y CDS 日線。"""
+    global _PREFERRED_LAYER
+    errors: list[str] = []
+
+    def _run_hist():
+        for idx, prof in enumerate(INVESTING_PROFILES[:3]):
+            try:
+                return _fetch_investing_historical_api(pair_id, slug, days, prof), f"hist-api({prof[0]}/{prof[1]})"
+            except Exception as e:
+                errors.append(str(e))
+                time.sleep(0.8 * (idx + 1) + random.uniform(0.1, 0.4))
+        return None
+
+    def _run_chart():
+        for idx, prof in enumerate(INVESTING_PROFILES[1:4]):
+            try:
+                return _fetch_investing_chart_api(pair_id, slug, prof), f"chart-api({prof[0]}/{prof[1]})"
+            except Exception as e:
+                errors.append(str(e))
+                time.sleep(0.7 * (idx + 1) + random.uniform(0.1, 0.3))
+        return None
+
+    def _run_ssr():
+        for idx, prof in enumerate((INVESTING_PROFILES[0], INVESTING_PROFILES[1], INVESTING_PROFILES[2])):
+            try:
+                return _fetch_investing_ssr_html(slug, prof), f"ssr-html({prof[0]}/{prof[1]})"
+            except Exception as e:
+                errors.append(str(e))
+                time.sleep(0.8 * (idx + 1))
+        return None
+
+    layers = [("hist", _run_hist), ("chart", _run_chart), ("ssr", _run_ssr)]
+    if _PREFERRED_LAYER:
+        layers.sort(key=lambda x: 0 if x[0] == _PREFERRED_LAYER else 1)
+
+    for layer_name, fn in layers:
+        res = fn()
+        if res is not None:
+            _PREFERRED_LAYER = layer_name
+            return res
+
+    raise RuntimeError("Investing.com 3 層路徑皆失敗: " + " ; ".join(errors[-4:]))
+
+
+def fetch_dtcc_sec_5y_cds(lookback_calendar_days: int = 10) -> dict[str, dict[str, float]]:
+    """備用層 4（獨立美國官方來源）：DTCC SEC 公開信用衍生品每日累積申報檔（pddata.dtcc.com）。
+    僅擷取明確申報 5Y 標準單一公司 CDS 利差（Spread notation == 3）之真實成交（NEWT/TRAD），
+    同日多筆取中位數；無直接利差欄位者絕不臆測換算。
+    """
+    from curl_cffi import requests as creq
+
+    today = C.today_taipei()
+    # raw_hits[comp][date_str] = {"single": [bps...], "pkg": [bps...]}
+    raw_hits: dict[str, dict[str, dict[str, list[float]]]] = {m["company"]: {} for m in INVESTING_STABLE}
+    downloaded = 0
+
+    for offset in range(0, lookback_calendar_days):
+        d = today - dt.timedelta(days=offset)
+        if d.weekday() >= 5:
+            continue
+        url = DTCC_SEC_URL.format(date_us=d.strftime("%Y_%m_%d"))
+        try:
+            r = creq.get(url, impersonate="chrome", timeout=20)
+        except Exception:
+            continue
+        if r.status_code != 200 or len(r.content) < 500:
+            continue
+        downloaded += 1
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(r.content))
+            txt = zf.read(zf.namelist()[0]).decode("utf-8", "replace")
+        except Exception:
+            continue
+
+        d_iso = d.isoformat()
+        for row in csv.DictReader(io.StringIO(txt)):
+            if row.get("Action type") != "NEWT" or row.get("Event type") != "TRAD":
+                continue
+            if "CDS Corp SN" not in (row.get("UPI FISN") or ""):
+                continue
+            if (row.get("Spread notation-Leg 1") or "").strip() != "3":
+                continue
+            spread_raw = (row.get("Spread-Leg 1") or "").strip()
+            if not spread_raw:
+                continue
+            try:
+                bps = round(float(spread_raw) * 10000.0, 2)
+            except Exception:
+                continue
+            if not (10.0 <= bps <= 5000.0):
+                continue
+
+            exp_s = (row.get("Expiration Date") or "").strip()
+            try:
+                yrs = (dt.date.fromisoformat(exp_s) - d).days / 365.25
+            except Exception:
+                continue
+            if not (4.3 <= yrs <= 5.5):
+                continue
+
+            name_blob = ((row.get("Underlying Asset Name") or "") + " " + (row.get("UPI Underlier Name") or "")).upper()
+            is_pkg = (row.get("Package indicator") or "").strip().upper() == "TRUE"
+            for meta in INVESTING_STABLE:
+                if any(kw in name_blob for kw in meta["dtcc_keywords"]):
+                    bucket = raw_hits[meta["company"]].setdefault(d_iso, {"single": [], "pkg": []})
+                    bucket["pkg" if is_pkg else "single"].append(bps)
+                    break
+
+    out: dict[str, dict[str, float]] = {}
+    for comp, by_day in raw_hits.items():
+        ser: dict[str, float] = {}
+        for d_iso, b in sorted(by_day.items()):
+            vals = b["single"] or b["pkg"]
+            if vals:
+                ser[d_iso] = round(float(statistics.median(vals)), 3)
+        if ser:
+            out[comp] = ser
+    print(f"  [DTCC SEC SDR] scanned {downloaded} daily reports, matched {len(out)}/6 issuers", flush=True)
+    return out
 
 
 def parse_bps_from_text(text: str, lo: float, hi: float) -> float | None:
@@ -345,25 +561,68 @@ def main() -> int:
         if not is_trusted_source((news_store.get(comp) or {}).get("source") or ""):
             news_store.pop(comp, None)
 
-    print("=== [CDS] Fetching 6 stable Investing.com 5Y CDS ===", flush=True)
-    for meta in INVESTING_STABLE:
+    print("=== [CDS] Fetching 6 stable 5Y CDS (Investing.com 3-layer + DTCC SEC SDR fallback) ===", flush=True)
+    failed_metas: list[dict] = []
+    for idx, meta in enumerate(INVESTING_STABLE):
         comp = meta["company"]
-        old_ser = (inv_store.get(comp) or {}).get("series") or {}
+        prev_entry = inv_store.get(comp) or {}
+        old_ser = prev_entry.get("series") or {}
+        if idx > 0:
+            time.sleep(random.uniform(0.4, 0.9))
         try:
-            new_ser = fetch_investing_series(meta["pair_id"])
+            new_ser, via = fetch_investing_series(meta["pair_id"], meta["slug"])
+            old_last = max(old_ser.keys()) if old_ser else ""
+            new_last = max(new_ser.keys()) if new_ser else ""
             merged = {**old_ser, **new_ser}
+            keep_prev_src = bool(old_last and new_last < old_last and prev_entry.get("latest_source"))
             inv_store[comp] = {
                 "ticker": meta["ticker"],
                 "symbol": meta["symbol"],
                 "pair_id": meta["pair_id"],
                 "url": meta["url"],
                 "series": dict(sorted(merged.items())),
+                "latest_source": prev_entry["latest_source"] if keep_prev_src else f"Investing.com ({meta['symbol']})",
+                "latest_url": prev_entry.get("latest_url", meta["url"]) if keep_prev_src else meta["url"],
             }
             last_d = sorted(merged.keys())[-1] if merged else None
             last_v = merged[last_d] if last_d else None
-            print(f"  {comp:<10} ({meta['symbol']}): {len(merged)} pts, latest={last_v} bps ({last_d})", flush=True)
+            print(f"  {comp:<10} ({meta['symbol']}): {len(merged)} pts, latest={last_v} bps ({last_d}) via {via}", flush=True)
         except Exception as e:
             print(f"  [warn] {comp}: {e}", flush=True)
+            failed_metas.append(meta)
+
+    if failed_metas:
+        print(f"=== [CDS] {len(failed_metas)} issuer(s) blocked on Investing.com; querying DTCC SEC SDR fallback ===", flush=True)
+        try:
+            dtcc_map = fetch_dtcc_sec_5y_cds(lookback_calendar_days=10)
+        except Exception as e:
+            print(f"  [warn] DTCC SEC SDR fallback error: {e}", flush=True)
+            dtcc_map = {}
+
+        for meta in failed_metas:
+            comp = meta["company"]
+            prev_entry = inv_store.get(comp) or {}
+            old_ser = prev_entry.get("series") or {}
+            old_last = max(old_ser.keys()) if old_ser else ""
+            dtcc_ser = dtcc_map.get(comp) or {}
+            # 僅補入嚴格新於既有最新日期的成交點（避免覆蓋 Investing.com 歷史日線或造成日期倒退）
+            newer_pts = {d: v for d, v in dtcc_ser.items() if d > old_last}
+            if newer_pts:
+                merged = {**old_ser, **newer_pts}
+                last_d = max(merged.keys())
+                inv_store[comp] = {
+                    "ticker": meta["ticker"],
+                    "symbol": meta["symbol"],
+                    "pair_id": meta["pair_id"],
+                    "url": meta["url"],
+                    "series": dict(sorted(merged.items())),
+                    "latest_source": "DTCC SEC SDR 備援 (5Y實盤)",
+                    "latest_url": DTCC_DASHBOARD_URL,
+                }
+                print(f"  {comp:<10} [DTCC fallback]: +{len(newer_pts)} pt(s), latest={merged[last_d]} bps ({last_d})", flush=True)
+            else:
+                dtcc_latest = max(dtcc_ser.keys()) if dtcc_ser else "無"
+                print(f"  {comp:<10} [DTCC fallback]: no newer date (stored={old_last or '無'}, dtcc={dtcc_latest}); keeping stored series", flush=True)
 
     print("=== [CDS] Checking trusted public news RSS for cross-source quotes ===", flush=True)
     for comp, query, lo, hi in NEWS_TARGETS:
@@ -396,6 +655,9 @@ def main() -> int:
             last_d = sorted(ser.keys())[-1]
             last_v = ser[last_d]
             latest_dates.append(last_d)
+            entry = inv_store[comp]
+            src_label = entry.get("latest_source") or f"Investing.com ({inv_by_comp[comp]['symbol']})"
+            src_url = entry.get("latest_url") or inv_by_comp[comp]["url"]
             table_rows.append({
                 "company": comp,
                 "ticker": ticker,
@@ -404,8 +666,8 @@ def main() -> int:
                 "chg_1w_pct": pct_change_back(ser, 7),
                 "chg_1m_pct": pct_change_back(ser, 30),
                 "chg_3m_pct": pct_change_back(ser, 90),
-                "source": f"Investing.com ({inv_by_comp[comp]['symbol']})",
-                "url": inv_by_comp[comp]["url"],
+                "source": src_label,
+                "url": src_url,
             })
         else:
             nd = news_store.get(comp) or {}
@@ -424,7 +686,7 @@ def main() -> int:
                 "note": nd.get("note") or "查無",
             })
 
-    valid_inv = [r for r in table_rows if r["latest_bps"] is not None and "Investing.com" in r["source"]]
+    valid_inv = [r for r in table_rows if r["latest_bps"] is not None and r["company"] in inv_by_comp]
     valid_inv_sorted = sorted(valid_inv, key=lambda r: r["latest_bps"], reverse=True)
     top_str = "、".join(f"{r['company']} {r['latest_bps']:.1f} bps" for r in valid_inv_sorted[:2])
     low_str = f"{valid_inv_sorted[-1]['company']} {valid_inv_sorted[-1]['latest_bps']:.1f} bps" if valid_inv_sorted else "查無"
