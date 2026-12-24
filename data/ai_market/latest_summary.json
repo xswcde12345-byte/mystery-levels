@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-25T02:48:47+08:00",
+  "updated_at": "2026-12-25T02:51:43+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
       "asof": "2026-12-22",
-      "updated_at": "2026-12-25T02:48:19+08:00",
+      "updated_at": "2026-12-25T02:51:21+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "charts": [
         {
@@ -69,11 +69,11 @@
         {
           "company": "Intel",
           "ticker": "INTC",
-          "latest_bps": 142.1,
-          "date": "2026-12-21",
-          "chg_1w_pct": -1.58,
-          "chg_1m_pct": -5.54,
-          "chg_3m_pct": 80.51,
+          "latest_bps": 142.4,
+          "date": "2026-12-22",
+          "chg_1w_pct": -2.48,
+          "chg_1m_pct": -5.33,
+          "chg_3m_pct": 79.47,
           "source": "Investing.com (INTC5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
         },

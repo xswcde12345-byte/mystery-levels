@@ -580,8 +580,11 @@
         "2026-12-16": 145.582,
         "2026-12-17": 143.801,
         "2026-12-18": 143.104,
-        "2026-12-21": 142.13
-      }
+        "2026-12-21": 142.13,
+        "2026-12-22": 142.448
+      },
+      "latest_source": "Investing.com (INTC5YUSAX)",
+      "latest_url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
     },
     "Amazon": {
       "ticker": "AMZN",
@@ -952,5 +955,5 @@
       "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-25T02:48:19+08:00"
+  "updated_at": "2026-12-25T02:51:21+08:00"
 }
