@@ -251,21 +251,44 @@ def load_json_dict(path: str) -> dict:
         return {}
 
 
+def _hist_lookup(dates: list[str], vals: list, asof_date: str) -> float | None:
+    if not dates or not vals:
+        return None
+    from bisect import bisect_right
+
+    pos = bisect_right(dates, asof_date) - 1
+    while pos >= 0:
+        v = vals[pos]
+        if v is not None:
+            try:
+                vf = float(v)
+                if math.isfinite(vf):
+                    return vf
+            except Exception:
+                pass
+        pos -= 1
+    return None
+
+
 def fetch_exogenous_bundle(skip_remote: bool = False) -> dict:
-    """抓取跨市場外生指標（VIX/VIX3M/VXN/TNX/DXY/TWD/TSM）並讀取倉庫本地恐慌／籌碼／Gamma／利差。"""
+    """抓取跨市場外生指標（VIX/VIX3M/VXN/MOVE/TNX/DXY/TWD/TSM）並讀取倉庫本地恐慌／籌碼／Gamma／利差。"""
     market_series: dict[str, list[dict]] = {}
     if not skip_remote:
         for alias, sym in EXO_TICKERS.items():
-            rows = fetch_ohlcv(sym, period="3mo", min_rows=10)
+            rows = fetch_ohlcv(sym, period="6mo", min_rows=10)
             if rows:
                 market_series[alias] = rows
 
-    # 讀取倉庫既有每日自動更新的本地 JSON（0 額外網路請求）
+    # 讀取倉庫既有每日自動更新的本地 JSON（含歷史序列供零前視偏差回測查詢）
     fear_map: dict[str, float | None] = {}
+    fear_hist: dict[str, tuple[list[str], list]] = {}
     for idx_k, fname in (("TWII", "tw.json"), ("GSPC", "us.json"), ("IXIC", "nasdaq.json"), ("SOX", "sox.json")):
         fj = load_json_dict(os.path.join(ROOT, "data", "fear", fname))
         sc = fj.get("score")
         fear_map[idx_k] = float(sc) if sc is not None else None
+        h = fj.get("hist") if isinstance(fj.get("hist"), dict) else {}
+        if isinstance(h.get("d"), list) and isinstance(h.get("score"), list):
+            fear_hist[idx_k] = (h["d"], h["score"])
 
     taifex_j = load_json_dict(os.path.join(ROOT, "data", "taifex", "chips.json"))
     taifex_latest = taifex_j.get("latest") if isinstance(taifex_j.get("latest"), dict) else {}
@@ -276,14 +299,58 @@ def fetch_exogenous_bundle(skip_remote: bool = False) -> dict:
     yi_j = load_json_dict(os.path.join(ROOT, "data", "yield_inversion.json"))
     yi_latest = yi_j.get("latest") if isinstance(yi_j.get("latest"), dict) else {}
     t10y2y = (yi_latest.get("T10Y2Y") or {}).get("value")
+    yi_hist = (yi_j.get("dates") or [], yi_j.get("t10y2y") or [])
 
     return {
         "series": market_series,
         "fear": fear_map,
+        "fear_hist": fear_hist,
         "taifex": taifex_latest,
         "gamma": gamma_mkts,
         "t10y2y": float(t10y2y) if t10y2y is not None else None,
+        "t10y2y_hist": yi_hist,
     }
+
+
+def slice_exo_asof(exo: dict, asof_date: str) -> dict:
+    """嚴格將所有外生序列與本地資料切片至 <= asof_date，確保歷史回測零前視偏差。"""
+    sub_series = {
+        k: [r for r in rows if r["date"] <= asof_date]
+        for k, rows in (exo.get("series") or {}).items()
+    }
+    sub_fear: dict[str, float | None] = {}
+    for k, (ds, vs) in (exo.get("fear_hist") or {}).items():
+        sub_fear[k] = _hist_lookup(ds, vs, asof_date)
+
+    tfx = exo.get("taifex") or {}
+    sub_tfx = tfx if (tfx.get("date") and tfx.get("date") <= asof_date) else {}
+
+    sub_gamma = {
+        gk: gv for gk, gv in (exo.get("gamma") or {}).items()
+        if isinstance(gv, dict) and gv.get("date") and gv.get("date") <= asof_date
+    }
+
+    yi_d, yi_v = exo.get("t10y2y_hist") or ([], [])
+    sub_t10y2y = _hist_lookup(yi_d, yi_v, asof_date)
+
+    return {
+        "series": sub_series,
+        "fear": sub_fear,
+        "fear_hist": exo.get("fear_hist") or {},
+        "taifex": sub_tfx,
+        "gamma": sub_gamma,
+        "t10y2y": sub_t10y2y,
+        "t10y2y_hist": (yi_d, yi_v),
+    }
+
+
+def slice_fetched_asof(fetched: dict, asof_date: str) -> dict:
+    out = {}
+    for k, (name, sym, cal, unit, rows) in fetched.items():
+        sub = [r for r in rows if r["date"] <= asof_date]
+        if sub:
+            out[k] = (name, sym, cal, unit, sub)
+    return out
 
 
 def _series_last_and_ret5(rows: list[dict] | None) -> tuple[float | None, float | None]:
@@ -523,8 +590,9 @@ def predict_kronos(
     key: str,
     rows: list[dict],
     future_dates: list[dt.date],
+    sample_count: int = SAMPLE_COUNT,
 ) -> list[dict]:
-    """模型 1：Kronos-small 採樣 20 條獨立軌跡（分兩批各 10 條控管 CPU 記憶體），取 P10/P50/P90。"""
+    """模型 1：Kronos-small 採樣獨立軌跡（分批各 10 條控管 CPU 記憶體），取 P10/P50/P90。"""
     import pandas as pd  # type: ignore
     import torch  # type: ignore
 
@@ -543,7 +611,7 @@ def predict_kronos(
     y_ts = pd.Series(pd.to_datetime([d.isoformat() for d in future_dates]))
 
     all_paths = []
-    remaining = SAMPLE_COUNT
+    remaining = max(1, int(sample_count))
     chunk_idx = 0
     while remaining > 0:
         bs = min(SAMPLE_CHUNK, remaining)
@@ -566,7 +634,7 @@ def predict_kronos(
         chunk_idx += 1
 
     last_close = float(win[-1]["close"])
-    paths = np.stack(all_paths, axis=0)  # (20, 5)
+    paths = np.stack(all_paths, axis=0)
     paths = np.clip(paths, last_close * 0.5, last_close * 1.5)
 
     out: list[dict] = []
@@ -576,7 +644,12 @@ def predict_kronos(
     return out
 
 
-def predict_kronos_mock(key: str, rows: list[dict], future_dates: list[dt.date]) -> list[dict]:
+def predict_kronos_mock(
+    key: str,
+    rows: list[dict],
+    future_dates: list[dt.date],
+    sample_count: int = SAMPLE_COUNT,
+) -> list[dict]:
     """僅供本機沙盒無 PyTorch 環境測試管線用，正式流程不使用。"""
     rng = np.random.default_rng(seed_for(key, rows[-1]["date"], salt=99))
     closes = np.array([float(r["close"]) for r in rows[-60:]], dtype=float)
@@ -584,7 +657,7 @@ def predict_kronos_mock(key: str, rows: list[dict], future_dates: list[dt.date])
     mu = float(np.mean(rets))
     sigma = float(np.clip(np.std(rets, ddof=1), 0.005, 0.03))
     last_close = float(closes[-1])
-    shocks = rng.normal(mu, sigma, size=(SAMPLE_COUNT, len(future_dates)))
+    shocks = rng.normal(mu, sigma, size=(max(1, int(sample_count)), len(future_dates)))
     paths = last_close * np.exp(np.cumsum(shocks, axis=1))
     out: list[dict] = []
     for step, fdate in enumerate(future_dates):
@@ -886,11 +959,93 @@ def write_json_atomic(path: str, payload: dict) -> None:
     os.replace(tmp, path)
 
 
+def backfill_walk_forward(
+    key: str,
+    rows: list[dict],
+    cal_mod,
+    exo: dict,
+    fetched: dict,
+    prev_entries: list[dict],
+    prev_state: dict,
+    predictor,
+    use_mock: bool,
+    n_origins: int = 8,
+    backfill_samples: int = 10,
+) -> tuple[list[dict], dict]:
+    """零前視偏差歷史滾動回測暖機（Walk-Forward Backtest）：
+    對最近已完整走完未來 5 日的 n_origins 個交易日（8 日 × 5 步 = 40 筆真實樣本）逐日模擬預測、
+    對答案並更新權重與共形縮放，讓今日正式預測在首日即已完成回測校準。
+    """
+    entries = list(prev_entries)
+    state = dict(prev_state)
+    existing_origins = {r.get("origin_date") for r in entries if isinstance(r, dict)}
+
+    # 最後一個可完整驗證 5 日的起始索引為 len(rows) - 1 - PRED_LEN
+    end_idx = len(rows) - 1 - PRED_LEN
+    start_idx = max(MIN_BARS - 1, end_idx - n_origins + 1)
+    if start_idx > end_idx:
+        return entries, state
+
+    ran = 0
+    t_all = time.time()
+    for idx in range(start_idx, end_idx + 1):
+        origin_date = rows[idx]["date"]
+        if origin_date in existing_origins:
+            continue
+        sub_rows = rows[: idx + 1]
+        last_close = round(float(sub_rows[-1]["close"]), 2)
+        past_close_map = {r["date"]: float(r["close"]) for r in sub_rows}
+        past_entries = [r for r in entries if r.get("origin_date", "") < origin_date]
+        resolved = collect_resolved_samples(past_entries, past_close_map)
+
+        weights = update_ensemble_weights(resolved)
+        ridge_model = fit_ridge_corrector(resolved)
+        scale, _, last_cal_target = update_conformal_scale(resolved, state)
+
+        sub_exo = slice_exo_asof(exo, origin_date)
+        sub_fetched = slice_fetched_asof(fetched, origin_date)
+        features, vol_ctx = build_index_context(key, sub_rows, sub_exo, sub_fetched)
+
+        # 使用實際後續 5 個交易日（只傳時間戳，完全不洩漏價格）
+        f_dates = [dt.date.fromisoformat(rows[idx + s]["date"]) for s in range(1, PRED_LEN + 1)]
+        kronos_fc = (
+            predict_kronos_mock(key, sub_rows, f_dates, sample_count=backfill_samples)
+            if use_mock
+            else predict_kronos(predictor, key, sub_rows, f_dates, sample_count=backfill_samples)
+        )
+        mom_fc = predict_momentum_vol(sub_rows, f_dates, vol_ctx)
+        mr_fc = predict_mean_revert(sub_rows, f_dates, vol_ctx)
+        model_preds = {
+            "kronos": kronos_fc,
+            "momentum_vol": mom_fc,
+            "mean_revert": mr_fc,
+        }
+        ens_raw, final_fc = fuse_and_calibrate(
+            model_preds, weights, ridge_model, features, scale, last_close
+        )
+        entries = upsert_ledger(entries, {
+            "origin_date": origin_date,
+            "last_close": last_close,
+            "features": features,
+            "models": model_preds,
+            "ensemble_raw": ens_raw,
+            "final": final_fc,
+        })
+        state = {"scale": scale, "last_calibrated_target": last_cal_target}
+        existing_origins.add(origin_date)
+        ran += 1
+
+    if ran:
+        log(f"  {key} walk-forward backtest completed: +{ran} origin days ({time.time() - t_all:.1f}s)")
+    return entries, state
+
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="雙層自我進化＋多因子股市未來 5 日預測（台股・納指・標普500・費半）")
+    ap = argparse.ArgumentParser(description="雙層自我進化＋多因子股市未來 5 日預測（台股・納指・標普500・費半・美債10Y・TLT）")
     ap.add_argument("--out", default=DEFAULT_OUT, help="輸出預測 JSON 路徑（預設 data/forecast.json）")
     ap.add_argument("--history", default=DEFAULT_HIST, help="歷史帳本 JSON 路徑（預設 data/forecast_history.json）")
     ap.add_argument("--kronos-dir", default=os.environ.get("KRONOS_DIR", ""), help="shiyu-coder/Kronos 原始碼目錄")
+    ap.add_argument("--backfill-origins", type=int, default=8, help="冷啟動歷史滾動回測天數（預設 8 日 = 40 筆樣本，0 為停用）")
     ap.add_argument("--force", action="store_true", help="忽略既有日期快取，強制重算所有標的")
     ap.add_argument("--mock", action="store_true", help="本機測試模式（不載入 PyTorch/Kronos 與外部外生抓價）")
     args = ap.parse_args(argv)
@@ -913,10 +1068,13 @@ def main(argv: list[str] | None = None) -> int:
         last_date = rows[-1]["date"]
         fetched[key] = (name, symbol, cal_mod, unit, rows)
         hist_entries = (ledger_indices.get(key) or {}).get("entries") or []
-        if args.force or not has_valid_v2_forecast(existing_indices.get(key), last_date, hist_entries):
+        close_map_check = {r["date"]: float(r["close"]) for r in rows}
+        res_cnt = len(collect_resolved_samples([r for r in hist_entries if r.get("origin_date", "") < last_date], close_map_check))
+        need_bf = args.backfill_origins > 0 and res_cnt < RIDGE_MIN_SAMPLES
+        if args.force or need_bf or not has_valid_v2_forecast(existing_indices.get(key), last_date, hist_entries):
             need_infer.append(key)
         else:
-            log(f"  {key} already up to date ({last_date}); skipping inference")
+            log(f"  {key} already up to date ({last_date}, samples={res_cnt}); skipping inference")
 
     if not fetched and not existing_indices:
         warn("forecast: all market fetches failed and no existing forecast.json; skipping")
@@ -970,6 +1128,18 @@ def main(argv: list[str] | None = None) -> int:
         close_map = {r["date"]: float(r["close"]) for r in rows}
         past_entries = [r for r in prev_entries if r.get("origin_date", "") < last_date]
         resolved = collect_resolved_samples(past_entries, close_map)
+
+        # 若尚未累積滿 20 筆有效對答案樣本，自動執行零前視偏差歷史滾動回測暖機，先回測校準再預測今日
+        if args.backfill_origins > 0 and len(resolved) < RIDGE_MIN_SAMPLES:
+            try:
+                prev_entries, prev_state = backfill_walk_forward(
+                    key, rows, cal_mod, exo, fetched, prev_entries, prev_state,
+                    predictor, args.mock, n_origins=args.backfill_origins,
+                )
+                past_entries = [r for r in prev_entries if r.get("origin_date", "") < last_date]
+                resolved = collect_resolved_samples(past_entries, close_map)
+            except Exception as e:
+                warn(f"forecast walk-forward backfill failed for {key} ({e}); continuing with existing history")
 
         weights = update_ensemble_weights(resolved)
         ridge_model = fit_ridge_corrector(resolved)
