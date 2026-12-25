@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="股市未來預測：以開源金融 K 線基礎模型 Kronos-small（24.7M）結合跨市場外生因子與雙層自我進化校準，每日盤後自動推算台股加權、納斯達克、標普 500 與費半指數未來 5 個交易日 80% 機率波動區間。僅供研究參考，非投資建議。">
-  <title>股市未來預測｜台股・納指・標普 500・費半</title>
+  <meta name="description" content="股市未來預測：以開源金融 K 線基礎模型 Kronos-small（24.7M）結合跨市場外生因子與雙層自我進化校準，每日盤後自動推算台股加權、納斯達克、標普 500、費半、美債 10Y 殖利率與 TLT 未來 5 個交易日 80% 機率波動區間。僅供研究參考，非投資建議。">
+  <title>股市未來預測｜台股・納指・標普 500・費半・美債 10Y・TLT</title>
   <link rel="icon" href="data:,">
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <style>
@@ -58,10 +58,11 @@
     .pill b { color: var(--ink); }
 
     .fc-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 14px; margin: 18px 0 20px;
     }
-    @media (max-width: 680px) { .fc-grid { grid-template-columns: 1fr; gap: 12px; } }
+    @media (max-width: 960px) { .fc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+    @media (max-width: 620px) { .fc-grid { grid-template-columns: 1fr; gap: 12px; } }
     .fc-card {
       text-align: left; font: inherit; color: inherit; width: 100%;
       padding: 16px 18px; border-radius: var(--radius); cursor: pointer;
@@ -161,7 +162,7 @@
       <div class="hero-top">
         <h1>股市未來預測</h1>
       </div>
-      <p class="meta">以開源金融 K 線基礎模型 <strong>Kronos-small</strong> 結合隱含波動（VIX/VXN）、跨市場領先與恐慌／籌碼／Gamma 因子，每日盤後自動推算「台股、納指、標普 500、費半」未來 5 個交易日 80% 波動區間。</p>
+      <p class="meta">以開源金融 K 線基礎模型 <strong>Kronos-small</strong> 結合隱含波動（VIX/VXN/MOVE）、跨市場領先與恐慌／籌碼／Gamma 因子，每日盤後自動推算「台股、納指、標普 500、費半、美債 10Y、TLT」未來 5 個交易日 80% 波動區間。</p>
       <div class="badges" id="fc-badges">
         <span class="pill">載入模型資料中…</span>
       </div>
@@ -235,15 +236,34 @@
 
 <script>
 (() => {
-  const ORDER = ['TWII', 'IXIC', 'GSPC', 'SOX'];
+  const ORDER = ['TWII', 'IXIC', 'GSPC', 'SOX', 'TNX', 'TLT'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmtPx = (v) => (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtPct = (v) => {
+  const fmtVal = (v, unit = 'pt') => {
     if (v == null || isNaN(v)) return '–';
-    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%';
+    const num = Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (unit === '%') return num + '%';
+    if (unit === '$') return '$' + num;
+    return num;
   };
-  const pctCls = (v) => (v == null || isNaN(v) || Math.abs(v) < 0.005) ? 'flat' : (v > 0 ? 'up' : 'down');
+  const fmtDelta = (target, base, unit = 'pt') => {
+    if (target == null || base == null || isNaN(target) || isNaN(base) || base <= 0) return { txt: '–', cls: 'flat' };
+    if (unit === '%') {
+      const diff = Number(target) - Number(base);
+      const bps = Math.round(diff * 100);
+      const cls = Math.abs(diff) < 0.005 ? 'flat' : (diff > 0 ? 'up' : 'down');
+      return { txt: (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff).toFixed(2) + '% (' + (bps > 0 ? '+' : '') + bps + 'bp)', short: (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff).toFixed(2) + '%', cls };
+    }
+    const pct = (Number(target) / Number(base) - 1) * 100;
+    const cls = Math.abs(pct) < 0.005 ? 'flat' : (pct > 0 ? 'up' : 'down');
+    const txt = (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toFixed(2) + '%';
+    return { txt, short: txt, cls };
+  };
+  const fmtWidth = (hi, lo, mid, unit = 'pt') => {
+    if (hi == null || lo == null || mid == null || mid <= 0) return '–';
+    if (unit === '%') return Math.round((hi - lo) * 100) + ' bps';
+    return (((hi - lo) / mid) * 100).toFixed(2) + '%';
+  };
   const shortDate = (d) => {
     if (!d) return '';
     const p = String(d).split('-');
@@ -284,12 +304,13 @@
     }
     $('fc-cards').innerHTML = keys.map((k) => {
       const it = DATA.indices[k];
+      const unit = it.unit || (k === 'TNX' ? '%' : k === 'TLT' ? '$' : 'pt');
       const fc = Array.isArray(it.forecast) ? it.forecast : [];
       const d5 = fc[fc.length - 1];
       const base = Number(it.last_close);
-      const midChg = (d5 && base > 0) ? ((d5.mid / base - 1) * 100) : null;
-      const loChg = (d5 && base > 0) ? ((d5.low / base - 1) * 100) : null;
-      const hiChg = (d5 && base > 0) ? ((d5.high / base - 1) * 100) : null;
+      const midD = d5 ? fmtDelta(d5.mid, base, unit) : { short: '–', cls: 'flat' };
+      const loD = d5 ? fmtDelta(d5.low, base, unit) : { short: '–', cls: 'flat' };
+      const hiD = d5 ? fmtDelta(d5.high, base, unit) : { short: '–', cls: 'flat' };
       const cal = it.calibration || null;
       let calHtml = '';
       if (cal) {
@@ -308,13 +329,13 @@
           <span class="fc-sym">${esc(it.symbol || '')}</span>
         </div>
         <div class="fc-px-row">
-          <span class="fc-px">${fmtPx(base)}</span>
-          <span class="fc-chg ${pctCls(midChg)}">5 日中位 ${fmtPct(midChg)}</span>
+          <span class="fc-px">${fmtVal(base, unit)}</span>
+          <span class="fc-chg ${midD.cls}">5 日中位 ${midD.short}</span>
         </div>
         <div class="fc-band">
-          <div><span>5 日 P10 下緣</span><b class="down">${d5 ? fmtPx(d5.low) : '–'}</b><span>${fmtPct(loChg)}</span></div>
-          <div><span>5 日 P50 中位</span><b>${d5 ? fmtPx(d5.mid) : '–'}</b><span>${fmtPct(midChg)}</span></div>
-          <div><span>5 日 P90 上緣</span><b class="up">${d5 ? fmtPx(d5.high) : '–'}</b><span>${fmtPct(hiChg)}</span></div>
+          <div><span>5 日 P10 下緣</span><b class="down">${d5 ? fmtVal(d5.low, unit) : '–'}</b><span>${loD.short}</span></div>
+          <div><span>5 日 P50 中位</span><b>${d5 ? fmtVal(d5.mid, unit) : '–'}</b><span>${midD.short}</span></div>
+          <div><span>5 日 P90 上緣</span><b class="up">${d5 ? fmtVal(d5.high, unit) : '–'}</b><span>${hiD.short}</span></div>
         </div>
         <div class="fc-foot">
           <span>收盤日 ${esc(it.last_date || '–')}</span>
@@ -339,7 +360,8 @@
     });
   }
 
-  function renderTable(it) {
+  function renderTable(it, key) {
+    const unit = it.unit || (key === 'TNX' ? '%' : key === 'TLT' ? '$' : 'pt');
     const fc = Array.isArray(it.forecast) ? it.forecast : [];
     const base = Number(it.last_close);
     if (!fc.length) {
@@ -348,21 +370,21 @@
     }
     $('fc-tbl-wrap').hidden = false;
     $('fc-tbody').innerHTML = fc.map((r, idx) => {
-      const midChg = base > 0 ? ((r.mid / base - 1) * 100) : null;
-      const bandW = r.mid > 0 ? (((r.high - r.low) / r.mid) * 100) : null;
-      const cls = midChg == null ? 'muted' : (midChg > 0 ? 'up' : midChg < 0 ? 'down' : 'muted');
+      const midD = fmtDelta(r.mid, base, unit);
+      const cls = midD.cls === 'flat' ? 'muted' : midD.cls;
       return `<tr>
         <td><strong>D+${idx + 1}</strong>　${esc(r.date)}</td>
-        <td class="down">${fmtPx(r.low)}</td>
-        <td><strong>${fmtPx(r.mid)}</strong></td>
-        <td class="up">${fmtPx(r.high)}</td>
-        <td class="${cls}"><strong>${fmtPct(midChg)}</strong></td>
-        <td class="muted">${bandW != null ? bandW.toFixed(2) + '%' : '–'}</td>
+        <td class="down">${fmtVal(r.low, unit)}</td>
+        <td><strong>${fmtVal(r.mid, unit)}</strong></td>
+        <td class="up">${fmtVal(r.high, unit)}</td>
+        <td class="${cls}"><strong>${midD.txt}</strong></td>
+        <td class="muted">${fmtWidth(r.high, r.low, r.mid, unit)}</td>
       </tr>`;
     }).join('');
   }
 
-  function renderChart(it) {
+  function renderChart(it, key) {
+    const unit = it.unit || (key === 'TNX' ? '%' : key === 'TLT' ? '$' : 'pt');
     const hist = Array.isArray(it.history) ? it.history : [];
     const fc = Array.isArray(it.forecast) ? it.forecast : [];
     const chartDom = $('fc-chart');
@@ -396,7 +418,7 @@
     const lowSeries = [...padBefore, lastClose, ...fc.map((f) => Number(f.low))];
     const midSeries = [...padBefore, lastClose, ...fc.map((f) => Number(f.mid))];
     const highSeries = [...padBefore, lastClose, ...fc.map((f) => Number(f.high))];
-    const spreadSeries = [...padBefore, 0, ...fc.map((f) => Math.max(0, Number((f.high - f.low).toFixed(2))))];
+    const spreadSeries = [...padBefore, 0, ...fc.map((f) => Math.max(0, Number((f.high - f.low).toFixed(4))))];
 
     const allVals = [
       ...hist.map((h) => Number(h.close)),
@@ -405,6 +427,8 @@
     const vMin = Math.min(...allVals);
     const vMax = Math.max(...allVals);
     const vPad = Math.max((vMax - vMin) * 0.14, vMax * 0.008);
+    const yMin = unit === 'pt' ? Math.floor(vMin - vPad) : Number((vMin - vPad).toFixed(2));
+    const yMax = unit === 'pt' ? Math.ceil(vMax + vPad) : Number((vMax + vPad).toFixed(2));
     const narrow = window.innerWidth <= 520;
 
     if (!CHART) CHART = echarts.init(chartDom);
@@ -431,21 +455,20 @@
           if (idx < nH) {
             const c = hist[idx].close;
             const prev = idx > 0 ? hist[idx - 1].close : null;
-            const chg = (prev && prev > 0) ? ((c / prev - 1) * 100) : null;
+            const chg = prev != null ? fmtDelta(c, prev, unit).short : null;
             return `<b>${esc(d)}</b>${idx === nH - 1 ? '（最新收盤）' : ''}<br>` +
-              `實際收盤：<b>${fmtPx(c)}</b>${chg != null ? `（${fmtPct(chg)}）` : ''}`;
+              `實際收盤：<b>${fmtVal(c, unit)}</b>${chg && chg !== '–' ? `（${chg}）` : ''}`;
           }
           const f = fc[idx - nH];
           const dayN = idx - nH + 1;
-          const pHi = lastClose > 0 ? ((f.high / lastClose - 1) * 100) : null;
-          const pMd = lastClose > 0 ? ((f.mid / lastClose - 1) * 100) : null;
-          const pLo = lastClose > 0 ? ((f.low / lastClose - 1) * 100) : null;
-          const bw = f.mid > 0 ? (((f.high - f.low) / f.mid) * 100) : null;
+          const dHi = fmtDelta(f.high, lastClose, unit).short;
+          const dMd = fmtDelta(f.mid, lastClose, unit).txt;
+          const dLo = fmtDelta(f.low, lastClose, unit).short;
           return `<b>${esc(d)}（預測 D+${dayN}）</b><br>` +
-            `<span style="color:${upCol}">● P90 上緣：</span><b>${fmtPx(f.high)}</b>（${fmtPct(pHi)}）<br>` +
-            `<span style="color:${accent}">● P50 中位：</span><b>${fmtPx(f.mid)}</b>（${fmtPct(pMd)}）<br>` +
-            `<span style="color:${downCol}">● P10 下緣：</span><b>${fmtPx(f.low)}</b>（${fmtPct(pLo)}）<br>` +
-            `<span style="color:${muted}">80% 區間寬度：${bw != null ? bw.toFixed(2) + '%' : '–'}</span>`;
+            `<span style="color:${upCol}">● P90 上緣：</span><b>${fmtVal(f.high, unit)}</b>（${dHi}）<br>` +
+            `<span style="color:${accent}">● P50 中位：</span><b>${fmtVal(f.mid, unit)}</b>（${dMd}）<br>` +
+            `<span style="color:${downCol}">● P10 下緣：</span><b>${fmtVal(f.low, unit)}</b>（${dLo}）<br>` +
+            `<span style="color:${muted}">80% 區間寬度：${fmtWidth(f.high, f.low, f.mid, unit)}</span>`;
         },
       },
       xAxis: {
@@ -462,13 +485,13 @@
       },
       yAxis: {
         type: 'value',
-        min: Math.floor(vMin - vPad),
-        max: Math.ceil(vMax + vPad),
+        min: yMin,
+        max: yMax,
         splitNumber: 5,
         axisLabel: {
           color: muted,
           fontSize: narrow ? 10 : 11,
-          formatter: (v) => Math.round(v).toLocaleString('en-US'),
+          formatter: (v) => unit === '%' ? Number(v).toFixed(2) + '%' : (unit === '$' ? '$' + Number(v).toFixed(1) : Math.round(v).toLocaleString('en-US')),
         },
         splitLine: { lineStyle: { color: lineCol } },
       },
@@ -549,25 +572,26 @@
     ACTIVE = k;
     history.replaceState(null, '', '#' + k);
     const it = DATA.indices[k];
+    const unit = it.unit || (k === 'TNX' ? '%' : k === 'TLT' ? '$' : 'pt');
     document.querySelectorAll('.fc-card[data-k]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.k === k));
     document.querySelectorAll('#fc-tabs button[data-k]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.k === k));
     $('fc-chart-title').textContent = `${it.name || k}（${it.symbol || ''}）近 30 日與未來 5 日預測`;
     const fc = it.forecast || [];
     const endDate = fc.length ? fc[fc.length - 1].date : '–';
-    $('fc-chart-sub').textContent = `基準收盤 ${it.last_date || '–'}（${fmtPx(it.last_close)}）→ 推演至 ${endDate}（80% 區間帶）`;
-    renderChart(it);
-    renderTable(it);
+    $('fc-chart-sub').textContent = `基準收盤 ${it.last_date || '–'}（${fmtVal(it.last_close, unit)}）→ 推演至 ${endDate}（80% 區間帶）`;
+    renderChart(it, k);
+    renderTable(it, k);
   }
 
   window.addEventListener('resize', () => {
     if (CHART) {
       CHART.resize();
-      if (DATA && DATA.indices && DATA.indices[ACTIVE]) renderChart(DATA.indices[ACTIVE]);
+      if (DATA && DATA.indices && DATA.indices[ACTIVE]) renderChart(DATA.indices[ACTIVE], ACTIVE);
     }
   });
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onTheme = () => { if (DATA && DATA.indices && DATA.indices[ACTIVE]) renderChart(DATA.indices[ACTIVE]); };
+    const onTheme = () => { if (DATA && DATA.indices && DATA.indices[ACTIVE]) renderChart(DATA.indices[ACTIVE], ACTIVE); };
     if (mq.addEventListener) mq.addEventListener('change', onTheme);
     else if (mq.addListener) mq.addListener(onTheme);
   }

@@ -84,16 +84,19 @@ BIAS_CAP_REL = 0.015  # ±1.5%
 Z_80 = 1.2815515655446004
 
 TARGETS = [
-    ("TWII", "台股加權", "^TWII", tw_calendar),
-    ("IXIC", "納斯達克", "^IXIC", us_calendar),
-    ("GSPC", "標普 500", "^GSPC", us_calendar),
-    ("SOX", "費城半導體", "^SOX", us_calendar),
+    ("TWII", "台股加權", "^TWII", tw_calendar, "pt"),
+    ("IXIC", "納斯達克", "^IXIC", us_calendar, "pt"),
+    ("GSPC", "標普 500", "^GSPC", us_calendar, "pt"),
+    ("SOX", "費城半導體", "^SOX", us_calendar, "pt"),
+    ("TNX", "美債 10Y 殖利率", "^TNX", us_calendar, "%"),
+    ("TLT", "20年美債 ETF", "TLT", us_calendar, "$"),
 ]
 
 EXO_TICKERS = {
     "vix": "^VIX",
     "vix3m": "^VIX3M",
     "vxn": "^VXN",
+    "move": "^MOVE",
     "tnx": "^TNX",
     "dxy": "DX-Y.NYB",
     "twd": "TWD=X",
@@ -336,17 +339,21 @@ def build_index_context(
     vix_now, _ = _series_last_and_ret5(series.get("vix"))
     vix3m_now, _ = _series_last_and_ret5(series.get("vix3m"))
     vxn_now, _ = _series_last_and_ret5(series.get("vxn"))
-    tnx_diff5 = _series_diff5(series.get("tnx"))
+    move_now, _ = _series_last_and_ret5(series.get("move"))
+    tnx_rows = (fetched_map.get("TNX")[4] if "TNX" in fetched_map else None) or series.get("tnx")
+    tnx_diff5 = _series_diff5(tnx_rows)
     _, dxy_ret5 = _series_last_and_ret5(series.get("dxy"))
     _, twd_ret5 = _series_last_and_ret5(series.get("twd"))
     _, tsm_ret5 = _series_last_and_ret5(series.get("tsm"))
 
-    sox_rows = (fetched_map.get("SOX")[3] if "SOX" in fetched_map else None)
+    sox_rows = (fetched_map.get("SOX")[4] if "SOX" in fetched_map else None)
     _, sox_ret5 = _series_last_and_ret5(sox_rows)
-    ixic_rows = (fetched_map.get("IXIC")[3] if "IXIC" in fetched_map else None)
+    ixic_rows = (fetched_map.get("IXIC")[4] if "IXIC" in fetched_map else None)
     _, ixic_ret5 = _series_last_and_ret5(ixic_rows)
+    gspc_rows = (fetched_map.get("GSPC")[4] if "GSPC" in fetched_map else None)
+    _, gspc_ret5 = _series_last_and_ret5(gspc_rows)
 
-    # 對應各指數的選擇權隱含日波動率（IV / sqrt(252)）
+    # 對應各標的的選擇權隱含日波動率
     iv_daily: float | None = None
     active_tags: list[str] = []
     if key == "GSPC" and vix_now:
@@ -354,15 +361,21 @@ def build_index_context(
         active_tags.append("VIX")
     elif key in ("IXIC", "SOX") and (vxn_now or vix_now):
         iv_src = vxn_now or vix_now
-        # 費半波動通常約為 VXN 的 1.25 倍
         mult = 1.25 if key == "SOX" else 1.0
         iv_daily = (iv_src / 100.0) * mult / math.sqrt(252.0)
         active_tags.append("VXN" if vxn_now else "VIX")
     elif key == "TWII" and (vxn_now or vix_now):
-        # 台股高度連動科技與半導體，以 VXN/VIX 作為外部隱含波動參考
         iv_src = vxn_now or vix_now
         iv_daily = (iv_src / 100.0) * 0.85 / math.sqrt(252.0)
         active_tags.append("VXN" if vxn_now else "VIX")
+    elif key == "TNX" and move_now and last_c > 0.2:
+        # MOVE 為美債殖利率年化基點波動（例：100 bps ≈ 1.00% 年化殖利率標準差），換算為相對日波動
+        iv_daily = float(np.clip((move_now / 100.0) / (last_c * math.sqrt(252.0)), 0.004, 0.045))
+        active_tags.append("MOVE債市波動")
+    elif key == "TLT" and move_now:
+        # TLT 修正存續期間約 16.5 年：價格日波動 ≈ Duration * (MOVE bps / 10000) / sqrt(252)
+        iv_daily = float(np.clip(16.5 * (move_now / 10000.0) / math.sqrt(252.0), 0.004, 0.045))
+        active_tags.append("MOVE債市波動")
 
     # VIX 期限結構（VIX / VIX3M；>1 代表短線倒掛緊張）
     vix_term_dev = 0.0
@@ -370,8 +383,9 @@ def build_index_context(
         vix_term_dev = float(np.clip(vix_now / vix3m_now - 1.0, -0.35, 0.50))
         active_tags.append("VIX期限")
 
-    # 市場恐慌度（0~100 -> 正規化至 -1~+1）
-    fear_val = (exo.get("fear") or {}).get(key)
+    # 市場恐慌度（0~100 -> 正規化至 -1~+1；債市標的共用美股恐慌度）
+    fear_key = "GSPC" if key in ("TNX", "TLT") else key
+    fear_val = (exo.get("fear") or {}).get(fear_key)
     fear_norm = float(np.clip((fear_val - 50.0) / 50.0, -1.0, 1.0)) if fear_val is not None else 0.0
     if fear_val is not None:
         active_tags.append("恐慌指數")
@@ -392,6 +406,15 @@ def build_index_context(
     elif key == "SOX" and ixic_ret5 is not None:
         lead_ret5 = float(ixic_ret5)
         active_tags.append("納指連動")
+    elif key == "TNX" and gspc_ret5 is not None:
+        lead_ret5 = float(gspc_ret5)
+        active_tags.append("美股連動")
+    elif key == "TLT":
+        # TLT 與 10Y 殖利率反向高度連動
+        if tnx_diff5 is not None:
+            lead_ret5 = float(np.clip(-tnx_diff5 / 2.0, -0.35, 0.35))
+        elif gspc_ret5 is not None:
+            lead_ret5 = float(gspc_ret5)
 
     # 籌碼／Gamma／匯率／利差專屬壓力因子 + 波動乘數
     flow_sig = 0.0
@@ -408,7 +431,6 @@ def build_index_context(
             comps.append(float(np.clip(float(f_oi) / 50000.0, -1.5, 1.5)))
             active_tags.append("外資期貨OI")
         if twd_ret5 is not None:
-            # 台幣貶值（TWD=X 上漲）對外資偏空
             comps.append(float(np.clip(-twd_ret5 * 20.0, -1.0, 1.0)))
             active_tags.append("台幣匯率")
         if comps:
@@ -421,16 +443,15 @@ def build_index_context(
         if spot and gflip and float(spot) > 0:
             g_dist = (float(spot) - float(gflip)) / float(spot)
             flow_sig = float(np.clip(g_dist * 10.0, -1.5, 1.5))
-            # 負 Gamma（spot < gamma_flip）放大短線波動，正 Gamma 略收斂波動
             gamma_mult = 1.06 if g_dist < 0 else 0.96
             active_tags.append("GammaFlip")
-    elif key == "SOX":
+    elif key in ("SOX", "TNX", "TLT"):
         t10y2y = exo.get("t10y2y")
         if t10y2y is not None:
             flow_sig = float(np.clip(t10y2y, -1.5, 1.5))
             active_tags.append("美債利差")
 
-    if tnx_diff5 is not None:
+    if tnx_diff5 is not None and key != "TNX":
         active_tags.append("美債10Y")
     if dxy_ret5 is not None:
         active_tags.append("美元指數")
@@ -465,7 +486,7 @@ def build_index_context(
 
 def sanitize_band(date_iso: str, lo: float, md: float, hi: float, ref_close: float) -> dict:
     """強制驗證 low <= mid <= high，且皆為有限正數，防止 NaN / 負值。"""
-    ref = max(float(ref_close), 1.0)
+    ref = max(float(ref_close), 0.1)
     vals = []
     for v in (lo, md, hi):
         vf = float(v) if (v is not None and math.isfinite(float(v)) and float(v) > 0) else ref
@@ -880,17 +901,17 @@ def main(argv: list[str] | None = None) -> int:
     ledger = load_json_dict(args.history)
     ledger_indices = ledger.get("indices") if isinstance(ledger.get("indices"), dict) else {}
 
-    fetched: dict[str, tuple[str, str, object, list[dict]]] = {}
+    fetched: dict[str, tuple[str, str, object, str, list[dict]]] = {}
     need_infer: list[str] = []
 
-    for key, name, symbol, cal_mod in TARGETS:
+    for key, name, symbol, cal_mod, unit in TARGETS:
         log(f"Fetching {key} ({symbol})...")
         rows = fetch_ohlcv(symbol)
         if len(rows) < MIN_BARS:
             warn(f"forecast fetch insufficient bars for {key} ({symbol}): got {len(rows)} < {MIN_BARS}; keeping existing entry")
             continue
         last_date = rows[-1]["date"]
-        fetched[key] = (name, symbol, cal_mod, rows)
+        fetched[key] = (name, symbol, cal_mod, unit, rows)
         hist_entries = (ledger_indices.get(key) or {}).get("entries") or []
         if args.force or not has_valid_v2_forecast(existing_indices.get(key), last_date, hist_entries):
             need_infer.append(key)
@@ -902,7 +923,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not need_infer and existing_indices and all(k in existing_indices for k, *_ in TARGETS):
-        log("forecast: all 4 indices already up to date; no change")
+        log(f"forecast: all {len(TARGETS)} targets already up to date; no change")
         return 0
 
     exo = fetch_exogenous_bundle(skip_remote=args.mock)
@@ -921,7 +942,7 @@ def main(argv: list[str] | None = None) -> int:
     all_active_tags: set[str] = set()
     any_updated = False
 
-    for key, name, symbol, cal_mod in TARGETS:
+    for key, name, symbol, cal_mod, unit in TARGETS:
         prev_ledger_obj = ledger_indices.get(key) if isinstance(ledger_indices.get(key), dict) else {}
         prev_entries = list(prev_ledger_obj.get("entries") or [])
         prev_state = dict(prev_ledger_obj.get("state") or {})
@@ -933,7 +954,7 @@ def main(argv: list[str] | None = None) -> int:
                 new_ledger_indices[key] = prev_ledger_obj
             continue
 
-        _, _, _, rows = fetched[key]
+        _, _, _, _, rows = fetched[key]
         last_row = rows[-1]
         last_date = last_row["date"]
         last_close = round(float(last_row["close"]), 2)
@@ -992,6 +1013,7 @@ def main(argv: list[str] | None = None) -> int:
             new_indices[key] = {
                 "name": name,
                 "symbol": symbol,
+                "unit": unit,
                 "last_date": last_date,
                 "last_close": last_close,
                 "history": history,
