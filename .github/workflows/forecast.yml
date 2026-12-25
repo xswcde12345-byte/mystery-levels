@@ -1,0 +1,130 @@
+name: Stock forecast (Kronos-small)
+
+# 股市未來預測（forecast.html）資料更新。
+# 以開源 NeoQuasar/Kronos-small（24.7M）純 CPU 每天盤後自動更新台股（^TWII）、納指（^IXIC）、標普 500（^GSPC）未來 5 日區間。
+# - UTC 06:25（台北 14:25，台股收盤後更新 TWII）
+# - UTC 21:35 / 22:35（台北次日 05:35 / 06:35，美股夏令與冬令收盤後更新 IXIC / GSPC；已最新則冪等跳過）
+on:
+  schedule:
+    - cron: "25 6 * * 1-5"
+    - cron: "35 21,22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "強制重算全部三個指數（預設 false，僅重算收盤日有更新的指數）"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: stock-forecast
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/forecast_requirements.txt
+
+      - name: Cache Hugging Face Kronos-small model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kronos-small-v1
+
+      - name: Install CPU PyTorch and dependencies
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r scripts/forecast_requirements.txt
+
+      - name: Fetch Kronos source and run forecast
+        env:
+          KRONOS_COMMIT: 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+          KRONOS_DIR: ${{ runner.temp }}/kronos_src
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          mkdir -p "$KRONOS_DIR"
+          git -C "$KRONOS_DIR" init -q .
+          git -C "$KRONOS_DIR" remote add origin https://github.com/shiyu-coder/Kronos.git
+          git -C "$KRONOS_DIR" fetch -q --depth 1 origin "$KRONOS_COMMIT"
+          git -C "$KRONOS_DIR" checkout -q FETCH_HEAD
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python scripts/update_forecast.py --force
+          else
+            python scripts/update_forecast.py
+          fi
+
+      - name: Commit data if changed
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f data/forecast.json ] && git add data/forecast.json
+          if git diff --staged --quiet; then
+            echo "No forecast change"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore: update stock forecast (Kronos-small)"
+          PUSHED=0
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              PUSHED=1
+              break
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          if [ "$PUSHED" -ne 1 ]; then
+            echo "::warning::git push failed after 5 attempts; forecast not published this run"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  # GITHUB_TOKEN 推送的 commit 不會觸發 update.yml，資料變動時自行部署 Pages（共用 pages 並行群組）
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Stage site
+        run: bash scripts/stage_site.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Retry deploy after a short wait
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages (retry)
+        id: deploy
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4

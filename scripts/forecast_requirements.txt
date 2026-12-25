@@ -1,0 +1,9 @@
+# Kronos-small (24.7M) CPU forecast dependencies
+# PyTorch CPU wheel is installed first in .github/workflows/forecast.yml
+numpy
+pandas
+yfinance>=0.2.40
+einops==0.8.1
+huggingface_hub
+safetensors
+tqdm
