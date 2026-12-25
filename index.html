@@ -437,7 +437,7 @@
     }
     .sheet[hidden] { display: none; }
     .sheet {
-      position: fixed; inset: 0; z-index: 50;
+      position: fixed; inset: 0; z-index: 100;
       background: rgba(10,14,12,.48);
       display: flex; align-items: stretch; justify-content: center;
     }
@@ -446,8 +446,9 @@
       width: 100%; max-width: 1000px; height: 100%;
       display: flex; flex-direction: column;
       padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     }
+    .sheet-in > * { flex-shrink: 0; }
     @media (min-width: 900px) {
       .sheet { align-items: center; padding: 24px; }
       .sheet-in { height: auto; max-height: 100%; border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; }
@@ -467,7 +468,7 @@
     .readout { font-size: .88rem; font-variant-numeric: tabular-nums; color: var(--muted); min-height: 3em; line-height: 1.55; }
     .readout b { color: var(--ink); font-weight: 650; }
     .readout .up { color: #d9363e; } .readout .dn { color: #13894f; }
-    #chart { position: relative; width: 100%; height: min(58vh, 520px); min-height: 300px; margin-top: 6px; touch-action: none; }
+    #chart { position: relative; width: 100%; height: min(58vh, 520px); height: min(58dvh, 520px); min-height: 300px; margin-top: 6px; touch-action: none; }
     .tg { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
     .tg button {
       font: inherit; font-size: .86rem; padding: 5px 12px; min-height: 34px; border-radius: 999px;
@@ -1133,8 +1134,10 @@
 
     function applyRange() {
       const total = n + 2;
-      if (!rangeBars || rangeBars >= total) chart.timeScale().setVisibleLogicalRange({ from: -0.5, to: total + 0.5 });
-      else chart.timeScale().setVisibleLogicalRange({ from: total - rangeBars - 0.5, to: total + 0.5 });
+      const visN = (!rangeBars || rangeBars >= total) ? total : rangeBars;
+      const padR = Math.max(1.5, visN * 0.04);
+      if (!rangeBars || rangeBars >= total) chart.timeScale().setVisibleLogicalRange({ from: -0.5, to: total + padR });
+      else chart.timeScale().setVisibleLogicalRange({ from: total - rangeBars - 0.5, to: total + padR });
       $("ranges").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.r) === rangeBars)));
     }
     $("ranges").innerHTML = `<span class="tnote" style="align-self:center">區間</span>` + RANGES.map(([lab, b]) =>

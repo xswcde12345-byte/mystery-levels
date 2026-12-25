@@ -519,9 +519,14 @@
     ch(null, "c-alloc").setOption({
       backgroundColor: "transparent", animation: false,
       tooltip: { trigger: "item", backgroundColor: TIPBG, borderColor: GRID, textStyle: { color: INK }, formatter: "{b}：{c} 元" },
-      series: [{ type: "pie", radius: ["58%", "82%"], avoidLabelOverlap: true, label: { show: true, color: TXT, formatter: "{b}\n{c}" }, labelLine: { lineStyle: { color: GRID } },
-        data: ["short", "mid", "long"].map(function (k) { return { name: names[k], value: F[k], itemStyle: { color: AC[k] } }; }) }],
-      graphic: [{ type: "text", left: "center", top: "middle", style: { text: "100 元", fill: INK, font: "bold 20px sans-serif" } }]
+      legend: { bottom: 0, selectedMode: false, itemWidth: 10, itemHeight: 10, itemGap: 12, textStyle: { color: TXT, fontSize: 12 } },
+      series: [{ type: "pie", center: ["50%", "44%"], radius: ["42%", "60%"], avoidLabelOverlap: true, label: { show: true, color: TXT, fontSize: 12, lineHeight: 15, overflow: "none", formatter: "{b}\n{c}" }, labelLine: { length: 8, length2: 6, lineStyle: { color: GRID } },
+        data: ["short", "mid", "long"].map(function (k) {
+          var item = { name: names[k], value: F[k], itemStyle: { color: AC[k] } };
+          if (F[k] === 0) { item.label = { show: false }; item.labelLine = { show: false }; }
+          return item;
+        }) }],
+      graphic: [{ type: "text", bounding: "raw", left: "center", top: "44%", style: { text: "100 元", fill: INK, font: "bold 18px sans-serif", textAlign: "center", textVerticalAlign: "middle" } }]
     }, true);
     renderBT();
   }

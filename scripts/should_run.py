@@ -8,11 +8,17 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tw_calendar as tc
+import us_calendar as uc
+
 
 def decide() -> tuple[bool, str]:
     now = datetime.now(ZoneInfo("Asia/Taipei"))
     if now.weekday() >= 5:
         return False, "weekend"
+    if not tc.is_trading_day(now.date()):
+        return False, f"TW holiday ({now.date()})"
     if now.hour < 13:
         return False, "before the TW close (US-index runs only)"
     try:
@@ -57,8 +63,6 @@ def decide() -> tuple[bool, str]:
 def decide_us() -> tuple[bool, str]:
     """US indices are independent of the TW session: run when us.json is older
     than the latest finished US session (S&P 500 / Nasdaq Composite / PHLX Semiconductor)."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import us_calendar as uc
     want = uc.last_completed_session().isoformat()
     try:
         j = json.load(open("data/us.json", encoding="utf-8"))
@@ -76,8 +80,8 @@ def decide_fear() -> tuple[bool, str]:
     from datetime import timedelta
     now = datetime.now(ZoneInfo("Asia/Taipei"))
     d = now.date() if now.hour >= 14 else now.date() - timedelta(days=1)
-    while d.weekday() >= 5:
-        d -= timedelta(days=1)
+    if not tc.is_trading_day(d):
+        d = tc.prev_trading_day(d)
     try:
         last = open("data/fear/tw_ind.csv").read().strip().splitlines()[-1].split(",")[0]
     except Exception as e:
@@ -88,8 +92,6 @@ def decide_fear() -> tuple[bool, str]:
 
 
 def decide_fear_us() -> tuple[bool, str]:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import us_calendar as uc
     want = uc.last_completed_session().isoformat()
     try:
         have = min(json.load(open(f"data/fear/{k}.json", encoding="utf-8"))["asof"] for k in ("us", "sox", "nasdaq"))
@@ -115,8 +117,6 @@ def decide_fear_btc() -> tuple[bool, str]:
 
 def decide_gamma_us() -> tuple[bool, str]:
     """美股 SPX / NDX Gamma：美股收盤後若尚未更新至最新美股交易日就跑。"""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import us_calendar as uc
     want = uc.last_completed_session().isoformat()
     try:
         j = json.load(open("data/gamma/latest.json", encoding="utf-8"))

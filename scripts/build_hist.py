@@ -12,7 +12,11 @@ the chart it opens. Columns (same order for every array):
 """
 import json
 import sys
+from datetime import date
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tw_calendar as tc
 
 ROOT = Path(__file__).resolve().parent.parent
 DAYS = ROOT / "data" / "days"
@@ -50,6 +54,8 @@ def main() -> int:
             del s["p"]
         if all(v is None for v in s["v"]):
             del s["v"]
+        if s["t"]:
+            s["next"] = tc.next_trading_day(date.fromisoformat(s["t"][-1])).isoformat()
         safe = "".join(ch for ch in sym if ch.isalnum())
         (out / f"{safe}.json").write_text(
             json.dumps(s, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

@@ -130,7 +130,8 @@ def find_gamma_flip(contracts: list[dict], spot: float, mult: float, r: float, q
 
 
 def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float, q: float,
-                      max_days: int | None = None, strike_band_pct: float = 0.08) -> dict:
+                      max_days: int | None = None, strike_band_pct: float = 0.08,
+                      wall_band_pct: float = 0.20) -> dict:
     sub = contracts if max_days is None else [c for c in contracts if c["dte"] <= max_days]
     scale = mult * spot * spot * 0.01 / 1e8  # 億美元 per 1% move
 
@@ -170,17 +171,19 @@ def summarize_profile(contracts: list[dict], spot: float, mult: float, r: float,
 
     net_gex = call_gex + put_gex
     # Call Wall＝買權 Gamma 最大的履約價、Put Wall＝賣權 Gamma 最大（最負）的履約價（SpotGamma 慣用口徑），
-    # 在現價 ±20% 內找。不用「淨 Gamma 最大／最小」：淨值會被另一邊抵消，SPX 曾因此把 Call Wall 標到 7600（買權最大其實在 7000）。
-    near_rows = [row for k, row in by_k.items() if abs(k - spot) / spot <= 0.20]
-    call_rows = [row for row in near_rows if row["call"] > 0]
-    put_rows = [row for row in near_rows if row["put"] < 0]
+    # 優先在現價 ±wall_band_pct 內掃描，避免深價外樂透單搶走近月／0DTE 牆位；若單側為空則獨立回退至 ±20%。
+    wide_rows = [row for k, row in by_k.items() if abs(k - spot) / spot <= 0.20]
+    near_rows = [row for k, row in by_k.items() if abs(k - spot) / spot <= wall_band_pct]
+    call_rows = [row for row in near_rows if row["call"] > 0] or [row for row in wide_rows if row["call"] > 0]
+    put_rows = [row for row in near_rows if row["put"] < 0] or [row for row in wide_rows if row["put"] < 0]
     call_wall = max(call_rows, key=lambda x: x["call"])["k"] if call_rows else None
     put_wall = min(put_rows, key=lambda x: x["put"])["k"] if put_rows else None
     call_above_rows = [row for row in call_rows if row["k"] > spot]
     put_below_rows = [row for row in put_rows if row["k"] < spot]
     call_wall_above = max(call_above_rows, key=lambda x: x["call"])["k"] if call_above_rows else None
     put_wall_below = min(put_below_rows, key=lambda x: x["put"])["k"] if put_below_rows else None
-    abs_wall = max(near_rows, key=lambda x: abs(x["net"]))["k"] if near_rows else None
+    abs_base = near_rows or wide_rows
+    abs_wall = max(abs_base, key=lambda x: abs(x["net"]))["k"] if abs_base else None
 
     # 取現價附近 ±strike_band_pct 的履約價供前端繪製雙向柱狀圖；若檔位過密則自動按整數間距彙整
     band_rows = [
@@ -537,8 +540,9 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
             continue
         root_sym, yymmdd, cp, k_raw = m.group(1), m.group(2), m.group(3), m.group(4)
         exp_d = dt.date(2000 + int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:6]))
-        # 標準月選（SPX / NDX）為第三週五 09:30 ET 開盤結算（AM-settled）；週選（SPXW / NDXP）為 16:00 ET 收盤結算
-        exp_time = dt.time(9, 30) if root_sym in ("SPX", "NDX") else dt.time(16, 0)
+        # 標準月選（SPX / NDX）為第三週五 09:30 ET 開盤結算（AM-settled）；週選（SPXW / NDXP）依表定收盤時間結算（含半日市 13:00 ET）
+        exp_hm = _us_close_hm(exp_d)
+        exp_time = dt.time(9, 30) if root_sym in ("SPX", "NDX") else dt.time(exp_hm // 100, exp_hm % 100)
         k = int(k_raw) / 1000.0
         if abs(k - spot) / spot > 0.35:
             continue
@@ -590,11 +594,11 @@ def fetch_cboe_gamma(cboe_sym: str, key: str, name: str, short: str, spot_name: 
     if session == "eod" and not oi_rolled:
         asof_note = "美東收盤（OI 為前一日）"
 
-    all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06)
-    near_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.06)
+    all_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=None, strike_band_pct=0.06, wall_band_pct=0.20)
+    near_p = summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=7, strike_band_pct=0.06, wall_band_pct=0.10)
     has_dte0 = any(c["dte"] == 0 for c in contracts)
     dte0_p = (
-        summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=0, strike_band_pct=0.04)
+        summarize_profile(contracts, spot, mult=100.0, r=r_rate, q=q_rate, max_days=0, strike_band_pct=0.04, wall_band_pct=0.06)
         if has_dte0 else None
     )
     next_expiry_dte = min((c["dte"] for c in contracts), default=None)
