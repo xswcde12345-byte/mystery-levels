@@ -147,7 +147,8 @@
         "2026-12-17": 359.0,
         "2026-12-18": 356.0,
         "2026-12-21": 355.5,
-        "2026-12-22": 357.0
+        "2026-12-22": 357.0,
+        "2026-12-23": 357.5
       },
       "latest_source": "Investing.com (ORCL5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"
@@ -277,7 +278,8 @@
         "2026-12-17": 284.301,
         "2026-12-18": 280.054,
         "2026-12-21": 280.222,
-        "2026-12-22": 280.276
+        "2026-12-22": 280.276,
+        "2026-12-23": 280.423
       },
       "latest_source": "Investing.com (SPEE5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"
@@ -429,7 +431,8 @@
         "2026-12-17": 140.217,
         "2026-12-18": 138.447,
         "2026-12-21": 136.997,
-        "2026-12-22": 138.298
+        "2026-12-22": 138.298,
+        "2026-12-23": 138.392
       },
       "latest_source": "Investing.com (AMD5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"
@@ -581,7 +584,8 @@
         "2026-12-17": 143.801,
         "2026-12-18": 143.104,
         "2026-12-21": 142.13,
-        "2026-12-22": 142.448
+        "2026-12-22": 142.448,
+        "2026-12-23": 142.125
       },
       "latest_source": "Investing.com (INTC5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
@@ -732,7 +736,8 @@
         "2026-12-17": 88.682,
         "2026-12-18": 87.361,
         "2026-12-21": 86.526,
-        "2026-12-22": 86.532
+        "2026-12-22": 86.532,
+        "2026-12-23": 85.696
       },
       "latest_source": "Investing.com (AMZN5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"
@@ -884,7 +889,8 @@
         "2026-12-17": 44.83,
         "2026-12-18": 44.386,
         "2026-12-21": 43.363,
-        "2026-12-22": 43.644
+        "2026-12-22": 43.644,
+        "2026-12-23": 43.373
       },
       "latest_source": "Investing.com (MSFT5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"
@@ -955,5 +961,5 @@
       "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-25T02:51:21+08:00"
+  "updated_at": "2026-12-25T17:13:05+08:00"
 }
