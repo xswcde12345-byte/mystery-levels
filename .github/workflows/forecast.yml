@@ -72,13 +72,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          [ -f data/forecast.json ] && git add data/forecast.json
+          for f in data/forecast.json data/forecast_history.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --staged --quiet; then
             echo "No forecast change"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "chore: update stock forecast (Kronos-small)"
+          git commit -m "chore: update stock forecast (Kronos-small 20x + ensemble)"
           PUSHED=0
           for i in 1 2 3 4 5; do
             if git pull --rebase origin main && git push origin HEAD:main; then

@@ -93,6 +93,12 @@
     .fc-band span { display: block; color: var(--muted); font-size: .75rem; }
     .fc-band b { display: block; color: var(--ink); font-weight: 650; margin-top: 1px; }
     .fc-foot { display: flex; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); }
+    .fc-cal {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding-top: 6px; border-top: 1px dashed var(--line);
+      font-size: .74rem; color: var(--muted); opacity: .88; font-variant-numeric: tabular-nums;
+    }
+    .fc-cal b { color: var(--ink-soft); font-weight: 600; }
 
     section.card { padding: 20px 22px; margin: 18px 0; }
     @media (max-width: 600px) { section.card { padding: 16px 14px; } }
@@ -210,11 +216,11 @@
       <div class="guide-grid">
         <div class="guide-item">
           <h3>怎麼看 80% 波動區間？</h3>
-          <p>模型會對同一段歷史 K 線重複推演 10 條未來走勢，取第 10%、50%、90% 分位作為下緣、中位數與上緣。區間越寬代表近期波動風險越高，重點看「風險邊界」而非猜精準點位。</p>
+          <p>模型會對歷史 K 線重複推演 20 條未來路徑，並與動能波動、均值回歸模型融合，取第 10%、50%、90% 分位作為下緣、中位數與上緣。區間越寬代表近期波動風險越高，重點看「風險邊界」而非猜精準點位。</p>
         </div>
         <div class="guide-item">
-          <h3>全自動零成本架構</h3>
-          <p>採用開源 MIT 授權的 <strong>NeoQuasar/Kronos-small</strong>（24.7M 參數），餵入近 400 根日線 OHLCV，於每日台股與美股收盤後由 GitHub Actions 純 CPU 自動更新，不依賴本機與付費 API。</p>
+          <h3>雙層自我進化架構</h3>
+          <p>每日收盤後於 GitHub Actions 純 CPU 自動對答案：滿 10 筆有效樣本啟動三模型誤差調權與 80% 區間寬度自調，滿 20 筆啟動輕量 Ridge 殘差校正（±1.5% 封頂），完全零成本自動演化。</p>
         </div>
         <div class="guide-item">
           <h3>使用提醒</h3>
@@ -282,6 +288,18 @@
       const midChg = (d5 && base > 0) ? ((d5.mid / base - 1) * 100) : null;
       const loChg = (d5 && base > 0) ? ((d5.low / base - 1) * 100) : null;
       const hiChg = (d5 && base > 0) ? ((d5.high / base - 1) * 100) : null;
+      const cal = it.calibration || null;
+      let calHtml = '';
+      if (cal) {
+        const samples = Number(cal.samples ?? 0);
+        const target = Number(cal.warmup_target ?? 10);
+        const hitTxt = cal.hit_rate_80 != null
+          ? `80% 區間命中 <b>${Math.round(Number(cal.hit_rate_80) * 100)}%</b>`
+          : `校準暖機 <b>${samples}/${target}</b>`;
+        const domModel = esc(cal.dominant_model || 'Kronos');
+        const domPct = cal.dominant_weight != null ? ` ${Math.round(Number(cal.dominant_weight) * 100)}%` : '';
+        calHtml = `<div class="fc-cal"><span>${hitTxt}</span><span>主導 <b>${domModel}${domPct}</b></span></div>`;
+      }
       return `<button type="button" class="card fc-card" data-k="${esc(k)}" aria-pressed="${k === ACTIVE}">
         <div class="fc-head">
           <span class="fc-name">${esc(it.name || k)}</span>
@@ -300,6 +318,7 @@
           <span>收盤日 ${esc(it.last_date || '–')}</span>
           <span>預測至 ${d5 ? esc(d5.date) : '–'}</span>
         </div>
+        ${calHtml}
       </button>`;
     }).join('');
     document.querySelectorAll('.fc-card[data-k]').forEach((el) => {
