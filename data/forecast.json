@@ -1,6 +1,6 @@
 {
-  "updated_at_tst": "2026-12-25 22:01",
-  "model": "Kronos-small (24.7M, 10x sampling)",
+  "updated_at_tst": "2026-12-25 22:21",
+  "model": "Kronos-small (24.7M, 20x) + 3-Model Ensemble",
   "indices": {
     "TWII": {
       "name": "台股加權",
@@ -132,35 +132,48 @@
       "forecast": [
         {
           "date": "2026-12-28",
-          "low": 38026.3,
-          "mid": 38507.22,
-          "high": 39562.76
+          "low": 36967.83,
+          "mid": 38472.92,
+          "high": 39397.05
         },
         {
           "date": "2026-12-29",
-          "low": 36524.56,
-          "mid": 38782.13,
-          "high": 40070.48
+          "low": 36170.5,
+          "mid": 38305.38,
+          "high": 40242.66
         },
         {
           "date": "2026-12-30",
-          "low": 36635.36,
-          "mid": 39095.85,
-          "high": 40961.86
+          "low": 35989.56,
+          "mid": 38431.82,
+          "high": 41124.88
         },
         {
           "date": "2026-12-31",
-          "low": 37909.82,
-          "mid": 38979.84,
-          "high": 40632.43
+          "low": 35417.77,
+          "mid": 38809.52,
+          "high": 41668.5
         },
         {
           "date": "2027-01-04",
-          "low": 38616.58,
-          "mid": 39920.12,
-          "high": 42624.5
+          "low": 35274.24,
+          "mid": 39029.99,
+          "high": 42708.63
         }
-      ]
+      ],
+      "calibration": {
+        "samples": 0,
+        "warmup_target": 10,
+        "hit_rate_80": null,
+        "scale": 1.0,
+        "weights": {
+          "kronos": 0.5,
+          "momentum_vol": 0.3,
+          "mean_revert": 0.2
+        },
+        "dominant_model": "Kronos",
+        "dominant_weight": 0.5
+      }
     },
     "IXIC": {
       "name": "納斯達克",
@@ -292,35 +305,48 @@
       "forecast": [
         {
           "date": "2026-12-28",
-          "low": 24293.16,
-          "mid": 24822.42,
-          "high": 25146.75
+          "low": 24574.25,
+          "mid": 25060.56,
+          "high": 25660.72
         },
         {
           "date": "2026-12-29",
-          "low": 24082.14,
-          "mid": 24829.62,
-          "high": 25451.94
+          "low": 24393.22,
+          "mid": 25070.92,
+          "high": 25802.19
         },
         {
           "date": "2026-12-30",
-          "low": 24338.18,
-          "mid": 24831.54,
-          "high": 25405.23
+          "low": 24292.66,
+          "mid": 25158.84,
+          "high": 25999.85
         },
         {
           "date": "2026-12-31",
-          "low": 24151.06,
-          "mid": 24601.66,
-          "high": 25126.92
+          "low": 24079.93,
+          "mid": 25026.94,
+          "high": 26130.9
         },
         {
           "date": "2027-01-04",
-          "low": 24270.0,
-          "mid": 24884.41,
-          "high": 25411.84
+          "low": 23942.01,
+          "mid": 24980.32,
+          "high": 26245.84
         }
-      ]
+      ],
+      "calibration": {
+        "samples": 0,
+        "warmup_target": 10,
+        "hit_rate_80": null,
+        "scale": 1.0,
+        "weights": {
+          "kronos": 0.5,
+          "momentum_vol": 0.3,
+          "mean_revert": 0.2
+        },
+        "dominant_model": "Kronos",
+        "dominant_weight": 0.5
+      }
     },
     "GSPC": {
       "name": "標普 500",
@@ -452,35 +478,48 @@
       "forecast": [
         {
           "date": "2026-12-28",
-          "low": 7215.61,
-          "mid": 7339.56,
-          "high": 7401.25
+          "low": 7291.6,
+          "mid": 7389.61,
+          "high": 7487.07
         },
         {
           "date": "2026-12-29",
-          "low": 7219.38,
-          "mid": 7336.1,
-          "high": 7577.61
+          "low": 7287.98,
+          "mid": 7418.62,
+          "high": 7549.7
         },
         {
           "date": "2026-12-30",
-          "low": 7157.91,
-          "mid": 7346.55,
-          "high": 7504.22
+          "low": 7256.25,
+          "mid": 7421.92,
+          "high": 7632.18
         },
         {
           "date": "2026-12-31",
-          "low": 7131.58,
-          "mid": 7302.45,
-          "high": 7500.61
+          "low": 7206.73,
+          "mid": 7415.94,
+          "high": 7613.49
         },
         {
           "date": "2027-01-04",
-          "low": 6978.98,
-          "mid": 7293.66,
-          "high": 7404.56
+          "low": 7185.66,
+          "mid": 7400.29,
+          "high": 7623.63
         }
-      ]
+      ],
+      "calibration": {
+        "samples": 0,
+        "warmup_target": 10,
+        "hit_rate_80": null,
+        "scale": 1.0,
+        "weights": {
+          "kronos": 0.5,
+          "momentum_vol": 0.3,
+          "mean_revert": 0.2
+        },
+        "dominant_model": "Kronos",
+        "dominant_weight": 0.5
+      }
     }
   }
 }
