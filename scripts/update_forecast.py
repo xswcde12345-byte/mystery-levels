@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""股市未來預測（雙層自我進化純 CPU 架構）：
-每日盤後預測台股加權（^TWII）、納斯達克（^IXIC）、標普 500（^GSPC）未來 5 個交易日
-80% 機率波動區間（P10 下緣 / P50 中位數 / P90 上緣），輸出至 data/forecast.json，
-並以 data/forecast_history.json 滾動記帳最近 90 個交易日供自動對答案與自我校準。
+"""股市未來預測（雙層自我進化＋多因子外生訊號，純 CPU 免費架構）：
+每日盤後預測台股加權（^TWII）、納斯達克（^IXIC）、標普 500（^GSPC）、費城半導體（^SOX）
+未來 5 個交易日 80% 機率波動區間（P10 下緣 / P50 中位數 / P90 上緣），
+輸出至 data/forecast.json，並以 data/forecast_history.json 滾動記帳最近 90 個交易日。
 
-架構（三檔各自獨立演化，0 付費 API、純 CPU）：
+架構（四檔各自獨立演化，0 付費 API、純 CPU）：
+- 外生增強資料（全部免費，單項失敗自動降級不中斷）：
+  1. 隱含波動與期限結構：^VIX、^VIX3M（VIX/VIX3M 倒掛壓力）、^VXN（科技／半導體波動錨定）
+  2. 跨市場領先與總經：^TNX（美債 10Y 5 日變動）、DX-Y.NYB（美元指數）、TWD=X（台幣匯率）、TSM（台積電 ADR）
+  3. 倉庫既有獨家指標：市場恐慌度（data/fear/*.json）、期交所台指期三大法人與選擇權 P/C Ratio（data/taifex/chips.json）、
+     美股選擇權 Gamma Flip 區間（data/gamma/latest.json）、美債 10Y-2Y 利差（data/yield_inversion.json）
 - 第一層（Online Ensemble 三模型賽馬）：
   1. kronos：NeoQuasar/Kronos-small（24.7M，20 次採樣固定種子）
-  2. momentum_vol：EWMA 動能＋近 20 日實測波動率
-  3. mean_revert：20 日均線乖離溫和均值回歸＋歷史波動率
-  初始權重 0.50 / 0.30 / 0.20；累積滿 10 筆有效對答案樣本後，依近 20 筆誤差
-  （MAE + 80% 區間 pinball loss）指數加權更新，單一權重限制於 [0.10, 0.75]。
-- 第二層（輕量殘差糾錯＋共形區間自調）：
-  - 滿 20 筆啟動純 numpy Ridge 迴歸殘差校正（依近 5 日漲幅／20 日波動／20 日乖離），
-    單日偏移修正封頂於現價 ±1.5%。
-  - 滿 10 筆啟動共形區間寬度自調（近 30 筆有效樣本落入率 <75% 乘 1.05 上限 1.8，
-    >85% 乘 0.95 下限 0.5），強制驗證 low <= mid <= high 且無負值或 NaN。
+  2. momentum_vol：EWMA 動能 ＋ HAR-RV（5/20/60 日多尺度波動）＋ 隱含波動與 Gamma/VIX 期限結構錨定
+  3. mean_revert：20 日均線乖離溫和均值回歸 ＋ HAR-RV 與隱含波動混合
+  初始權重 0.50 / 0.30 / 0.20；滿 10 筆有效對答案後依近 20 筆誤差（MAE + 80% pinball loss）
+  指數加權更新，精確投影至單一模型權重 [0.10, 0.75]。
+- 第二層（輕量多因子 Ridge 殘差糾錯 ＋ 共形區間寬度自調）：
+  - 滿 20 筆啟動純 numpy Ridge 迴歸（L2=12.0 防過擬合），結合價量＋跨市場＋恐慌／籌碼／Gamma 特徵
+    修正中位數偏移，單日修正嚴格封頂在現價 ±1.5%。
+  - 滿 10 筆啟動共形區間自調（近 30 筆有效樣本落入率 <75% 乘 1.05 上限 1.8，>85% 乘 0.95 下限 0.5）。
 """
 from __future__ import annotations
 
@@ -47,7 +51,7 @@ TPE = ZoneInfo("Asia/Taipei")
 
 TOKENIZER_ID = "NeoQuasar/Kronos-Tokenizer-base"
 MODEL_ID = "NeoQuasar/Kronos-small"
-MODEL_LABEL = "Kronos-small (24.7M, 20x) + 3-Model Ensemble"
+MODEL_LABEL = "Kronos-small (24.7M, 20x) + Multi-Factor Ensemble"
 
 MAX_CONTEXT = 512
 LOOKBACK = 400
@@ -83,7 +87,31 @@ TARGETS = [
     ("TWII", "台股加權", "^TWII", tw_calendar),
     ("IXIC", "納斯達克", "^IXIC", us_calendar),
     ("GSPC", "標普 500", "^GSPC", us_calendar),
+    ("SOX", "費城半導體", "^SOX", us_calendar),
 ]
+
+EXO_TICKERS = {
+    "vix": "^VIX",
+    "vix3m": "^VIX3M",
+    "vxn": "^VXN",
+    "tnx": "^TNX",
+    "dxy": "DX-Y.NYB",
+    "twd": "TWD=X",
+    "tsm": "TSM",
+}
+
+RIDGE_FEATURE_KEYS = (
+    "ret5",
+    "vol20",
+    "bias20",
+    "iv_ratio",
+    "vix_term",
+    "tnx_chg5",
+    "dxy_chg5",
+    "fear_norm",
+    "lead_ret5",
+    "flow_sig",
+)
 
 
 def log(msg: str) -> None:
@@ -104,11 +132,11 @@ def next_trading_days(last_date_iso: str, cal_mod, n: int = PRED_LEN) -> list[dt
     return out
 
 
-# ---------------- Market data fetch ----------------
-def fetch_ohlcv_yahoo_http(symbol: str) -> list[dict]:
-    """純標準庫備援：從 Yahoo Finance chart v8 抓近 2 年日線 OHLCV。"""
+# ---------------- Market data & exogenous signal fetch ----------------
+def fetch_ohlcv_yahoo_http(symbol: str, days: int = 800, min_rows: int = MIN_BARS) -> list[dict]:
+    """純標準庫備援：從 Yahoo Finance chart v8 抓日線 OHLCV。"""
     end_ts = int(time.time()) + 86400
-    start_ts = end_ts - 800 * 86400
+    start_ts = end_ts - days * 86400
     qs = urllib.parse.urlencode({
         "period1": start_ts,
         "period2": end_ts,
@@ -124,7 +152,7 @@ def fetch_ohlcv_yahoo_http(symbol: str) -> list[dict]:
                     url,
                     headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
                 )
-                with urllib.request.urlopen(req, timeout=30) as resp:
+                with urllib.request.urlopen(req, timeout=25) as resp:
                     j = json.loads(resp.read().decode("utf-8", "replace"))
                 res = (j.get("chart") or {}).get("result") or []
                 if not res:
@@ -152,24 +180,24 @@ def fetch_ohlcv_yahoo_http(symbol: str) -> list[dict]:
                         "volume": float(v) if (v is not None and v >= 0) else 0.0,
                     }
                 rows = [by_date[k] for k in sorted(by_date)]
-                if len(rows) >= MIN_BARS:
+                if len(rows) >= min_rows:
                     return rows
             except Exception as e:
                 if attempt == 2:
                     log(f"  yahoo http fallback failed ({host}, {symbol}): {e}")
                 else:
-                    time.sleep(2 * (attempt + 1))
+                    time.sleep(1.5 * (attempt + 1))
     return []
 
 
-def fetch_ohlcv(symbol: str) -> list[dict]:
-    """優先使用 yfinance 抓取近 2 年日線 OHLCV，失敗時自動降級 Yahoo Finance HTTP。"""
+def fetch_ohlcv(symbol: str, period: str = "2y", min_rows: int = MIN_BARS) -> list[dict]:
+    """優先使用 yfinance 抓取日線 OHLCV，失敗時自動降級 Yahoo Finance HTTP。"""
     try:
         import yfinance as yf  # type: ignore
 
         df = yf.download(
             symbol,
-            period="2y",
+            period=period,
             interval="1d",
             auto_adjust=False,
             progress=False,
@@ -199,18 +227,99 @@ def fetch_ohlcv(symbol: str) -> list[dict]:
                     "volume": float(v) if (v is not None and v == v and float(v) >= 0) else 0.0,
                 }
             rows = [by_date[k] for k in sorted(by_date)]
-            if len(rows) >= MIN_BARS:
+            if len(rows) >= min_rows:
                 return rows
             log(f"  yfinance returned only {len(rows)} rows for {symbol}; trying HTTP fallback")
     except Exception as e:
         log(f"  yfinance fetch failed for {symbol} ({e}); trying HTTP fallback")
 
-    return fetch_ohlcv_yahoo_http(symbol)
+    days = 120 if period == "3mo" else 800
+    return fetch_ohlcv_yahoo_http(symbol, days=days, min_rows=min_rows)
 
 
-# ---------------- Market features & sanitization ----------------
-def compute_market_features(rows: list[dict]) -> dict[str, float]:
-    """計算當下盤勢特徵：近 5 日漲幅、20 日年化/日波動率、20 日均線乖離率。"""
+def load_json_dict(path: str) -> dict:
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def fetch_exogenous_bundle(skip_remote: bool = False) -> dict:
+    """抓取跨市場外生指標（VIX/VIX3M/VXN/TNX/DXY/TWD/TSM）並讀取倉庫本地恐慌／籌碼／Gamma／利差。"""
+    market_series: dict[str, list[dict]] = {}
+    if not skip_remote:
+        for alias, sym in EXO_TICKERS.items():
+            rows = fetch_ohlcv(sym, period="3mo", min_rows=10)
+            if rows:
+                market_series[alias] = rows
+
+    # 讀取倉庫既有每日自動更新的本地 JSON（0 額外網路請求）
+    fear_map: dict[str, float | None] = {}
+    for idx_k, fname in (("TWII", "tw.json"), ("GSPC", "us.json"), ("IXIC", "nasdaq.json"), ("SOX", "sox.json")):
+        fj = load_json_dict(os.path.join(ROOT, "data", "fear", fname))
+        sc = fj.get("score")
+        fear_map[idx_k] = float(sc) if sc is not None else None
+
+    taifex_j = load_json_dict(os.path.join(ROOT, "data", "taifex", "chips.json"))
+    taifex_latest = taifex_j.get("latest") if isinstance(taifex_j.get("latest"), dict) else {}
+
+    gamma_j = load_json_dict(os.path.join(ROOT, "data", "gamma", "latest.json"))
+    gamma_mkts = gamma_j.get("markets") if isinstance(gamma_j.get("markets"), dict) else {}
+
+    yi_j = load_json_dict(os.path.join(ROOT, "data", "yield_inversion.json"))
+    yi_latest = yi_j.get("latest") if isinstance(yi_j.get("latest"), dict) else {}
+    t10y2y = (yi_latest.get("T10Y2Y") or {}).get("value")
+
+    return {
+        "series": market_series,
+        "fear": fear_map,
+        "taifex": taifex_latest,
+        "gamma": gamma_mkts,
+        "t10y2y": float(t10y2y) if t10y2y is not None else None,
+    }
+
+
+def _series_last_and_ret5(rows: list[dict] | None) -> tuple[float | None, float | None]:
+    if not rows:
+        return None, None
+    c_now = float(rows[-1]["close"])
+    if len(rows) >= 6 and float(rows[-6]["close"]) > 0:
+        ret5 = c_now / float(rows[-6]["close"]) - 1.0
+    else:
+        ret5 = None
+    return c_now, ret5
+
+
+def _series_diff5(rows: list[dict] | None) -> float | None:
+    if not rows or len(rows) < 6:
+        return None
+    return float(rows[-1]["close"]) - float(rows[-6]["close"])
+
+
+# ---------------- Market features, Volatility Anchoring & Sanitization ----------------
+def compute_har_rv(closes: np.ndarray) -> float:
+    """HAR-RV 多尺度實測波動率（5 日 35% + 20 日 45% + 60 日 20%，Corsi 2009 經典架構）。"""
+    log_rets = np.diff(np.log(np.clip(closes, 1e-9, None)))
+    if len(log_rets) < 2:
+        return 0.01
+    s5 = float(np.std(log_rets[-5:], ddof=1)) if len(log_rets) >= 5 else float(np.std(log_rets, ddof=1))
+    s20 = float(np.std(log_rets[-20:], ddof=1)) if len(log_rets) >= 20 else s5
+    s60 = float(np.std(log_rets[-60:], ddof=1)) if len(log_rets) >= 10 else s20
+    har = 0.35 * s5 + 0.45 * s20 + 0.20 * s60
+    return float(np.clip(har, 0.004, 0.045))
+
+
+def build_index_context(
+    key: str,
+    rows: list[dict],
+    exo: dict,
+    fetched_map: dict[str, tuple[str, str, object, list[dict]]],
+) -> tuple[dict[str, float], dict]:
+    """整理單一指數的多因子特徵（供 Ridge 學習）與即時波動率錨定參數（立即生效）。"""
     closes = np.array([float(r["close"]) for r in rows[-65:]], dtype=float)
     last_c = float(closes[-1])
     c5 = float(closes[-6]) if len(closes) >= 6 else float(closes[0])
@@ -218,15 +327,140 @@ def compute_market_features(rows: list[dict]) -> dict[str, float]:
 
     log_rets = np.diff(np.log(np.clip(closes[-21:], 1e-9, None)))
     vol20 = float(np.std(log_rets, ddof=1)) if len(log_rets) >= 2 else 0.01
+    har_rv = compute_har_rv(closes)
 
     ma20 = float(np.mean(closes[-20:])) if len(closes) >= 20 else float(np.mean(closes))
     bias20 = (last_c / ma20 - 1.0) if ma20 > 0 else 0.0
 
-    return {
+    series = exo.get("series") or {}
+    vix_now, _ = _series_last_and_ret5(series.get("vix"))
+    vix3m_now, _ = _series_last_and_ret5(series.get("vix3m"))
+    vxn_now, _ = _series_last_and_ret5(series.get("vxn"))
+    tnx_diff5 = _series_diff5(series.get("tnx"))
+    _, dxy_ret5 = _series_last_and_ret5(series.get("dxy"))
+    _, twd_ret5 = _series_last_and_ret5(series.get("twd"))
+    _, tsm_ret5 = _series_last_and_ret5(series.get("tsm"))
+
+    sox_rows = (fetched_map.get("SOX")[3] if "SOX" in fetched_map else None)
+    _, sox_ret5 = _series_last_and_ret5(sox_rows)
+    ixic_rows = (fetched_map.get("IXIC")[3] if "IXIC" in fetched_map else None)
+    _, ixic_ret5 = _series_last_and_ret5(ixic_rows)
+
+    # 對應各指數的選擇權隱含日波動率（IV / sqrt(252)）
+    iv_daily: float | None = None
+    active_tags: list[str] = []
+    if key == "GSPC" and vix_now:
+        iv_daily = (vix_now / 100.0) / math.sqrt(252.0)
+        active_tags.append("VIX")
+    elif key in ("IXIC", "SOX") and (vxn_now or vix_now):
+        iv_src = vxn_now or vix_now
+        # 費半波動通常約為 VXN 的 1.25 倍
+        mult = 1.25 if key == "SOX" else 1.0
+        iv_daily = (iv_src / 100.0) * mult / math.sqrt(252.0)
+        active_tags.append("VXN" if vxn_now else "VIX")
+    elif key == "TWII" and (vxn_now or vix_now):
+        # 台股高度連動科技與半導體，以 VXN/VIX 作為外部隱含波動參考
+        iv_src = vxn_now or vix_now
+        iv_daily = (iv_src / 100.0) * 0.85 / math.sqrt(252.0)
+        active_tags.append("VXN" if vxn_now else "VIX")
+
+    # VIX 期限結構（VIX / VIX3M；>1 代表短線倒掛緊張）
+    vix_term_dev = 0.0
+    if vix_now and vix3m_now and vix3m_now > 0:
+        vix_term_dev = float(np.clip(vix_now / vix3m_now - 1.0, -0.35, 0.50))
+        active_tags.append("VIX期限")
+
+    # 市場恐慌度（0~100 -> 正規化至 -1~+1）
+    fear_val = (exo.get("fear") or {}).get(key)
+    fear_norm = float(np.clip((fear_val - 50.0) / 50.0, -1.0, 1.0)) if fear_val is not None else 0.0
+    if fear_val is not None:
+        active_tags.append("恐慌指數")
+
+    # 跨市場領先因子
+    lead_ret5 = 0.0
+    if key == "TWII":
+        parts = [x for x in (tsm_ret5, sox_ret5) if x is not None]
+        if parts:
+            lead_ret5 = float(np.mean(parts))
+            if tsm_ret5 is not None:
+                active_tags.append("TSM_ADR")
+            if sox_ret5 is not None:
+                active_tags.append("費半連動")
+    elif key in ("IXIC", "GSPC") and sox_ret5 is not None:
+        lead_ret5 = float(sox_ret5)
+        active_tags.append("費半領先")
+    elif key == "SOX" and ixic_ret5 is not None:
+        lead_ret5 = float(ixic_ret5)
+        active_tags.append("納指連動")
+
+    # 籌碼／Gamma／匯率／利差專屬壓力因子 + 波動乘數
+    flow_sig = 0.0
+    gamma_mult = 1.0
+    if key == "TWII":
+        tfx = exo.get("taifex") or {}
+        pcr_oi = tfx.get("pcr_oi")
+        f_oi = tfx.get("foreign_net_oi")
+        comps = []
+        if pcr_oi is not None:
+            comps.append(float(np.clip((float(pcr_oi) - 100.0) / 50.0, -1.0, 1.0)))
+            active_tags.append("選擇權PCR")
+        if f_oi is not None:
+            comps.append(float(np.clip(float(f_oi) / 50000.0, -1.5, 1.5)))
+            active_tags.append("外資期貨OI")
+        if twd_ret5 is not None:
+            # 台幣貶值（TWD=X 上漲）對外資偏空
+            comps.append(float(np.clip(-twd_ret5 * 20.0, -1.0, 1.0)))
+            active_tags.append("台幣匯率")
+        if comps:
+            flow_sig = float(np.mean(comps))
+    elif key in ("GSPC", "IXIC"):
+        g_key = "spx" if key == "GSPC" else "ndx"
+        gm = (exo.get("gamma") or {}).get(g_key) or {}
+        spot = gm.get("spot")
+        gflip = gm.get("gamma_flip")
+        if spot and gflip and float(spot) > 0:
+            g_dist = (float(spot) - float(gflip)) / float(spot)
+            flow_sig = float(np.clip(g_dist * 10.0, -1.5, 1.5))
+            # 負 Gamma（spot < gamma_flip）放大短線波動，正 Gamma 略收斂波動
+            gamma_mult = 1.06 if g_dist < 0 else 0.96
+            active_tags.append("GammaFlip")
+    elif key == "SOX":
+        t10y2y = exo.get("t10y2y")
+        if t10y2y is not None:
+            flow_sig = float(np.clip(t10y2y, -1.5, 1.5))
+            active_tags.append("美債利差")
+
+    if tnx_diff5 is not None:
+        active_tags.append("美債10Y")
+    if dxy_ret5 is not None:
+        active_tags.append("美元指數")
+
+    # VIX 期限結構溫和波動調節（倒掛 > 0 時擴張區間，正價差平靜時略收斂）
+    term_mult = float(np.clip(1.0 + 0.30 * vix_term_dev, 0.94, 1.12))
+    vol_regime_mult = float(np.clip(term_mult * gamma_mult, 0.92, 1.15))
+
+    iv_ratio = float(np.clip((iv_daily / max(har_rv, 1e-4)) - 1.0, -0.6, 1.0)) if iv_daily else 0.0
+
+    features = {
         "ret5": round(float(np.clip(ret5, -0.35, 0.35)), 6),
         "vol20": round(float(np.clip(vol20, 0.002, 0.10)), 6),
         "bias20": round(float(np.clip(bias20, -0.35, 0.35)), 6),
+        "iv_ratio": round(iv_ratio, 6),
+        "vix_term": round(vix_term_dev, 6),
+        "tnx_chg5": round(float(np.clip((tnx_diff5 or 0.0) / 0.5, -1.5, 1.5)), 6),
+        "dxy_chg5": round(float(np.clip((dxy_ret5 or 0.0) * 10.0, -1.5, 1.5)), 6),
+        "fear_norm": round(fear_norm, 6),
+        "lead_ret5": round(float(np.clip(lead_ret5, -0.35, 0.35)), 6),
+        "flow_sig": round(float(np.clip(flow_sig, -1.5, 1.5)), 6),
     }
+
+    vol_ctx = {
+        "har_rv": har_rv,
+        "iv_daily": iv_daily,
+        "regime_mult": vol_regime_mult,
+        "active_tags": sorted(set(active_tags)),
+    }
+    return features, vol_ctx
 
 
 def sanitize_band(date_iso: str, lo: float, md: float, hi: float, ref_close: float) -> dict:
@@ -338,50 +572,51 @@ def predict_kronos_mock(key: str, rows: list[dict], future_dates: list[dt.date])
     return out
 
 
-def predict_momentum_vol(rows: list[dict], future_dates: list[dt.date]) -> list[dict]:
-    """模型 2：EWMA 動能＋近 20 日實測波動率（純 numpy 統計派）。"""
+def _effective_sigma(vol_ctx: dict, iv_weight: float) -> float:
+    """結合 HAR-RV 多尺度波動率、選擇權隱含波動率（VIX/VXN）與 VIX 期限／Gamma 狀態乘數。"""
+    rv = float(vol_ctx.get("har_rv", 0.012))
+    iv = vol_ctx.get("iv_daily")
+    base = (1.0 - iv_weight) * rv + iv_weight * float(iv) if (iv is not None and iv > 0) else rv
+    sig = base * float(vol_ctx.get("regime_mult", 1.0))
+    return float(np.clip(sig, 0.004, 0.05))
+
+
+def predict_momentum_vol(rows: list[dict], future_dates: list[dt.date], vol_ctx: dict) -> list[dict]:
+    """模型 2：EWMA 動能 ＋ HAR-RV 與選擇權隱含波動率錨定（純 numpy 統計派）。"""
     closes = np.array([float(r["close"]) for r in rows[-65:]], dtype=float)
     last_close = float(closes[-1])
     log_rets = np.diff(np.log(np.clip(closes, 1e-9, None)))
 
-    # EWMA 動能（alpha=0.18，等同約 10 日指數移動平均），並將單日漂移限縮於 ±0.8% 防暴衝
     alpha = 0.18
     ewma_mu = float(log_rets[0]) if len(log_rets) else 0.0
     for r in log_rets[1:]:
         ewma_mu = alpha * float(r) + (1.0 - alpha) * ewma_mu
     ewma_mu = float(np.clip(ewma_mu, -0.008, 0.008))
 
-    recent20 = log_rets[-20:] if len(log_rets) >= 20 else log_rets
-    sigma20 = float(np.std(recent20, ddof=1)) if len(recent20) >= 2 else 0.01
-    sigma20 = float(np.clip(sigma20, 0.004, 0.045))
+    sigma = _effective_sigma(vol_ctx, iv_weight=0.45)
 
     out: list[dict] = []
-    # 動能隨預測天數溫和衰減（0.88^h），避免 5 日外推過衝
     cum_drift = 0.0
     for step, fdate in enumerate(future_dates, start=1):
         cum_drift += ewma_mu * (0.88 ** (step - 1))
         mid = last_close * math.exp(cum_drift)
-        half = Z_80 * sigma20 * math.sqrt(step)
+        half = Z_80 * sigma * math.sqrt(step)
         lo = mid * math.exp(-half)
         hi = mid * math.exp(half)
         out.append(sanitize_band(fdate.isoformat(), lo, mid, hi, last_close))
     return out
 
 
-def predict_mean_revert(rows: list[dict], future_dates: list[dt.date]) -> list[dict]:
-    """模型 3：溫和均值回歸基線（20 日均線乖離收斂＋歷史波動率，防極端暴衝）。"""
+def predict_mean_revert(rows: list[dict], future_dates: list[dt.date], vol_ctx: dict) -> list[dict]:
+    """模型 3：溫和均值回歸基線（20 日均線乖離收斂 ＋ HAR-RV/隱含波動混合，防極端暴衝）。"""
     closes = np.array([float(r["close"]) for r in rows[-65:]], dtype=float)
     last_close = float(closes[-1])
-    log_rets = np.diff(np.log(np.clip(closes, 1e-9, None)))
-
     ma20 = float(np.mean(closes[-20:])) if len(closes) >= 20 else float(np.mean(closes))
     log_gap = math.log(max(last_close, 1e-9) / max(ma20, 1e-9))
 
-    sig20 = float(np.std(log_rets[-20:], ddof=1)) if len(log_rets) >= 20 else 0.01
-    sig60 = float(np.std(log_rets[-60:], ddof=1)) if len(log_rets) >= 5 else sig20
-    sigma = float(np.clip(0.4 * sig20 + 0.6 * sig60, 0.004, 0.045))
+    sigma = _effective_sigma(vol_ctx, iv_weight=0.35)
 
-    kappa = 0.08  # 每日溫和收斂 8% 乖離
+    kappa = 0.08
     out: list[dict] = []
     for step, fdate in enumerate(future_dates, start=1):
         mid = ma20 * math.exp(log_gap * ((1.0 - kappa) ** step))
@@ -405,7 +640,6 @@ def project_bounded_weights(raw: dict[str, float], lo: float = WEIGHT_MIN, hi: f
     s = sum(vals)
     w0 = [v / s for v in vals]
 
-    # 解 sum(clip(w0_i - tau, lo, hi)) == 1.0（單調遞減，必有唯一解）
     t_lo = min(w0) - hi - 1.0
     t_hi = max(w0) - lo + 1.0
     for _ in range(60):
@@ -418,7 +652,6 @@ def project_bounded_weights(raw: dict[str, float], lo: float = WEIGHT_MIN, hi: f
     tau = 0.5 * (t_lo + t_hi)
     proj = {k: max(lo, min(hi, v - tau)) for k, v in zip(keys, w0)}
 
-    # 四捨五入到小數後 4 位並校正尾差
     rounded = {k: round(proj[k], 4) for k in keys}
     drift = round(1.0 - sum(rounded.values()), 4)
     if abs(drift) > 0:
@@ -446,7 +679,6 @@ def collect_resolved_samples(ledger_entries: list[dict], close_map: dict[str, fl
             actual = float(close_map[tdate])
             if actual <= 0 or not math.isfinite(actual):
                 continue
-            # 確認 3 個子模型與最終預測都有對應步數
             m_losses: dict[str, float] = {}
             ok = True
             for mk in MODEL_KEYS:
@@ -491,7 +723,7 @@ def update_ensemble_weights(resolved: list[dict]) -> dict[str, float]:
     }
     avg_l = max(float(np.mean(list(mean_loss.values()))), 1e-6)
     min_rel = min(mean_loss[mk] / avg_l for mk in MODEL_KEYS)
-    eta = 1.2  # 溫和指數加權係數
+    eta = 1.2
     raw = {
         mk: math.exp(-eta * (mean_loss[mk] / avg_l - min_rel))
         for mk in MODEL_KEYS
@@ -499,30 +731,22 @@ def update_ensemble_weights(resolved: list[dict]) -> dict[str, float]:
     return project_bounded_weights(raw, WEIGHT_MIN, WEIGHT_MAX)
 
 
-def fit_ridge_corrector(resolved: list[dict], l2_alpha: float = 5.0):
-    """純 numpy Ridge 迴歸殘差糾錯器（滿 20 筆啟動），預測 (actual - ens_mid) / last_close。"""
+def _feature_vec(features: dict, step: int) -> list[float]:
+    return [float(features.get(k, 0.0) or 0.0) for k in RIDGE_FEATURE_KEYS] + [float(step) / float(PRED_LEN)]
+
+
+def fit_ridge_corrector(resolved: list[dict], l2_alpha: float = 12.0):
+    """純 numpy 多因子 Ridge 迴歸殘差糾錯器（滿 20 筆啟動，強正規化防過擬合）。"""
     if len(resolved) < RIDGE_MIN_SAMPLES:
         return None
-    X_rows = []
-    y_rows = []
-    for s in resolved:
-        f = s["features"]
-        X_rows.append([
-            float(f.get("ret5", 0.0)),
-            float(f.get("vol20", 0.01)),
-            float(f.get("bias20", 0.0)),
-            float(s["step"]) / float(PRED_LEN),
-        ])
-        y_rows.append((s["actual"] - s["ens_mid"]) / max(s["last_close"], 1.0))
+    X = np.array([_feature_vec(s["features"], s["step"]) for s in resolved], dtype=float)
+    y = np.array([(s["actual"] - s["ens_mid"]) / max(s["last_close"], 1.0) for s in resolved], dtype=float)
 
-    X = np.array(X_rows, dtype=float)
-    y = np.array(y_rows, dtype=float)
     mu_x = np.mean(X, axis=0)
     sd_x = np.std(X, axis=0)
     sd_x = np.where(sd_x < 1e-8, 1.0, sd_x)
     Xn = (X - mu_x) / sd_x
 
-    # 加入截距項（不懲罰截距）
     ones = np.ones((Xn.shape[0], 1), dtype=float)
     Xd = np.hstack([ones, Xn])
     reg = np.eye(Xd.shape[1], dtype=float) * l2_alpha
@@ -541,12 +765,7 @@ def predict_ridge_bias(model_params, features: dict[str, float], step: int) -> f
     if model_params is None:
         return 0.0
     beta, mu_x, sd_x = model_params
-    x = np.array([
-        float(features.get("ret5", 0.0)),
-        float(features.get("vol20", 0.01)),
-        float(features.get("bias20", 0.0)),
-        float(step) / float(PRED_LEN),
-    ], dtype=float)
+    x = np.array(_feature_vec(features, step), dtype=float)
     xn = (x - mu_x) / sd_x
     val = float(beta[0] + np.dot(beta[1:], xn))
     if not math.isfinite(val):
@@ -555,13 +774,9 @@ def predict_ridge_bias(model_params, features: dict[str, float], step: int) -> f
 
 
 def update_conformal_scale(resolved: list[dict], prev_state: dict) -> tuple[float, float | None, str | None]:
-    """共形區間寬度自調（滿 10 筆啟動）：
-    - 統計近 20~30 筆有效樣本落入 [low, high] 命中率
-    - 僅在出現新的對答案目標日時調整一次 scale，避免同日重複縮放
-    """
+    """共形區間寬度自調（滿 10 筆啟動，同目標日不重複縮放）。"""
     n = len(resolved)
-    prev_scale = float(prev_state.get("scale", 1.0))
-    prev_scale = float(np.clip(prev_scale, SCALE_MIN, SCALE_MAX))
+    prev_scale = float(np.clip(float(prev_state.get("scale", 1.0)), SCALE_MIN, SCALE_MAX))
     last_cal_target = prev_state.get("last_calibrated_target")
 
     if n < WARMUP_SAMPLES:
@@ -590,7 +805,7 @@ def fuse_and_calibrate(
     scale: float,
     last_close: float,
 ) -> tuple[list[dict], list[dict]]:
-    """第一層加權融合 + 第二層殘差偏移與共形寬度校準。"""
+    """第一層加權融合 + 第二層多因子殘差偏移與共形寬度校準。"""
     ensemble_raw: list[dict] = []
     final_fc: list[dict] = []
 
@@ -602,7 +817,6 @@ def fuse_and_calibrate(
         raw_row = sanitize_band(date_iso, lo_ens, md_ens, hi_ens, last_close)
         ensemble_raw.append(raw_row)
 
-        # Layer 2: Ridge 偏移修正（±1.5% 封頂）＋共形寬度縮放
         bias_rel = predict_ridge_bias(ridge_model, features, step_idx + 1)
         md_cal = raw_row["mid"] + bias_rel * last_close
         half_lo = max(0.0, raw_row["mid"] - raw_row["low"]) * scale
@@ -615,17 +829,6 @@ def fuse_and_calibrate(
 
 
 # ---------------- I/O & Main ----------------
-def load_json_dict(path: str) -> dict:
-    if not os.path.exists(path):
-        return {}
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
-
-
 def has_valid_v2_forecast(entry: dict | None, expected_last_date: str, hist_entries: list[dict]) -> bool:
     if not isinstance(entry, dict):
         return False
@@ -638,7 +841,7 @@ def has_valid_v2_forecast(entry: dict | None, expected_last_date: str, hist_entr
         return False
     if not isinstance(hist, list) or len(hist) < 10:
         return False
-    if not isinstance(cal, dict) or "weights" not in cal or "dominant_model" not in cal:
+    if not isinstance(cal, dict) or "weights" not in cal or "signals" not in cal:
         return False
     if not any(r.get("origin_date") == expected_last_date for r in hist_entries):
         return False
@@ -663,12 +866,12 @@ def write_json_atomic(path: str, payload: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="雙層自我進化股市未來 5 日預測（Kronos-small 20x + 三模型賽馬）")
+    ap = argparse.ArgumentParser(description="雙層自我進化＋多因子股市未來 5 日預測（台股・納指・標普500・費半）")
     ap.add_argument("--out", default=DEFAULT_OUT, help="輸出預測 JSON 路徑（預設 data/forecast.json）")
     ap.add_argument("--history", default=DEFAULT_HIST, help="歷史帳本 JSON 路徑（預設 data/forecast_history.json）")
     ap.add_argument("--kronos-dir", default=os.environ.get("KRONOS_DIR", ""), help="shiyu-coder/Kronos 原始碼目錄")
     ap.add_argument("--force", action="store_true", help="忽略既有日期快取，強制重算所有標的")
-    ap.add_argument("--mock", action="store_true", help="本機測試模式（不載入 PyTorch/Kronos，其餘三模型與演化流程皆實跑）")
+    ap.add_argument("--mock", action="store_true", help="本機測試模式（不載入 PyTorch/Kronos 與外部外生抓價）")
     args = ap.parse_args(argv)
 
     existing_out = load_json_dict(args.out)
@@ -698,9 +901,12 @@ def main(argv: list[str] | None = None) -> int:
         warn("forecast: all market fetches failed and no existing forecast.json; skipping")
         return 0
 
-    if not need_infer and existing_indices:
-        log("forecast: all indices already up to date; no change")
+    if not need_infer and existing_indices and all(k in existing_indices for k, *_ in TARGETS):
+        log("forecast: all 4 indices already up to date; no change")
         return 0
+
+    exo = fetch_exogenous_bundle(skip_remote=args.mock)
+    log(f"Exogenous remote series loaded: {sorted((exo.get('series') or {}).keys())}")
 
     predictor = None
     if need_infer and not args.mock:
@@ -712,6 +918,7 @@ def main(argv: list[str] | None = None) -> int:
 
     new_indices: dict[str, dict] = {}
     new_ledger_indices: dict[str, dict] = {}
+    all_active_tags: set[str] = set()
     any_updated = False
 
     for key, name, symbol, cal_mod in TARGETS:
@@ -735,10 +942,11 @@ def main(argv: list[str] | None = None) -> int:
         if key not in need_infer and key in existing_indices:
             new_indices[key] = existing_indices[key]
             new_ledger_indices[key] = prev_ledger_obj
+            for t in (existing_indices[key].get("calibration") or {}).get("signals") or []:
+                all_active_tags.add(t)
             continue
 
         close_map = {r["date"]: float(r["close"]) for r in rows}
-        # 避免當日重跑把自己當天的預測也拿來對答案，只對過去 origin_date < last_date 的歷史紀錄評分
         past_entries = [r for r in prev_entries if r.get("origin_date", "") < last_date]
         resolved = collect_resolved_samples(past_entries, close_map)
 
@@ -746,7 +954,8 @@ def main(argv: list[str] | None = None) -> int:
         ridge_model = fit_ridge_corrector(resolved)
         scale, hit_rate_80, last_cal_target = update_conformal_scale(resolved, prev_state)
 
-        features = compute_market_features(rows)
+        features, vol_ctx = build_index_context(key, rows, exo, fetched)
+        all_active_tags.update(vol_ctx["active_tags"])
         f_dates = next_trading_days(last_date, cal_mod, PRED_LEN)
 
         try:
@@ -756,8 +965,8 @@ def main(argv: list[str] | None = None) -> int:
                 if args.mock
                 else predict_kronos(predictor, key, rows, f_dates)
             )
-            mom_fc = predict_momentum_vol(rows, f_dates)
-            mr_fc = predict_mean_revert(rows, f_dates)
+            mom_fc = predict_momentum_vol(rows, f_dates, vol_ctx)
+            mr_fc = predict_mean_revert(rows, f_dates, vol_ctx)
             model_preds = {
                 "kronos": kronos_fc,
                 "momentum_vol": mom_fc,
@@ -777,6 +986,7 @@ def main(argv: list[str] | None = None) -> int:
                 "weights": weights,
                 "dominant_model": MODEL_DISPLAY[dom_key],
                 "dominant_weight": round(float(weights[dom_key]), 4),
+                "signals": vol_ctx["active_tags"],
             }
 
             new_indices[key] = {
@@ -811,7 +1021,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"  {key} ({last_date} close={last_close}) -> D+5 {final_fc[-1]['date']} "
                 f"[{final_fc[-1]['low']}, {final_fc[-1]['mid']}, {final_fc[-1]['high']}] | "
                 f"samples={len(resolved)} hit80={hr_txt} scale={scale} "
-                f"dom={MODEL_DISPLAY[dom_key]}({weights[dom_key]:.2f}) ({dt_s:.1f}s)"
+                f"dom={MODEL_DISPLAY[dom_key]}({weights[dom_key]:.2f}) "
+                f"signals={len(vol_ctx['active_tags'])} ({dt_s:.1f}s)"
             )
         except Exception as e:
             warn(f"forecast inference failed for {key} ({e}); keeping existing entry if available")
@@ -828,6 +1039,7 @@ def main(argv: list[str] | None = None) -> int:
     out_payload = {
         "updated_at_tst": now_tst,
         "model": MODEL_LABEL,
+        "exogenous_signals": sorted(all_active_tags),
         "indices": new_indices,
     }
     ledger_payload = {
@@ -838,7 +1050,7 @@ def main(argv: list[str] | None = None) -> int:
 
     write_json_atomic(args.out, out_payload)
     write_json_atomic(args.history, ledger_payload)
-    log(f"forecast: wrote {args.out} and {args.history} ({len(new_indices)} indices, updated_at_tst={now_tst})")
+    log(f"forecast: wrote {args.out} and {args.history} ({len(new_indices)} indices, signals={len(all_active_tags)})")
     return 0
 
 
