@@ -12,7 +12,7 @@
     :root {
       --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
       --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40;
-      --pick-bg: #e2f5ea; --warn-bg: #f8edd4; --warn: #8c5f0d;
+      --pick-bg: rgba(27,138,75,.08); --warn-bg: rgba(255,149,0,.12); --warn: #9a5b00;
       --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
       --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
     }
@@ -20,7 +20,7 @@
       :root {
         --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
         --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0;
-        --pick-bg: #153627; --warn-bg: #3d3014; --warn: #f4ca76;
+        --pick-bg: rgba(48,209,88,.11); --warn-bg: rgba(255,214,10,.14); --warn: #ffd60a;
         --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
       }
     }
@@ -28,101 +28,171 @@
     html, body { margin: 0; padding: 0; }
     body {
       font-family: var(--font); background: var(--bg); color: var(--ink);
-      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
+      line-height: 1.65; font-size: 16px; letter-spacing: .01em;
       text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
     }
-    @media (max-width: 480px) { body { font-size: 16px; } }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    body.modal-open { overflow: hidden; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; flex-wrap: wrap; gap: 8px; }
-    .sitenav a {
-      color: var(--accent); text-decoration: none; font-weight: 650;
-      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
-      transition: border-color .15s, background .15s;
-    }
-    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
-    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
-    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
-    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
-    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
-    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
-    h2 { font-size: 1.18rem; line-height: 1.4; margin: 0 0 12px; font-weight: 700; }
-    h3.subhead { font-size: 1.04rem; line-height: 1.45; margin: 18px 0 8px; font-weight: 700; color: var(--ink); }
-    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 10px; }
-    .lede { margin: 0; max-width: 44rem; font-size: 1.02rem; line-height: 1.78; color: var(--ink-soft); }
-    section.block { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px 18px; margin: 18px 0; box-shadow: var(--shadow); }
-    @media (max-width: 600px) { section.block { padding: 16px 16px 14px; } }
-    section.block p { margin: 0 0 12px; max-width: 44rem; color: var(--ink-soft); }
-    section.block p:last-child { margin-bottom: 0; }
+    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 650; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; pointer-events: none; }
+
+    /* Header & Utility Bar */
+    .head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+    .head-row h1 { margin: 0 0 4px; }
+    .meta { color: var(--muted); font-size: .9rem; line-height: 1.55; margin: 0; }
+    .util-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { font: inherit; font-size: .88rem; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+    /* Cards & Controls */
+    section.card { padding: 16px 18px; margin: 14px 0; }
+    @media (max-width: 600px) { section.card { padding: 14px 12px; margin: 12px 0; } }
     .picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .picker button, .picker input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 44px; }
-    .picker button { cursor: pointer; font-weight: 650; }
-    .picker button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-    .picker button:disabled { opacity: .4; cursor: default; }
+    .picker button, .picker input { font: inherit; font-size: .9rem; color: var(--ink); padding: 7px 12px; min-height: 40px; }
+    .picker button:disabled { opacity: .38; cursor: default; pointer-events: none; }
     .picker input { color-scheme: light dark; }
-    .picker .wd { color: var(--muted); font-size: .96rem; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-    .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-    .stat label { display: block; color: var(--muted); font-size: .86rem; margin-bottom: 2px; }
-    .stat b { font-size: 1.24rem; font-variant-numeric: tabular-nums; line-height: 1.3; }
-    .stat small { display: block; color: var(--muted); font-size: .82rem; margin-top: 3px; line-height: 1.45; }
+    .picker .wd { color: var(--muted); font-size: .88rem; margin-left: 2px; }
+
+    /* 1-Line Compact Summary Bar */
+    .summary-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+      font-size: .88rem; color: var(--ink-soft);
+    }
+    .sum-chip { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+    .sum-chip b { color: var(--ink); font-weight: 700; }
+    .sum-sep { color: var(--line-strong, var(--line)); }
+
+    /* 3 Capsule Tabs */
+    .tab-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 12px; }
+    .tabs { display: inline-flex; flex-wrap: wrap; gap: 7px; }
+    .tabs button { padding: 8px 15px; font-size: .92rem; display: inline-flex; align-items: center; gap: 6px; }
+    .tabs .cnt { font-size: .78rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--bg-nested, rgba(0,0,0,.06)); color: inherit; }
+    .tabs button[aria-selected="true"] .cnt { background: rgba(255,255,255,.22); color: #fff; }
+    .row-hint { font-size: .82rem; color: var(--muted); }
+
+    /* Section Headings inside Panels */
+    .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0 0 8px; }
+    .panel-head h2 { margin: 0; font-size: 1.08rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sub-sep { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+    /* Compact 5-Column Core Tables (390px friendly) */
     .tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; min-width: 760px; }
-    th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-    th { color: var(--muted); font-weight: 650; font-size: .86rem; position: sticky; top: 0; background: var(--bg-elev); }
-    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-    #stat-tbl th:nth-child(2), #stat-tbl td:nth-child(2) { text-align: right; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 8px; text-align: right; white-space: nowrap; vertical-align: middle; }
+    th { font-size: .8rem; font-weight: 600; color: var(--muted); }
+    th:first-child, td:first-child { text-align: left; }
+    table.core-tbl tbody tr { cursor: pointer; }
+    table.core-tbl tbody tr:focus-visible { outline: none; background: var(--accent-soft); }
     tr.pick td { background: var(--pick-bg); }
-    .code { font-weight: 700; }
-    .mk { color: var(--muted); font-size: .8rem; margin-left: 5px; }
-    .up { color: var(--up); } .down { color: var(--down); }
-    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .84rem; font-weight: 650; }
+    tr.pick:hover td { background: var(--accent-soft); }
+    .stk-main { display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+    .stk-top { display: flex; align-items: center; gap: 5px; }
+    .stk-code { font-weight: 700; color: var(--ink); }
+    .stk-name { color: var(--ink-soft); font-size: .86rem; overflow: hidden; text-overflow: ellipsis; max-width: 96px; white-space: nowrap; }
+    .px-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.3; }
+    .px-main { font-weight: 650; color: var(--ink); }
+    .px-sub { font-size: .82rem; font-weight: 650; }
+    .stop-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.3; }
+    .stop-sub { font-size: .75rem; color: var(--muted); }
+    .stop-sub.wide { color: var(--up); font-weight: 700; }
+    .up { color: var(--up); } .down { color: var(--down); } .na { color: var(--muted); }
+
+    @media (max-width: 480px) {
+      table.core-tbl { font-size: .84rem; }
+      table.core-tbl th, table.core-tbl td { padding: 9px 5px; }
+      .stk-name { max-width: 72px; font-size: .8rem; }
+      .px-sub { font-size: .77rem; }
+    }
+
+    /* Pills & Badges */
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: .72rem; font-weight: 700; line-height: 1.45; }
     .tag.y { color: var(--down); background: var(--pick-bg); border: 1px solid var(--down); }
-    .tag.n { color: var(--muted); border: 1px solid var(--line); }
-    .tag.lu { color: var(--up); border: 1px solid var(--up); font-size: .78rem; padding: 0 6px; margin-left: 5px; }
-    .tag.warn { color: var(--up); background: rgba(215,0,21,.10); border: 1px solid var(--up); font-size: .76rem; padding: 1px 7px; margin-left: 6px; }
-    .fear-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: .82rem; font-weight: 700; vertical-align: middle; margin-left: 8px; }
-    .fear-pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+    .tag.lu { color: var(--up); border: 1px solid var(--up); }
+    .tag.warn { color: var(--up); background: rgba(215,0,21,.10); border: 1px solid var(--up); }
+    .tag.mk { color: var(--muted); background: var(--bg-nested, rgba(0,0,0,.04)); font-weight: 600; }
+    .fear-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+    .fear-pill i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
     .fear-pill.ok { color: var(--down); background: var(--pick-bg); }
     .fear-pill.mid { color: var(--warn); background: var(--warn-bg); }
     .fear-pill.hot { color: var(--up); background: rgba(215,0,21,.12); }
-    .fear-alert { background: rgba(215,0,21,.10); border: 1px solid var(--up); color: var(--up); border-radius: 12px; padding: 11px 14px; font-weight: 650; font-size: .92rem; line-height: 1.6; margin: 10px 0 4px; }
-    .na { color: var(--muted); }
-    .picker button.idy { border-color: var(--warn); color: var(--warn); }
-    .picker button.idy[aria-pressed="true"] { background: var(--warn-bg); }
-    .live-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 12px 16px; font-weight: 650; line-height: 1.6; margin: 0 0 12px; }
-    .close-banner { background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 12px 16px; font-weight: 650; line-height: 1.6; margin: 0 0 12px; }
-    .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 12px; }
-    .sum-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-    .sum-card h3 { font-size: 1rem; margin: 0 0 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; }
-    .sum-card h3 span { white-space: nowrap; }
-    .sum-card h3 small { color: var(--muted); font-weight: 500; font-size: .86rem; white-space: nowrap; }
-    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
-    .chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; padding: 5px 11px; border-radius: 999px; font-size: .9rem; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
-    .chip:hover { border-color: var(--accent); }
-    .chip.pick { background: var(--pick-bg); border-color: var(--down); }
-    .chip b { font-weight: 700; }
-    .chip small { color: var(--muted); font-size: .82rem; }
-    .chip small.up { color: var(--up); }
-    .chip small.down { color: var(--down); }
-    .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--up); margin-right: 7px; animation: blink 1.6s infinite; }
+    .fear-alert { background: rgba(215,0,21,.09); border: 1px solid var(--up); color: var(--up); border-radius: 12px; padding: 10px 14px; font-weight: 650; font-size: .9rem; line-height: 1.55; margin: 8px 0 6px; }
+    .live-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-weight: 650; font-size: .9rem; line-height: 1.55; margin: 0 0 10px; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--up); margin-right: 6px; animation: blink 1.6s infinite; vertical-align: middle; }
     @keyframes blink { 50% { opacity: .25; } }
-    .empty { color: var(--muted); padding: 18px 4px; }
-    .note { color: var(--muted); font-size: .94rem; line-height: 1.7; max-width: 44rem; }
-    .subnote { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 6px; padding: 11px 14px; margin: 12px 0 14px; max-width: 44rem; font-size: .94rem; line-height: 1.7; color: var(--ink-soft); }
-    .subnote strong, .subnote b { color: var(--ink); }
-    details.more { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
-    details.more summary { cursor: pointer; font-weight: 650; font-size: .96rem; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 6px; }
-    details.more summary::-webkit-details-marker { display: none; }
-    details.more summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
-    details.more[open] summary::before { transform: rotate(90deg); }
-    details.more > :not(summary) { margin-top: 10px; }
-    .callout { margin: 18px 0; padding: 14px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; line-height: 1.7; }
-    ul.cond { margin: 6px 0 12px; padding-left: 1.3em; max-width: 44rem; }
-    ul.cond li { margin: 7px 0; line-height: 1.72; color: var(--ink-soft); }
-    ul.cond li strong, ul.cond li b { color: var(--ink); }
-    footer { color: var(--muted); font-size: .92rem; line-height: 1.7; margin-top: 12px; }
+    .empty { color: var(--muted); padding: 16px 4px; font-size: .92rem; margin: 0; }
+    .note { color: var(--muted); font-size: .86rem; line-height: 1.6; margin: 4px 0 8px; }
+    .callout { margin: 16px 0; padding: 12px 14px; font-size: .88rem; color: var(--ink-soft); line-height: 1.6; }
+    footer { color: var(--muted); font-size: .86rem; line-height: 1.65; margin-top: 10px; }
     a { color: var(--accent); }
-    footer a { color: var(--accent); }
+
+    /* Modals (Apple Minimalist Glass Sheet) */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px 14px;
+      background: rgba(0, 0, 0, .44);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    .modal-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .modal-dialog {
+      width: 100%; max-width: 760px; max-height: min(86vh, 820px);
+      display: flex; flex-direction: column;
+      background: var(--bg-solid, var(--bg-elev));
+      border: 1px solid var(--line-strong, var(--line));
+      border-radius: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+      overflow: hidden;
+      transform: translateY(10px) scale(.985);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-dialog { transform: translateY(0) scale(1); }
+    .modal-dialog.sm { max-width: 540px; }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 15px 18px; border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    .modal-head h2 { margin: 0; font-size: 1.12rem; line-height: 1.3; }
+    .modal-close {
+      width: 34px; height: 34px; border-radius: 999px !important;
+      border: 1px solid var(--line-strong, var(--line)) !important;
+      background: var(--bg-nested, rgba(0,0,0,.05)) !important;
+      color: var(--ink) !important;
+      font-size: 1.2rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+      flex: 0 0 auto; padding: 0;
+    }
+    .modal-close:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: var(--accent-soft) !important; }
+    .modal-body { padding: 16px 18px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1 1 auto; }
+    .modal-body h3 { font-size: 1rem; margin: 16px 0 8px; color: var(--ink); }
+    .modal-body h3:first-child { margin-top: 0; }
+    .modal-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
+    .modal-kpi { padding: 10px 12px; }
+    .modal-kpi label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 2px; }
+    .modal-kpi b { font-size: 1.08rem; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .modal-section { padding: 12px 14px; margin: 12px 0; }
+    .modal-section-title { font-size: .86rem; font-weight: 700; color: var(--muted); margin: 0 0 8px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+    .kv-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .kv-item span:first-child { color: var(--muted); font-size: .84rem; }
+    .kv-item b { font-weight: 700; }
+    ul.cond { margin: 6px 0 12px; padding-left: 1.25em; }
+    ul.cond li { margin: 6px 0; font-size: .92rem; line-height: 1.68; color: var(--ink-soft); }
+    ul.cond li strong, ul.cond li b { color: var(--ink); }
+    .subnote { padding: 10px 14px; margin: 10px 0 12px; font-size: .88rem; line-height: 1.65; color: var(--ink-soft); border-left: 3px solid var(--accent) !important; }
+    #stat-tbl { min-width: 480px; }
+    #stat-tbl th:nth-child(2), #stat-tbl td:nth-child(2) { text-align: right; }
+
+    @media (max-width: 600px) {
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal-dialog { max-width: 100%; max-height: 88vh; border-radius: 20px 20px 0 0; border-bottom: none; }
+      .modal-head { padding: 14px 16px; }
+      .modal-body { padding: 14px 14px max(20px, env(safe-area-inset-bottom)); }
+      .modal-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .kv-grid { grid-template-columns: 1fr; }
+    }
   </style>
   <link rel="stylesheet" href="apple-theme.css">
 </head>
@@ -139,54 +209,20 @@
         <a href="ai-market.html">AI 市場追蹤</a>
         <a href="forecast.html">股市未來預測</a>
       </nav>
-      <h1>選股</h1>
-      <p class="meta" id="meta">讀取資料中…</p>
-      <p class="lede">盤中約每 30 分鐘自動掃描三個策略；官方收盤行情公布後，會自動切換為當日正式結果總覽。下方也可挑選歷史日期，回查各檔選股之後的實際走勢。</p>
+      <div class="head-row">
+        <div>
+          <h1>選股回查</h1>
+          <p class="meta" id="meta">讀取資料中…</p>
+        </div>
+        <div class="util-btns">
+          <button type="button" class="btn" data-open-modal="modal-stats">全期勝率統計</button>
+          <button type="button" class="btn" data-open-modal="modal-rules">策略條件說明</button>
+        </div>
+      </div>
     </header>
 
-    <section class="block" id="close-summary-block" hidden>
-      <h2>收盤選股總覽｜當日符合標準股票</h2>
-      <div class="close-banner" id="close-banner"></div>
-      <p class="note" id="close-note"></p>
-      <div class="sum-grid" id="close-grid"></div>
-    </section>
-
-    <section class="block" id="lm-block">
-      <h2>利弗莫爾關鍵點</h2>
-      <div class="live-banner" id="lm-banner">讀取中…</div>
-      <p class="note" id="lm-warn"></p>
-      <p><b id="lm-n">0</b> 檔</p>
-      <div class="tbl"><table id="lm-tbl" style="min-width:260px;max-width:420px"></table></div>
-      <p class="empty" id="lm-empty" hidden>目前沒有股票符合條件。</p>
-      <details class="more">
-        <summary>條件說明與 2021–2026 回測摘要</summary>
-        <ul class="cond">
-          <li><strong>價格與量能</strong>：股價（盤中看現價、收盤看收盤價）創過去 120 個交易日收盤新高，且成交量 ≥ 前 20 日均量 1.5 倍。</li>
-          <li><strong>基本過濾</strong>：前 20 日均量 ≥ 150 張、非除權息日、20 個交易日內不重複列出；已達漲停價者不列入名單（優先採證交所／櫃買即時漲停價欄位）。</li>
-          <li><strong>盤中與收盤差異</strong>：盤中以「推估全日量」（線性與 U 型外推取較小值）判斷，越接近開盤誤差越大，收盤前名單可能增減；約 14:00 後切換為正式收盤結果。</li>
-        </ul>
-        <div class="subnote">
-          <strong>2021–2026 回測（隔天開盤買進、扣 0.6% 交易成本）</strong>：含當時漲停訊號，共 12,304 筆。5 日上漲比例 43.4%，5 日淨報酬 −0.51%（隨機選股 −0.69%）；20 日淨報酬 +0.65%（隨機 −0.14%）。6 年皆略勝隨機，但低於同期加權指數的 +1.69%——僅屬微幅優勢，並非必勝策略。
-        </div>
-      </details>
-    </section>
-
-    <section class="block" id="fbc-live-block" hidden>
-      <h2>盤中掃描｜第一根大陽線 ＋ 雲聰嚴選</h2>
-      <div class="live-banner" id="fbc-live-banner"></div>
-      <p class="note" id="fbc-live-warn"></p>
-      <div class="stats" id="fbc-live-stats" style="margin:12px 0"></div>
-      <h3 class="subhead">策略一　第一根大陽線（盤中 <span id="fbc-live-a-n">0</span> 檔）</h3>
-      <div class="tbl"><table id="fbc-live-a-tbl"></table></div>
-      <p class="empty" id="fbc-live-a-empty" hidden>目前沒有股票符合第一根大陽線條件。</p>
-      <h3 class="subhead" style="margin-top:16px">策略二　雲聰嚴選（強勢鎖籌＋情緒濾網，盤中 <span id="fbc-live-k-n">0</span> 檔）<span id="fbc-live-fear"></span></h3>
-      <p class="note" id="fbc-live-k-note">從上方盤中候選股中，挑出當下漲幅 ≥ 8.5%、上影線 ≤ 15%、推估量比 2.0～5.0 倍，且大盤恐慌指數 ≤ 75 的強勢標的，並附上「雲聰三價」風控參考。</p>
-      <div class="fear-alert" id="fbc-live-fear-alert" hidden></div>
-      <div class="tbl"><table id="fbc-live-k-tbl"></table></div>
-      <p class="empty" id="fbc-live-k-empty" hidden>目前沒有符合雲聰嚴選條件的股票。</p>
-    </section>
-
-    <section class="block" aria-label="選擇日期">
+    <!-- 頂部日期切換 + 1 行濃縮摘要條 -->
+    <section class="card" aria-label="日期與當日摘要">
       <div class="picker">
         <button id="prev" type="button" aria-label="前一個交易日">◀ 前一日</button>
         <input id="date" type="date" aria-label="選擇日期">
@@ -194,84 +230,234 @@
         <button id="latest" type="button">最新</button>
         <span class="wd" id="wd"></span>
       </div>
-    </section>
-
-    <section class="block" id="sum-block" hidden>
-      <h2 id="sum-title">當日摘要</h2>
-      <div class="stats" id="stats"></div>
-      <p class="note" id="sum-note" style="margin-top:10px"></p>
-    </section>
-
-    <section class="block" id="a-block" hidden>
-      <h2>策略一　第一根大陽線（<span id="a-n">0</span> 檔）</h2>
-      <div class="tbl"><table id="a-tbl"></table></div>
-      <p class="empty" id="a-empty" hidden>這天沒有股票符合條件。</p>
-    </section>
-
-    <section class="block" id="k-block" hidden>
-      <h2>策略二　雲聰嚴選（強勢鎖籌＋情緒濾網，<span id="k-n">0</span> 檔）<span id="k-fear"></span></h2>
-      <p class="note">從上方第一根大陽線候選股中，篩出當日漲幅 ≥ 9.0%、量比 2.0～5.0 倍（排除 ＞ 5 倍爆天量），且當日台股恐慌指數 ≤ 75 的強勢鎖籌標的，並自動試算「雲聰三價」風控位。</p>
-      <div class="fear-alert" id="k-fear-alert" hidden></div>
-      <div class="tbl"><table id="k-tbl"></table></div>
-      <p class="empty" id="k-empty" hidden>這天沒有符合雲聰嚴選條件的股票。</p>
-    </section>
-
-    <section class="block" id="legend">
-      <h2>策略說明與全期統計</h2>
-
-      <h3 class="subhead" style="margin-top:4px">一、第一根大陽線</h3>
-      <p>鎖定「長期整理後第一次放量、收盤突破多日箱型」的長紅 K（僅限上市櫃普通股，不含 ETF、權證、DR、特別股、興櫃）：</p>
-      <ul class="cond">
-        <li><strong>股本與流動性</strong>：實收股本 ≤ 300 億元；前 20 日均量 ≥ 150 張。</li>
-        <li><strong>長紅型態</strong>：當日漲幅 ≥ 5%、紅 K 實體 ≥ 昨收 3%、上影線 ≤ 當日振幅 50%。</li>
-        <li><strong>首次放量</strong>：當日成交量 ≥ 前 20 日均量 2 倍且 ≥ 1,000 張；前 10 日未曾出現 ≥ 均量 4 倍的爆量。</li>
-        <li><strong>突破箱型</strong>：取前 15–30 個交易日中振幅 ≤ 30% 的最長整理區間；箱頂（箱內最高收盤）2% 內至少測試 2 次（間隔 ≥ 3 日），且當日收盤高於箱頂。</li>
-        <li><strong>均線糾結與不重複</strong>：前一日 5／10／20 日均線最大差距 ≤ 10%；近 20 個交易日未曾觸發。</li>
-      </ul>
-      <div class="subnote">
-        <strong>2026-12-04 條件微調說明</strong>：原門檻為漲幅 ≥ 7%、箱型振幅 ≤ 25%、均線差 ≤ 7%，因大盤劇烈震盪後連續多日無訊號，故放寬為現行的 5%／30%／10%（其餘條件不變）。歷史名單與下方統計已全面重算；放寬後訊號變多，平均報酬與勝率則略低於舊版。
+      <div class="summary-bar" id="summary-bar">
+        <span class="meta">正在載入當日市場情緒與策略命中數…</span>
       </div>
-
-      <h3 class="subhead">二、雲聰嚴選（強勢鎖籌＋情緒濾網）</h3>
-      <ul class="cond">
-        <li><strong>收盤版條件</strong>：從第一根大陽線候選股中，再篩選<strong>當日漲幅 ≥ 9.0%</strong>、<strong>量比 2.0～5.0 倍</strong>（含邊界，排除 ＞ 5 倍爆天量換手），且<strong>當日台股恐慌指數 ≤ 75</strong>。</li>
-        <li><strong>盤中版條件</strong>：當下漲幅 ≥ 8.5%、上影線佔比 ≤ 15%、推估量比 2.0～5.0 倍，且最新台股恐慌指數 ≤ 75。</li>
-        <li><strong>大盤情緒保護</strong>：當台股恐慌指數 ＞ 75（極度恐慌／空頭急殺環境），策略二自動清空不硬追多，避免系統性下殺風險。</li>
-        <li><strong>雲聰三價風控</strong>：每檔入選個股自動附上<strong>防守停損價</strong>（以箱頂為基礎防守位，若有日低則並列參考）、<strong>停損幅度 %</strong>（<code>(收盤 − 箱頂) ÷ 收盤 × 100%</code>，超過 8% 標示「停損偏寬，部位減半」），以及 <strong>1:2 參考目標價</strong>（<code>收盤 + (收盤 − 箱頂) × 2</code>）。</li>
-      </ul>
-
-      <h3 class="subhead">三、表格「之後的走勢」怎麼看</h3>
-      <ul class="cond">
-        <li><strong>進場基準</strong>：以訊號日官方收盤價（未還原權息）試算，未計手續費、稅與滑價；訊號日常漲停鎖死，實盤不一定買得到。</li>
-        <li><strong>報酬欄位</strong>：「次日」為下一交易日收盤報酬、「5 日」為第 5 交易日收盤報酬、「10 日內最高」為之後 10 日最高收盤（括號為盤中最高）；天數未滿顯示「—」。</li>
-      </ul>
-
-      <h3 class="subhead">四、全期統計（2021-01 起，每日重算）</h3>
-      <div class="tbl"><table id="stat-tbl" style="min-width:560px"></table></div>
-      <p class="note" id="stat-note" style="margin-top:10px"></p>
-      <p class="note"><strong>資料來源</strong>：證交所、櫃買中心每日收盤行情，以及上市櫃公司公開基本資料（股本、名稱）。</p>
     </section>
 
-    <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約 0.6% 要算進去。<br>非投資建議。依公開歷史行情計算，僅供個人參考。</div>
-    <footer>本頁由 GitHub Actions 於每個台股交易日盤中約每 30 分鐘掃描即時名單（實際時間依排程而定），並於收盤後自動更新正式結果，不另使用其他計算額度。<a href="./">回點位速查</a></footer>
+    <!-- 3 顆膠囊分頁切換 -->
+    <div class="tab-bar">
+      <div class="tabs" role="tablist" aria-label="選股檢視模式">
+        <button type="button" role="tab" id="tab-intraday" data-tab="intraday" aria-selected="false" aria-controls="panel-intraday">盤中即時 <span class="cnt" id="cnt-intraday">—</span></button>
+        <button type="button" role="tab" id="tab-close" data-tab="close" aria-selected="true" aria-controls="panel-close">收盤結果 <span class="cnt" id="cnt-close">—</span></button>
+        <button type="button" role="tab" id="tab-livermore" data-tab="livermore" aria-selected="false" aria-controls="panel-livermore">利弗莫爾 <span class="cnt" id="cnt-livermore">—</span></button>
+      </div>
+      <span class="row-hint" id="row-hint">點擊任一股票列查看詳細數據與走勢</span>
+    </div>
+
+    <!-- 分頁 1：盤中即時 -->
+    <section class="card" id="panel-intraday" role="tabpanel" aria-labelledby="tab-intraday" hidden>
+      <div id="intraday-empty-wrap">
+        <p class="empty" id="intraday-off-msg">目前非盤中或當日正式收盤結果已更新，請切換至「收盤結果」查看最新名單。</p>
+        <button type="button" class="btn" id="jump-close-btn" style="margin-top:8px">切換至收盤結果 →</button>
+      </div>
+      <div id="intraday-active-wrap" hidden>
+        <div class="live-banner" id="fbc-live-banner"></div>
+        <p class="note" id="fbc-live-warn"></p>
+        <p class="note" id="fbc-live-prog"></p>
+
+        <div class="panel-head">
+          <h2>策略二｜雲聰嚴選（盤中 <span id="fbc-live-k-n">0</span> 檔）<span id="fbc-live-fear"></span></h2>
+        </div>
+        <div class="fear-alert" id="fbc-live-fear-alert" hidden></div>
+        <div class="tbl"><table class="core-tbl" id="fbc-live-k-tbl"></table></div>
+        <p class="empty" id="fbc-live-k-empty" hidden>目前沒有符合雲聰嚴選條件的股票。</p>
+
+        <div class="sub-sep">
+          <div class="panel-head">
+            <h2>策略一｜第一根大陽線（盤中 <span id="fbc-live-a-n">0</span> 檔）</h2>
+          </div>
+          <div class="tbl"><table class="core-tbl" id="fbc-live-a-tbl"></table></div>
+          <p class="empty" id="fbc-live-a-empty" hidden>目前沒有股票符合第一根大陽線條件。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 2：收盤結果 -->
+    <section class="card" id="panel-close" role="tabpanel" aria-labelledby="tab-close">
+      <div class="panel-head">
+        <h2>策略二｜雲聰嚴選（<span id="k-n">0</span> 檔）<span id="k-fear"></span></h2>
+        <span class="meta" id="close-date-tag"></span>
+      </div>
+      <div class="fear-alert" id="k-fear-alert" hidden></div>
+      <div class="tbl"><table class="core-tbl" id="k-tbl"></table></div>
+      <p class="empty" id="k-empty" hidden>這天沒有符合雲聰嚴選條件的股票。</p>
+
+      <div class="sub-sep">
+        <div class="panel-head">
+          <h2>策略一｜第一根大陽線（<span id="a-n">0</span> 檔）</h2>
+          <span class="meta" id="a-perf-hint"></span>
+        </div>
+        <div class="tbl"><table class="core-tbl" id="a-tbl"></table></div>
+        <p class="empty" id="a-empty" hidden>這天沒有股票符合條件。</p>
+      </div>
+    </section>
+
+    <!-- 分頁 3：利弗莫爾 -->
+    <section class="card" id="panel-livermore" role="tabpanel" aria-labelledby="tab-livermore" hidden>
+      <div class="panel-head">
+        <h2>利弗莫爾關鍵點（<span id="lm-n">0</span> 檔）</h2>
+      </div>
+      <div class="live-banner" id="lm-banner">讀取中…</div>
+      <p class="note" id="lm-warn"></p>
+      <div class="tbl"><table class="core-tbl" id="lm-tbl" style="max-width:460px"></table></div>
+      <p class="empty" id="lm-empty" hidden>目前沒有股票符合條件。</p>
+    </section>
+
+    <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約 0.6% 要算進去。非投資建議，依公開歷史行情計算，僅供個人參考。</div>
+    <footer>本頁由 GitHub Actions 於每個台股交易日盤中約每 30 分鐘掃描即時名單，收盤後自動更新正式結果。<a href="./">回點位速查</a></footer>
   </div>
+
+  <!-- Modal 1：個股詳情 -->
+  <div class="modal-backdrop" id="modal-stock" role="dialog" aria-modal="true" aria-labelledby="ms-title" hidden>
+    <div class="modal-dialog sm">
+      <div class="modal-head">
+        <div>
+          <h2 id="ms-title">個股詳情</h2>
+          <p class="meta" id="ms-sub"></p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="關閉視窗">×</button>
+      </div>
+      <div class="modal-body" id="ms-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2：全期勝率統計 -->
+  <div class="modal-backdrop" id="modal-stats" role="dialog" aria-modal="true" aria-labelledby="mstat-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="mstat-title">全期勝率統計（2021-01 起）</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="關閉視窗">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="tbl"><table id="stat-tbl"></table></div>
+        <p class="note" id="stat-note" style="margin-top:12px"></p>
+        <p class="note"><strong>資料來源</strong>：證交所、櫃買中心每日收盤行情，以及上市櫃公司公開基本資料（股本、名稱）。進場基準為訊號日官方收盤價（未還原權息），未計手續費、稅與滑價。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3：策略條件說明 -->
+  <div class="modal-backdrop" id="modal-rules" role="dialog" aria-modal="true" aria-labelledby="mrules-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="mrules-title">策略條件與走勢說明</h2>
+        <button type="button" class="modal-close" data-close-modal aria-label="關閉視窗">×</button>
+      </div>
+      <div class="modal-body">
+        <h3>一、第一根大陽線</h3>
+        <p class="note">鎖定「長期整理後第一次放量、收盤突破多日箱型」的長紅 K（僅限上市櫃普通股，不含 ETF、權證、DR、特別股、興櫃）：</p>
+        <ul class="cond">
+          <li><strong>股本與流動性</strong>：實收股本 ≤ 300 億元；前 20 日均量 ≥ 150 張。</li>
+          <li><strong>長紅型態</strong>：當日漲幅 ≥ 5%、紅 K 實體 ≥ 昨收 3%、上影線 ≤ 當日振幅 50%。</li>
+          <li><strong>首次放量</strong>：當日成交量 ≥ 前 20 日均量 2 倍且 ≥ 1,000 張；前 10 日未曾出現 ≥ 均量 4 倍的爆量。</li>
+          <li><strong>突破箱型</strong>：取前 15–30 個交易日中振幅 ≤ 30% 的最長整理區間；箱頂（箱內最高收盤）2% 內至少測試 2 次（間隔 ≥ 3 日），且當日收盤高於箱頂。</li>
+          <li><strong>均線糾結與不重複</strong>：前一日 5／10／20 日均線最大差距 ≤ 10%；近 20 個交易日未曾觸發。</li>
+        </ul>
+        <div class="stat subnote">
+          <strong>2026-12-04 條件微調說明</strong>：原門檻為漲幅 ≥ 7%、箱型振幅 ≤ 25%、均線差 ≤ 7%，因大盤劇烈震盪後連續多日無訊號，故放寬為現行的 5%／30%／10%（其餘條件不變）。歷史名單與統計已全面重算；放寬後訊號變多，平均報酬與勝率則略低於舊版。
+        </div>
+
+        <h3>二、雲聰嚴選（強勢鎖籌＋情緒濾網）</h3>
+        <ul class="cond">
+          <li><strong>收盤版條件</strong>：從第一根大陽線候選股中，再篩選<strong>當日漲幅 ≥ 9.0%</strong>、<strong>量比 2.0～5.0 倍</strong>（含邊界，排除 ＞ 5 倍爆天量換手），且<strong>當日台股恐慌指數 ≤ 75</strong>。</li>
+          <li><strong>盤中版條件</strong>：當下漲幅 ≥ 8.5%、上影線佔比 ≤ 15%、推估量比 2.0～5.0 倍，且最新台股恐慌指數 ≤ 75。</li>
+          <li><strong>大盤情緒保護</strong>：當台股恐慌指數 ＞ 75（極度恐慌／空頭急殺環境），策略二自動清空不硬追多，避免系統性下殺風險。</li>
+          <li><strong>雲聰三價風控</strong>：每檔入選個股自動附上<strong>防守停損價</strong>（以箱頂為基礎防守位，若有日低則並列參考）、<strong>停損幅度 %</strong>（<code>(收盤 − 箱頂) ÷ 收盤 × 100%</code>，超過 8% 標示「停損偏寬，部位減半」），以及 <strong>1:2 參考目標價</strong>（<code>收盤 + (收盤 − 箱頂) × 2</code>）。</li>
+        </ul>
+
+        <h3>三、利弗莫爾關鍵點</h3>
+        <ul class="cond">
+          <li><strong>價格與量能</strong>：股價（盤中看現價、收盤看收盤價）創過去 120 個交易日收盤新高，且成交量 ≥ 前 20 日均量 1.5 倍。</li>
+          <li><strong>基本過濾</strong>：前 20 日均量 ≥ 150 張、非除權息日、20 個交易日內不重複列出；已達漲停價者不列入名單（優先採證交所／櫃買即時漲停價欄位）。</li>
+          <li><strong>盤中與收盤差異</strong>：盤中以「推估全日量」（線性與 U 型外推取較小值）判斷，越接近開盤誤差越大，收盤前名單可能增減；約 14:00 後切換為正式收盤結果。</li>
+        </ul>
+        <div class="stat subnote">
+          <strong>2021–2026 回測（隔天開盤買進、扣 0.6% 交易成本）</strong>：含當時漲停訊號，共 12,304 筆。5 日上漲比例 43.4%，5 日淨報酬 −0.51%（隨機選股 −0.69%）；20 日淨報酬 +0.65%（隨機 −0.14%）。6 年皆略勝隨機，但低於同期加權指數的 +1.69%——僅屬微幅優勢，並非必勝策略。
+        </div>
+
+        <h3>四、「之後的走勢」怎麼看</h3>
+        <ul class="cond">
+          <li><strong>進場基準</strong>：以訊號日官方收盤價（未還原權息）試算，未計手續費、稅與滑價；訊號日常漲停鎖死，實盤不一定買得到。</li>
+          <li><strong>報酬欄位</strong>：「次日」為下一交易日收盤報酬、「5 日」為第 5 交易日收盤報酬、「10 日內最高」為之後 10 日最高收盤（括號為盤中最高）；天數未滿顯示「—」。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
 <script>
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
-  let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null, lastLmClose = null, lastCloseRows = null;
-  let FEAR_D = [], FEAR_S = [], FEAR_LATEST = null;
-  const yearCache = {};
   const MK = { L: '上市', O: '上櫃' };
+  const INTRADAY_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/picks-live/intraday.json';
+
+  let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null, lastLmClose = null;
+  let FEAR_D = [], FEAR_S = [], FEAR_LATEST = null;
+  let activeTab = 'close', userPickedTab = false;
+  let curCloseRows = [], curCloseYc = [], curCloseFear = null;
+  let curLiveRows = [], curLiveYc = [], curLiveFear = null;
+  let curLmRows = [], curLmLive = false, curLmDate = '';
+  const yearCache = {};
 
   const fmt = (x, d) => (x == null || !Number.isFinite(Number(x))) ? '—' : Number(x).toFixed(d == null ? 2 : d);
   const sgn = (x, d) => (x == null || !Number.isFinite(Number(x))) ? '—' : (Number(x) > 0 ? '+' : '') + Number(x).toFixed(d == null ? 2 : d) + '%';
   const cls = (x) => x == null ? 'na' : (x > 0 ? 'up' : (x < 0 ? 'down' : ''));
-  const cell = (x, d) => x == null ? '<td class="na">—</td>' : '<td class="' + cls(x) + '">' + sgn(x, d) + '</td>';
   const mean = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // ---------- Modal Manager ----------
+  let openModalId = null;
+  function openModal(id) {
+    const el = $(id);
+    if (!el) return;
+    if (openModalId && openModalId !== id) closeModal(openModalId);
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('open'));
+    document.body.classList.add('modal-open');
+    openModalId = id;
+    const closeBtn = el.querySelector('[data-close-modal]');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+  function closeModal(id) {
+    const targetId = id || openModalId;
+    if (!targetId) return;
+    const el = $(targetId);
+    if (!el) return;
+    el.classList.remove('open');
+    setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 190);
+    if (openModalId === targetId) openModalId = null;
+    if (!openModalId) document.body.classList.remove('modal-open');
+  }
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('[data-open-modal]');
+    if (openBtn) { openModal(openBtn.getAttribute('data-open-modal')); return; }
+    if (e.target.closest('[data-close-modal]')) { closeModal(); return; }
+    if (e.target.classList.contains('modal-backdrop')) { closeModal(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openModalId) { e.preventDefault(); closeModal(); }
+  });
+
+  // ---------- Tab Manager ----------
+  function setTab(name, byUser) {
+    if (byUser) userPickedTab = true;
+    activeTab = name;
+    ['intraday', 'close', 'livermore'].forEach((t) => {
+      const btn = $('tab-' + t), panel = $('panel-' + t);
+      const on = t === name;
+      if (btn) btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (panel) panel.hidden = !on;
+    });
+    updateSummaryBar();
+  }
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab'), true));
+  });
+  $('jump-close-btn').addEventListener('click', () => setTab('close', true));
+
+  // ---------- Fear & Pricing Helpers ----------
   function loadFearData(tw) {
     if (!tw) return;
     const hd = (tw.hist && tw.hist.d) || [];
@@ -319,16 +505,6 @@
     return { stop: bt, risk, target, wide: risk > 8 };
   }
 
-  function ycRiskCells(r) {
-    const p = ycThreePrices(r);
-    if (p.stop == null) return '<td class="na">—</td><td class="na">—</td><td class="na">—</td>';
-    const loNote = r.lo != null ? ' <span class="na">日低 ' + fmt(r.lo) + '</span>' : '';
-    const wideTag = p.wide ? '<span class="tag warn">停損偏寬，部位減半</span>' : '';
-    return '<td>' + fmt(p.stop) + loNote + '</td>' +
-      '<td class="' + (p.wide ? 'up' : '') + '">-' + p.risk.toFixed(1) + '%' + wideTag + '</td>' +
-      '<td class="up"><b>' + fmt(p.target) + '</b></td>';
-  }
-
   async function loadYear(y) {
     if (!yearCache[y]) {
       yearCache[y] = fetch('data/picks/y' + y + '.json', { cache: 'no-cache' })
@@ -347,99 +523,190 @@
     return ans;
   }
 
-  function outcomeCells(r) {
-    const mx = r.mx == null ? '<td class="na">—</td>' :
-      '<td class="' + cls(r.mx) + '">' + sgn(r.mx) + (r.mh != null ? ' <span class="na">(' + sgn(r.mh) + ')</span>' : '') +
-      (r.nd < 10 ? ' <span class="na">' + r.nd + '日</span>' : '') + '</td>';
-    return cell(r.r1) + cell(r.r5) + mx;
+  function hasNewerIntraday() {
+    const iso = (lastIntraday && lastIntraday.session) || '';
+    return Boolean(lastIntraday && iso && Array.isArray(lastIntraday.fbc_rows) && (!lastCloseDate || iso > lastCloseDate));
   }
 
-  function ycTagCell(r) {
-    return '<td>' + (r.yc ? '<span class="tag y">選入</span>' : '<span class="tag n">未選</span>') + '</td>';
+  // ---------- 1-Line Summary Bar ----------
+  function updateSummaryBar() {
+    const isLiveView = activeTab === 'intraday' && hasNewerIntraday();
+    const fScore = isLiveView ? curLiveFear : curCloseFear;
+    const aCnt = isLiveView ? curLiveRows.length : curCloseRows.length;
+    const kCnt = isLiveView ? curLiveYc.length : curCloseYc.length;
+    const lmCnt = curLmRows.length;
+    const modeLabel = isLiveView ? '盤中即時' : (cur ? cur + ' 收盤' : '收盤');
+
+    const parts = [];
+    if (fScore != null) parts.push(fearBadgeHtml(fScore));
+    parts.push('<span class="sum-chip">' + esc(modeLabel) + '：大陽線 <b>' + aCnt + '</b> 檔</span>');
+    parts.push('<span class="sum-sep">·</span>');
+    parts.push('<span class="sum-chip">雲聰嚴選 <b>' + kCnt + '</b> 檔</span>');
+    parts.push('<span class="sum-sep">·</span>');
+    parts.push('<span class="sum-chip">利弗莫爾 <b>' + lmCnt + '</b> 檔</span>');
+    $('summary-bar').innerHTML = parts.join('');
   }
 
-  function head(forYc) {
-    if (forYc) {
-      return '<thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>漲幅</th><th>成交量(張)</th><th>量比</th>' +
-        '<th>防守停損(箱頂)</th><th>停損幅度</th><th>1:2 目標價</th><th>次日</th><th>5日</th><th>10日內最高</th></tr></thead>';
+  // ---------- 5-Column Core Table Builder ----------
+  function coreHead(isLive) {
+    return '<thead><tr><th>代號 / 名稱</th><th>' + (isLive ? '現價 / 漲幅' : '收盤 / 漲幅') + '</th><th>' +
+      (isLive ? '推估量比' : '量比') + '</th><th>防守停損(箱頂)</th><th>1:2 目標價</th></tr></thead>';
+  }
+
+  function coreRowHtml(r, idx, src, isYcTable) {
+    const p = ycThreePrices(r);
+    const lu = r.lu ? '<span class="tag lu">漲停</span>' : '';
+    const ycBadge = (!isYcTable && r.yc) ? '<span class="tag y">嚴選</span>' : '';
+    const stopHtml = p.stop == null
+      ? '<td class="na">—</td>'
+      : '<td><div class="stop-cell"><span>' + fmt(p.stop) + '</span><span class="stop-sub' + (p.wide ? ' wide' : '') + '">-' + p.risk.toFixed(1) + '%' + (p.wide ? ' 偏寬' : '') + '</span></div></td>';
+    const tgtHtml = p.target == null
+      ? '<td class="na">—</td>'
+      : '<td class="up"><b>' + fmt(p.target) + '</b></td>';
+    return '<tr' + ((isYcTable || r.yc) ? ' class="pick"' : '') + ' tabindex="0" data-src="' + src + '" data-idx="' + idx + '">' +
+      '<td><div class="stk-main"><div class="stk-top"><span class="stk-code">' + esc(r.c) + '</span>' + ycBadge + lu + '</div><span class="stk-name">' + esc(r.n) + '</span></div></td>' +
+      '<td><div class="px-cell"><span class="px-main">' + fmt(r.cl) + '</span><span class="px-sub up">+' + fmt(r.pc) + '%</span></div></td>' +
+      '<td>' + fmt(r.vx, 1) + 'x</td>' +
+      stopHtml + tgtHtml + '</tr>';
+  }
+
+  // ---------- Stock Detail Modal ----------
+  function openStockDetail(src, idx) {
+    let r = null, isLive = false, isLm = false, dateLabel = '';
+    if (src === 'close-a') { r = curCloseRows[idx]; dateLabel = (cur || '') + ' 收盤訊號'; }
+    else if (src === 'close-k') { r = curCloseYc[idx]; dateLabel = (cur || '') + ' 收盤｜雲聰嚴選'; }
+    else if (src === 'live-a') { r = curLiveRows[idx]; isLive = true; dateLabel = (lastIntraday && lastIntraday.session || '') + ' 盤中即時'; }
+    else if (src === 'live-k') { r = curLiveYc[idx]; isLive = true; dateLabel = (lastIntraday && lastIntraday.session || '') + ' 盤中｜雲聰嚴選'; }
+    else if (src === 'lm') { r = curLmRows[idx]; isLm = true; dateLabel = curLmDate + (curLmLive ? ' 盤中｜利弗莫爾關鍵點' : ' 收盤｜利弗莫爾關鍵點'); }
+    if (!r) return;
+
+    const tags = [];
+    if (r.m && MK[r.m]) tags.push('<span class="tag mk">' + MK[r.m] + '</span>');
+    if (r.yc) tags.push('<span class="tag y">雲聰嚴選</span>');
+    if (r.lu) tags.push('<span class="tag lu">漲停</span>');
+
+    $('ms-title').innerHTML = esc(r.c) + ' ' + esc(r.n) + (tags.length ? ' ' + tags.join(' ') : '');
+    $('ms-sub').textContent = dateLabel;
+
+    if (isLm) {
+      $('ms-body').innerHTML =
+        '<div class="stat modal-section"><div class="modal-section-title">利弗莫爾關鍵點訊號</div>' +
+        '<p class="note" style="margin:0">符合 120 日收盤新高、量能 ≥ 20 日均量 1.5 倍且排除漲停與除權息日。</p></div>' +
+        '<div style="margin-top:14px"><a class="btn primary" href="./#' + encodeURIComponent(r.c) + '">前往點位速查查看神秘點位 →</a></div>';
+      openModal('modal-stock');
+      return;
     }
-    return '<thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>漲幅</th><th>成交量(張)</th><th>量比</th><th>突破箱頂</th>' +
-      '<th>雲聰嚴選</th><th>次日</th><th>5日</th><th>10日內最高</th></tr></thead>';
-  }
 
-  function rowHtml(r, forYc) {
-    const base = '<td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) +
-      '<span class="mk">' + (MK[r.m] || '') + '</span></td><td>' + fmt(r.cl) + '</td><td class="up">+' + fmt(r.pc) + '%</td><td>' +
-      r.lot.toLocaleString() + '</td><td>' + fmt(r.vx, 1) + 'x</td>';
-    if (forYc) {
-      return '<tr class="pick">' + base + ycRiskCells(r) + outcomeCells(r) + '</tr>';
-    }
-    return '<tr' + (r.yc ? ' class="pick"' : '') + '>' + base + '<td>+' + fmt(r.bk) + '%</td>' + ycTagCell(r) + outcomeCells(r) + '</tr>';
-  }
-
-  function stat(label, val, sub) {
-    return '<div class="stat"><label>' + label + '</label><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
-  }
-
-  function summarize(rows, fScore) {
-    const known = (a, f) => a.map(f).filter((x) => x != null);
-    const fearBlocked = fScore != null && fScore > 75;
-    const yc = fearBlocked ? [] : rows.filter((r) => r.yc);
-    const grp = (a) => {
-      const r5 = known(a, (r) => r.r5), r1 = known(a, (r) => r.r1);
-      return { n: a.length, r5, r1 };
-    };
-    const A = grp(rows), Y = grp(yc);
-    const one = (g) => {
-      const win = g.r5.length ? Math.round(100 * g.r5.filter((x) => x > 0).length / g.r5.length) + '%' : '—';
-      return { avg5: g.r5.length ? sgn(mean(g.r5)) : '—', win, n5: g.r5.length, avg1: g.r1.length ? sgn(mean(g.r1)) : '—' };
-    };
-    const a = one(A), y = one(Y);
-    const fearSub = fScore == null ? '' : (fearBlocked ? '恐慌 ' + fmtFear(fScore) + ' > 75 保護暫停' : '恐慌 ' + fmtFear(fScore) + ' ≤ 75');
-    return [
-      stat('第一根大陽線', rows.length + ' 檔'),
-      stat('雲聰嚴選', yc.length + ' 檔', fearSub),
-      stat('大陽線 次日平均', a.avg1),
-      stat('大陽線 5 日平均', a.avg5, '5 日上漲 ' + a.win + '（已知 ' + a.n5 + ' 檔）'),
-      stat('雲聰嚴選 5 日平均', y.avg5, y.n5 ? '5 日上漲 ' + y.win + '（已知 ' + y.n5 + ' 檔）' : (fearBlocked ? '情緒濾網暫停' : '尚無結果')),
+    const p = ycThreePrices(r);
+    const kpis = [
+      '<div class="stat modal-kpi"><label>' + (isLive ? '盤中現價' : '當日收盤') + '</label><b>' + fmt(r.cl) + '</b></div>',
+      '<div class="stat modal-kpi"><label>當日漲幅</label><b class="up">+' + fmt(r.pc) + '%</b></div>',
+      '<div class="stat modal-kpi"><label>' + (isLive ? '推估量比' : '量比') + '</label><b>' + fmt(r.vx, 1) + 'x</b></div>',
+      '<div class="stat modal-kpi"><label>' + (isLive ? '目前成交量' : '成交量') + '</label><b>' + (r.lot != null ? Number(r.lot).toLocaleString() + ' 張' : '—') + '</b></div>',
+      isLive
+        ? '<div class="stat modal-kpi"><label>推估全日量</label><b>' + (r.plot != null ? Number(r.plot).toLocaleString() + ' 張' : '—') + '</b></div>'
+        : '<div class="stat modal-kpi"><label>突破箱頂</label><b>+' + fmt(r.bk) + '%</b></div>',
+      isLive
+        ? '<div class="stat modal-kpi"><label>上影線佔比</label><b>' + (r.up_pct != null ? fmt(r.up_pct, 1) + '%' : '—') + '</b></div>'
+        : '<div class="stat modal-kpi"><label>雲聰嚴選</label><b>' + (r.yc ? '<span class="down">符合條件</span>' : '未達門檻') + '</b></div>',
     ].join('');
+
+    const riskHtml = p.stop == null
+      ? '<p class="note" style="margin:0">無法試算箱頂防守位。</p>'
+      : '<div class="kv-grid">' +
+          '<div class="kv-item"><span>防守停損價（箱頂）</span><b>' + fmt(p.stop) + (r.lo != null ? ' <small class="na">(日低 ' + fmt(r.lo) + ')</small>' : '') + '</b></div>' +
+          '<div class="kv-item"><span>停損幅度</span><b class="' + (p.wide ? 'up' : '') + '">-' + p.risk.toFixed(1) + '%' + (p.wide ? ' <span class="tag warn">停損偏寬，部位減半</span>' : '') + '</b></div>' +
+          '<div class="kv-item"><span>1:2 參考目標價</span><b class="up">' + fmt(p.target) + '</b></div>' +
+          (isLive && r.bk != null ? '<div class="kv-item"><span>突破箱頂</span><b>+' + fmt(r.bk) + '%</b></div>' : '') +
+        '</div>';
+
+    let outcomeHtml = '';
+    if (!isLive) {
+      const mxTxt = r.mx == null ? '—' : sgn(r.mx) + (r.mh != null ? '（盤中 ' + sgn(r.mh) + '）' : '') + (r.nd < 10 ? ' · ' + r.nd + '日' : '');
+      outcomeHtml =
+        '<div class="stat modal-section"><div class="modal-section-title">之後的實際走勢（以訊號日收盤價試算）</div>' +
+        '<div class="kv-grid">' +
+          '<div class="kv-item"><span>次日收盤</span><b class="' + cls(r.r1) + '">' + sgn(r.r1) + '</b></div>' +
+          '<div class="kv-item"><span>5 日收盤</span><b class="' + cls(r.r5) + '">' + sgn(r.r5) + '</b></div>' +
+          '<div class="kv-item"><span>10 日內最高</span><b class="' + cls(r.mx) + '">' + mxTxt + '</b></div>' +
+        '</div></div>';
+    }
+
+    $('ms-body').innerHTML =
+      '<div class="modal-kpis">' + kpis + '</div>' +
+      '<div class="stat modal-section"><div class="modal-section-title">雲聰三價風控參考</div>' + riskHtml + '</div>' +
+      outcomeHtml +
+      '<div style="margin-top:14px"><a class="btn primary" href="./#' + encodeURIComponent(r.c) + '">前往點位速查查看神秘點位 →</a></div>';
+
+    openModal('modal-stock');
   }
 
+  function bindRowClicks() {
+    document.addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-src]');
+      if (!tr) return;
+      openStockDetail(tr.getAttribute('data-src'), Number(tr.getAttribute('data-idx')));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tr = e.target.closest && e.target.closest('tr[data-src]');
+      if (!tr) return;
+      e.preventDefault();
+      openStockDetail(tr.getAttribute('data-src'), Number(tr.getAttribute('data-idx')));
+    });
+  }
+
+  // ---------- Render Close Tab ----------
   async function show(d) {
     cur = d;
     $('date').value = d;
     const i = IDX.d.indexOf(d);
     const dt = new Date(d + 'T00:00:00');
-    $('wd').textContent = '週' + WD[dt.getDay()] + '　第 ' + (i + 1) + ' / ' + IDX.d.length + ' 個交易日';
+    $('wd').textContent = '週' + WD[dt.getDay()] + '　第 ' + (i + 1) + ' / ' + IDX.d.length + ' 交易日';
     $('prev').disabled = i <= 0;
     $('next').disabled = i >= IDX.d.length - 1;
     history.replaceState(null, '', '#' + d);
+
     const rows = ((await loadYear(d.slice(0, 4)))[d] || []).slice();
     if (cur !== d) return;
     rows.sort((a, b) => (b.vx - a.vx));
     const fScore = fearOn(d);
     const fearBlocked = fScore != null && fScore > 75;
-    $('sum-block').hidden = $('a-block').hidden = $('k-block').hidden = false;
-    $('sum-title').textContent = d + ' 當日摘要';
-    $('stats').innerHTML = summarize(rows, fScore);
-    $('sum-note').textContent = fearBlocked ? fearBlockMsg(fScore) + '。' : '';
-    $('a-n').textContent = rows.length;
-    $('a-tbl').innerHTML = rows.length ? head(false) + '<tbody>' + rows.map((r) => rowHtml(r, false)).join('') + '</tbody>' : '';
-    $('a-tbl').parentNode.hidden = !rows.length;
-    $('a-empty').hidden = rows.length > 0;
     const yc = fearBlocked ? [] : rows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
+
+    curCloseRows = rows;
+    curCloseYc = yc;
+    curCloseFear = fScore;
+
+    $('cnt-close').textContent = rows.length + ' 檔';
+    $('close-date-tag').textContent = d + ' 官方收盤';
+
+    // 5-day quick performance hint for Strategy 1
+    const r5 = rows.map((r) => r.r5).filter((x) => x != null);
+    $('a-perf-hint').textContent = r5.length
+      ? '5日平均 ' + sgn(mean(r5)) + '（勝率 ' + Math.round(100 * r5.filter((x) => x > 0).length / r5.length) + '%）'
+      : '';
+
     $('k-n').textContent = yc.length;
     $('k-fear').innerHTML = fearBadgeHtml(fScore);
     $('k-fear-alert').hidden = !fearBlocked;
     if (fearBlocked) $('k-fear-alert').textContent = '⚠ ' + fearBlockMsg(fScore);
-    $('k-tbl').innerHTML = yc.length ? head(true) + '<tbody>' + yc.map((r) => rowHtml(r, true)).join('') + '</tbody>' : '';
+    $('k-tbl').innerHTML = yc.length ? coreHead(false) + '<tbody>' + yc.map((r, idx) => coreRowHtml(r, idx, 'close-k', true)).join('') + '</tbody>' : '';
     $('k-tbl').parentNode.hidden = !yc.length;
     $('k-empty').hidden = yc.length > 0 || fearBlocked;
     $('k-empty').textContent = rows.length
       ? '這天沒有同時符合「漲幅 ≥ 9.0%、量比 2.0～5.0x、恐慌 ≤ 75」的股票。'
       : '這天沒有第一根大陽線，所以雲聰嚴選也沒有可選的股票。';
+
+    $('a-n').textContent = rows.length;
+    $('a-tbl').innerHTML = rows.length ? coreHead(false) + '<tbody>' + rows.map((r, idx) => coreRowHtml(r, idx, 'close-a', false)).join('') + '</tbody>' : '';
+    $('a-tbl').parentNode.hidden = !rows.length;
+    $('a-empty').hidden = rows.length > 0;
+
+    updateSummaryBar();
   }
 
+  // ---------- Render Stats Modal ----------
   function renderStats() {
     const S = IDX.stats;
     if (!S) return;
@@ -468,132 +735,97 @@
     }
   }
 
+  // ---------- Render Livermore Tab ----------
   function lmRender(j, live) {
-    const rows = j.rows || [];
+    const rows = (j && j.rows) || [];
+    curLmRows = rows;
+    curLmLive = live;
+    curLmDate = live ? (j.session || '') : (j.date || '');
     $('lm-n').textContent = rows.length;
+    $('cnt-livermore').textContent = rows.length + ' 檔';
     const waitClose = live && isPostCloseWaiting(j.session);
     $('lm-banner').innerHTML = live
-      ? '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤行情）　' : '盤中掃描　') + j.session + '　掃描時間 ' + new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) + '（報價 ' + j.quote_time + '，台北時間）'
-      : '收盤結果　' + j.date + '（以收盤價判斷）';
+      ? '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤）　' : '盤中掃描　') + esc(j.session) + '　' + new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) + '（報價 ' + esc(j.quote_time) + '）'
+      : '收盤結果　' + esc(j.date) + '（以收盤價判斷，已排除漲停）';
     $('lm-warn').textContent = live
       ? (waitClose
-        ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情，完成後將自動切換為今日收盤結果。'
-        : '盤中預警，不是收盤結果：現價與推估量都是當下的暫時狀態，名單在收盤前可能增減。')
+        ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情。'
+        : '盤中預警，現價與推估量皆為暫時狀態，收盤前名單可能增減。')
       : '';
-    $('lm-tbl').innerHTML = rows.length ? '<thead><tr><th>代號</th><th>名稱</th></tr></thead><tbody>' +
-      rows.map((r) => '<tr><td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) + '</td></tr>').join('') + '</tbody>' : '';
+    $('lm-tbl').innerHTML = rows.length
+      ? '<thead><tr><th>代號</th><th style="text-align:left">名稱</th><th></th></tr></thead><tbody>' +
+        rows.map((r, idx) => '<tr tabindex="0" data-src="lm" data-idx="' + idx + '"><td class="stk-code">' + esc(r.c) + '</td><td style="text-align:left">' + esc(r.n) + '</td><td class="na" style="font-size:.8rem">詳情 ›</td></tr>').join('') + '</tbody>'
+      : '';
     $('lm-tbl').parentNode.hidden = !rows.length;
     $('lm-empty').hidden = rows.length > 0;
+    updateSummaryBar();
   }
 
-  function renderCloseSummary() {
-    const d = lastCloseDate || (lastLmClose && lastLmClose.date) || '';
-    const idyIso = (lastIntraday && lastIntraday.session) || '';
-    const hasNewerIntraday = Boolean(idyIso && (!d || idyIso > d));
-    const showClose = Boolean(d && !hasNewerIntraday && (lastCloseRows !== null || lastLmClose));
-    $('close-summary-block').hidden = !showClose;
-    if (!showClose) return;
-    const lmDate = lastLmClose && lastLmClose.date;
-    const lmRows = (lastLmClose && (!d || lmDate === d) ? lastLmClose.rows : []) || [];
-    const fbcRows = (lastCloseRows || []).slice().sort((a, b) => (b.vx - a.vx));
-    const fScore = fearOn(d);
-    const fearBlocked = fScore != null && fScore > 75;
-    const ycRows = fearBlocked ? [] : fbcRows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
-    const totalUnique = new Set([...lmRows.map((r) => r.c), ...fbcRows.map((r) => r.c)]).size;
-    $('close-banner').innerHTML = '收盤正式結果　' + esc(d) + '　共 ' + totalUnique + ' 檔符合至少一項標準（以官方收盤價計算）' + fearBadgeHtml(fScore);
-    $('close-note').textContent = '點選股票標籤可跳至下方查看完整報酬、突破明細與雲聰三價風控。';
-    const lmChips = lmRows.length
-      ? lmRows.map((r) => '<a class="chip" href="#lm-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) + '</a>').join('')
-      : '<span class="note">當日無符合條件股票</span>';
-    const fbcChips = fbcRows.length
-      ? fbcRows.map((r) => '<a class="chip' + (r.yc && !fearBlocked ? ' pick' : '') + '" href="#a-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
-          ' <small class="up">+' + fmt(r.pc, 1) + '%</small> <small>' + fmt(r.vx, 1) + 'x</small></a>').join('')
-      : '<span class="note">當日無符合條件股票</span>';
-    const ycBody = fearBlocked
-      ? '<div class="fear-alert" style="margin:0;width:100%">⚠ ' + esc(fearBlockMsg(fScore)) + '</div>'
-      : (ycRows.length
-        ? ycRows.map((r) => {
-            const p = ycThreePrices(r);
-            return '<a class="chip pick" href="#k-block"><b>' + esc(r.c) + '</b> ' + esc(r.n) +
-              ' <small class="up">+' + fmt(r.pc, 1) + '%</small>' +
-              (p.stop != null ? ' <small>守 ' + fmt(p.stop) + ' / 標 ' + fmt(p.target) + '</small>' : '') + '</a>';
-          }).join('')
-        : '<span class="note">' + (fbcRows.length ? '當日無符合雲聰嚴選標的' : '當日無第一根大陽線標的') + '</span>');
-    $('close-grid').innerHTML = [
-      '<div class="sum-card"><h3><span>利弗莫爾關鍵點</span><small>' + lmRows.length + ' 檔（排除漲停）</small></h3><div class="chips">' + lmChips + '</div></div>',
-      '<div class="sum-card"><h3><span>策略一｜第一根大陽線</span><small>' + fbcRows.length + ' 檔</small></h3><div class="chips">' + fbcChips + '</div></div>',
-      '<div class="sum-card"><h3><span>策略二｜雲聰嚴選</span><small>' + ycRows.length + ' 檔（強勢鎖籌＋情緒濾網）</small></h3><div class="chips">' + ycBody + '</div></div>',
-    ].join('');
-  }
-
-  function liveRowHtml(r, forYc) {
-    const lu = r.lu ? '<span class="tag lu">漲停</span>' : '';
-    const base = '<td class="code">' + esc(r.c) + '</td><td>' + esc(r.n) + '<span class="mk">' + (MK[r.m] || '') + '</span>' + lu + '</td><td>' +
-      fmt(r.cl) + '</td><td class="up">+' + fmt(r.pc) + '%</td><td>' + r.lot.toLocaleString() + '</td><td>' +
-      (r.plot != null ? r.plot.toLocaleString() : '—') + '</td><td>' + fmt(r.vx, 1) + 'x</td>';
-    if (forYc) {
-      return '<tr class="pick">' + base + (r.up_pct != null ? '<td>' + fmt(r.up_pct, 1) + '%</td>' : '<td class="na">—</td>') + ycRiskCells(r) + '</tr>';
-    }
-    return '<tr' + (r.yc ? ' class="pick"' : '') + '>' + base + '<td>+' + fmt(r.bk) + '%</td>' + ycTagCell(r) + '</tr>';
-  }
-
+  // ---------- Render Intraday Tab ----------
   function renderFbcLive() {
     const j = lastIntraday;
-    const iso = (j && j.session) || '';
-    const showLive = Boolean(j && iso && Array.isArray(j.fbc_rows) && (!lastCloseDate || iso > lastCloseDate));
-    $('fbc-live-block').hidden = !showLive;
-    if (!showLive) return;
+    const showLive = hasNewerIntraday();
+    $('intraday-active-wrap').hidden = !showLive;
+    $('intraday-empty-wrap').hidden = showLive;
+
+    if (!showLive) {
+      curLiveRows = []; curLiveYc = []; curLiveFear = null;
+      $('cnt-intraday').textContent = '休市';
+      if (!userPickedTab && activeTab === 'intraday') setTab('close', false);
+      updateSummaryBar();
+      return;
+    }
+
     const rows = j.fbc_rows.slice().sort((a, b) => (b.vx - a.vx));
     const fScore = j.fear_score != null ? Number(j.fear_score) : (FEAR_LATEST ? FEAR_LATEST.score : null);
     const fearBlocked = fScore != null && fScore > 75;
     const yc = fearBlocked ? [] : rows.filter((r) => r.yc).sort((a, b) => b.pc - a.pc || b.vx - a.vx);
     const luCount = rows.filter((r) => r.lu).length;
+
+    curLiveRows = rows;
+    curLiveYc = yc;
+    curLiveFear = fScore;
+
+    $('cnt-intraday').innerHTML = '<span class="live-dot" style="width:6px;height:6px;margin-right:4px"></span>' + rows.length + ' 檔';
+
     const waitClose = isPostCloseWaiting(j.session);
     const scanTime = new Date(j.generated_at).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
-    $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤行情）　' : '盤中掃描　') + esc(j.session) + '　掃描時間 ' + scanTime +
-      '（報價 ' + esc(j.quote_time) + '，台北時間）' + fearBadgeHtml(fScore);
+    $('fbc-live-banner').innerHTML = '<span class="live-dot"></span>' + (waitClose ? '盤中最後掃描（等待收盤）　' : '盤中掃描　') + esc(j.session) + '　' + scanTime + '（報價 ' + esc(j.quote_time) + '）';
     $('fbc-live-warn').textContent = waitClose
-      ? '台股已收盤，正等待證交所與櫃買中心公布當日正式收盤行情，完成後將自動切換為上方「收盤選股總覽」。'
-      : '盤中預警，不是收盤結果：以當下現價、盤中高低點與推估全日量判斷，收盤前名單皆可能增減。';
+      ? '台股已收盤，正等待官方正式收盤行情公布，完成後將自動切換至「收盤結果」。'
+      : '盤中預警非收盤結果，現價與推估全日量皆為暫時狀態，收盤前名單可能變動。';
+
     const fLin = j.frac_lin != null ? Math.round(j.frac_lin * 100) : null;
     const fCur = j.frac_cur != null ? Math.round(j.frac_cur * 100) : null;
     const fUse = (fLin != null && fCur != null) ? Math.max(fLin, fCur) : (fLin ?? fCur);
-    $('fbc-live-stats').innerHTML = [
-      stat('第一根大陽線（盤中）', rows.length + ' 檔', luCount ? '其中已漲停 ' + luCount + ' 檔' : (j.fbc_quoted != null ? '已查報價 ' + j.fbc_quoted + ' / ' + j.fbc_cand + ' 候選' : '')),
-      stat('雲聰嚴選（盤中）', yc.length + ' 檔', fearBlocked ? '恐慌 ' + fmtFear(fScore) + ' > 75 暫停' : '漲幅 ≥ 8.5%、上影 ≤ 15%、量比 2–5x'),
-      stat('推估量進度', fUse != null ? fUse + '%' : '—', (fLin != null && fCur != null) ? ('線性 ' + fLin + '% ／ U 型 ' + fCur + '%') : ''),
-    ].join('');
-    $('fbc-live-a-n').textContent = rows.length;
-    $('fbc-live-a-tbl').innerHTML = rows.length
-      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>突破箱頂</th><th>雲聰嚴選</th></tr></thead><tbody>' +
-        rows.map((r) => liveRowHtml(r, false)).join('') + '</tbody>'
-      : '';
-    $('fbc-live-a-tbl').parentNode.hidden = !rows.length;
-    $('fbc-live-a-empty').hidden = rows.length > 0;
+    const progParts = [];
+    if (fUse != null) progParts.push('推估量進度 ' + fUse + '%' + (fLin != null && fCur != null ? '（線性 ' + fLin + '% ／ U 型 ' + fCur + '%）' : ''));
+    if (luCount) progParts.push('已漲停 ' + luCount + ' 檔');
+    if (j.fbc_quoted != null) progParts.push('已查報價 ' + j.fbc_quoted + ' / ' + j.fbc_cand + ' 候選');
+    $('fbc-live-prog').textContent = progParts.join('｜');
+
     $('fbc-live-k-n').textContent = yc.length;
     $('fbc-live-fear').innerHTML = fearBadgeHtml(fScore);
     $('fbc-live-fear-alert').hidden = !fearBlocked;
     if (fearBlocked) $('fbc-live-fear-alert').textContent = '⚠ ' + fearBlockMsg(fScore);
-    $('fbc-live-k-tbl').innerHTML = yc.length
-      ? '<thead><tr><th>代號</th><th>名稱</th><th>現價</th><th>漲幅</th><th>目前量(張)</th><th>推估全日(張)</th><th>推估量比</th><th>上影線</th><th>防守停損(箱頂)</th><th>停損幅度</th><th>1:2 目標價</th></tr></thead><tbody>' +
-        yc.map((r) => liveRowHtml(r, true)).join('') + '</tbody>'
-      : '';
+    $('fbc-live-k-tbl').innerHTML = yc.length ? coreHead(true) + '<tbody>' + yc.map((r, idx) => coreRowHtml(r, idx, 'live-k', true)).join('') + '</tbody>' : '';
     $('fbc-live-k-tbl').parentNode.hidden = !yc.length;
     $('fbc-live-k-empty').hidden = yc.length > 0 || fearBlocked;
     $('fbc-live-k-empty').textContent = !rows.length
       ? '目前沒有符合「第一根大陽線」的股票，所以雲聰嚴選也沒有可選標的。'
       : '目前盤中符合條件的股票中，沒有同時滿足雲聰嚴選條件的標的。';
-  }
 
-  async function refreshCloseRows(d, force) {
-    if (!d) return;
-    const y = d.slice(0, 4);
-    if (force) delete yearCache[y];
-    const ydata = await loadYear(y);
-    lastCloseRows = (ydata[d] || []).slice();
-  }
+    $('fbc-live-a-n').textContent = rows.length;
+    $('fbc-live-a-tbl').innerHTML = rows.length ? coreHead(true) + '<tbody>' + rows.map((r, idx) => coreRowHtml(r, idx, 'live-a', false)).join('') + '</tbody>' : '';
+    $('fbc-live-a-tbl').parentNode.hidden = !rows.length;
+    $('fbc-live-a-empty').hidden = rows.length > 0;
 
-  const INTRADAY_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/picks-live/intraday.json';
+    if (!userPickedTab && !(location.hash && /^\#\d{4}-\d{2}-\d{2}$/.test(location.hash))) {
+      setTab('intraday', false);
+    } else {
+      updateSummaryBar();
+    }
+  }
 
   async function loadLm() {
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
@@ -606,6 +838,7 @@
     if (twFear) loadFearData(twFear);
     lastIntraday = idy;
     lastLmClose = cls_;
+
     if (newIdx && newIdx.d && newIdx.d.length) {
       const newLast = newIdx.last || newIdx.d[newIdx.d.length - 1];
       const changed = newLast !== lastCloseDate || newIdx.updated !== IDX.updated;
@@ -613,27 +846,34 @@
         const wasOnLatest = cur === IDX.d[IDX.d.length - 1];
         IDX = newIdx;
         lastCloseDate = newLast;
-        await refreshCloseRows(lastCloseDate, true);
+        delete yearCache[lastCloseDate.slice(0, 4)];
         const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
         $('date').min = first; $('date').max = last;
         const tot = IDX.a.reduce((s, x) => s + x, 0);
         const upd = IDX.updated ? new Date(IDX.updated).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
-        $('meta').textContent = '資料日 ' + first + ' ～ ' + last + '，共 ' + IDX.d.length + ' 個交易日、' + tot.toLocaleString() + ' 筆訊號' + (upd ? '；更新於 ' + upd + '（台北時間）' : '');
+        $('meta').textContent = '資料日 ' + first + ' ～ ' + last + '，共 ' + IDX.d.length + ' 交易日、' + tot.toLocaleString() + ' 筆訊號' + (upd ? '；更新於 ' + upd : '');
         renderStats();
         if (wasOnLatest) show(last);
       }
     }
+
     const iso = (idy && idy.session) || '';
     if (idy && iso && (!cls_ || iso > cls_.date)) lmRender(idy, true);
     else if (cls_) lmRender(cls_, false);
-    else { $('lm-banner').textContent = '尚無資料'; $('lm-n').textContent = '0'; $('lm-empty').hidden = false; $('lm-tbl').parentNode.hidden = true; }
+    else {
+      curLmRows = []; $('lm-banner').textContent = '尚無資料'; $('lm-n').textContent = '0'; $('cnt-livermore').textContent = '0 檔';
+      $('lm-empty').hidden = false; $('lm-tbl').parentNode.hidden = true;
+    }
     renderFbcLive();
-    renderCloseSummary();
   }
 
-  function go(d) { return show(IDX.d[nearest(d)]); }
+  function go(d) {
+    if (activeTab !== 'close') setTab('close', true);
+    return show(IDX.d[nearest(d)]);
+  }
 
   async function init() {
+    bindRowClicks();
     try {
       const [idxRes, fearRes] = await Promise.all([
         fetch('data/picks/index.json', { cache: 'no-cache' }),
@@ -651,23 +891,24 @@
     }
     const first = IDX.d[0], last = IDX.d[IDX.d.length - 1];
     lastCloseDate = IDX.last || last;
-    await refreshCloseRows(lastCloseDate, false);
-    renderFbcLive();
-    renderCloseSummary();
     $('date').min = first; $('date').max = last;
     const tot = IDX.a.reduce((s, x) => s + x, 0);
     const upd = IDX.updated ? new Date(IDX.updated).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
-    $('meta').textContent = '資料日 ' + first + ' ～ ' + last + '，共 ' + IDX.d.length + ' 個交易日、' + tot.toLocaleString() + ' 筆訊號' + (upd ? '；更新於 ' + upd + '（台北時間）' : '');
+    $('meta').textContent = '資料日 ' + first + ' ～ ' + last + '，共 ' + IDX.d.length + ' 交易日、' + tot.toLocaleString() + ' 筆訊號' + (upd ? '；更新於 ' + upd : '');
     renderStats();
-    $('prev').onclick = () => { const i = IDX.d.indexOf(cur); if (i > 0) show(IDX.d[i - 1]); };
-    $('next').onclick = () => { const i = IDX.d.indexOf(cur); if (i < IDX.d.length - 1) show(IDX.d[i + 1]); };
-    $('latest').onclick = () => { if (IDX && IDX.d && IDX.d.length) show(IDX.d[IDX.d.length - 1]); };
+    renderFbcLive();
+
+    $('prev').onclick = () => { const i = IDX.d.indexOf(cur); if (i > 0) { if (activeTab !== 'close') setTab('close', true); show(IDX.d[i - 1]); } };
+    $('next').onclick = () => { const i = IDX.d.indexOf(cur); if (i < IDX.d.length - 1) { if (activeTab !== 'close') setTab('close', true); show(IDX.d[i + 1]); } };
+    $('latest').onclick = () => { if (IDX && IDX.d && IDX.d.length) { if (activeTab !== 'close') setTab('close', true); show(IDX.d[IDX.d.length - 1]); } };
     $('date').onchange = (e) => { if (e.target.value) go(e.target.value); };
     document.addEventListener('keydown', (e) => {
+      if (openModalId) return;
       if (e.target && e.target.tagName === 'INPUT') return;
       if (e.key === 'ArrowLeft') $('prev').click();
       if (e.key === 'ArrowRight') $('next').click();
     });
+
     const h = (location.hash || '').slice(1);
     let start = last;
     if (/^\d{4}-\d{2}-\d{2}$/.test(h)) start = IDX.d[nearest(h)];
