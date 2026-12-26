@@ -1,20 +1,13 @@
-name: News feed
+name: Daily focus calendar
 
-# 快訊頁（news.html）的資料：由 GitHub Actions 啟動後進行 310 分鐘（約 5.2 小時）超長接力，每 2 分鐘抓一次公開 RSS、全球行情與美國經濟日曆，整理成 news.json。
-# cron 精簡為每小時 1 次（避開整點），降低被 GitHub 排程節流丟包的機率；搭配 310 分鐘接力與 concurrency 排隊接棒，只要 5 小時內有任一班觸發即可無縫續跑。
-# 資料放在獨立分支 news-data（只有一個 commit、每次強制覆蓋），不污染 main 的歷史，也不會觸發 Pages 重新部署。
-# 英文標題／摘要用免金鑰的 Google 翻譯網頁端點翻成繁中；譯文快取在同分支的 translations.json（不重翻舊新聞，過期清除），失敗就顯示英文、下次再試。
-# 只有出現新快訊、有快訊過期、全球行情變動、新翻譯完成，或距上次寫入超過 30 分鐘才推送（避免無意義 commit）。
-# 所有來源失敗時只出警告、保留舊資料，job 仍成功。
+# 今日焦點（news.html）排程：每天台北時間早上 07:30（UTC 23:30）自動執行一次，
+# 抓取全球總經行事曆、美股／亞歐台權值財報、台股除權息與固定週期結算事件，
+# 整理成結構化 news.json 推送至獨立分支 news-data（單一 commit 覆蓋，不觸發 Pages 重建）。
+# 任一來源失敗會警告並續跑；全部外部來源失敗時保留舊資料並軟性成功結束。
 on:
   schedule:
-    - cron: "17 * * * *"
-  workflow_dispatch:
-    inputs:
-      minutes:
-        description: "接力執行幾分鐘（每 120 秒抓一次，預設 310 分鐘超長接力，設 0 只跑 1 輪）"
-        required: false
-        default: "310"
+    - cron: "30 23 * * *"
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -24,9 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  news:
+  calendar:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,74 +30,53 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-opencc-${{ runner.os }}-v1
+          key: pip-calendar-${{ runner.os }}-v1
 
-      - name: Install OpenCC
-        run: pip install --quiet opencc-python-reimplemented || echo "::warning::OpenCC install failed; simplified Chinese stays as is"
+      - name: Install yfinance (optional leader earnings)
+        run: pip install --quiet yfinance || echo "::warning::yfinance install failed; continuing without yfinance"
 
-      - name: Load previous data (news-data branch)
+      - name: Load previous news.json (news-data branch)
         run: |
           mkdir -p out
           if git fetch --depth=1 origin news-data 2>/dev/null; then
-            git show FETCH_HEAD:news.json > out/prev.json || rm -f out/prev.json
-            git show FETCH_HEAD:translations.json > out/prev_tr.json 2>/dev/null || rm -f out/prev_tr.json
+            git show FETCH_HEAD:news.json > out/prev.json 2>/dev/null || rm -f out/prev.json
           else
             echo "no news-data branch yet"
           fi
 
-      - name: Fetch and publish loop
+      - name: Build daily focus calendar JSON
         run: |
           set -euo pipefail
-          export GIT_AUTHOR_NAME="news-bot" GIT_AUTHOR_EMAIL="news-bot@users.noreply.github.com"
-          export GIT_COMMITTER_NAME="news-bot" GIT_COMMITTER_EMAIL="news-bot@users.noreply.github.com"
+          : > out/step_out.txt
+          ARGS=""
+          [ -s out/prev.json ] && ARGS="--prev out/prev.json"
+          GITHUB_OUTPUT=out/step_out.txt python3 scripts/update_calendar.py $ARGS --out out/news.json
 
-          RUN_MINUTES="${{ github.event.inputs.minutes || '310' }}"
-          INTERVAL=120
-          START_TS=$(date +%s)
-          DEADLINE=$(( START_TS + RUN_MINUTES * 60 ))
-          i=0
-          PENDING_PUSH=0
+      - name: Publish to news-data branch (with retry)
+        run: |
+          set -euo pipefail
+          if [ ! -s out/news.json ]; then
+            echo "::warning::out/news.json is empty; skipping publish"
+            exit 0
+          fi
+          if ! grep -q '^changed=true$' out/step_out.txt; then
+            echo "No changes to publish (kept previous valid data)"
+            exit 0
+          fi
+          export GIT_AUTHOR_NAME="calendar-bot" GIT_AUTHOR_EMAIL="calendar-bot@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="calendar-bot" GIT_COMMITTER_EMAIL="calendar-bot@users.noreply.github.com"
 
-          while true; do
-            i=$((i + 1))
-            echo "=== Pass $i ($(date -u +%H:%M:%SZ)) ==="
-            : > out/step_out.txt
-            rm -f out/news.json out/translations.json
-            ARGS=""
-            [ -s out/prev.json ] && ARGS="--prev out/prev.json"
-            [ -s out/prev_tr.json ] && ARGS="$ARGS --tcache-in out/prev_tr.json"
+          BLOB=$(git hash-object -w out/news.json)
+          TREE=$(printf '100644 blob %s\tnews.json\n' "$BLOB" | git mktree)
+          COMMIT=$(git commit-tree "$TREE" -m "daily-focus $(date -u +%Y-%m-%dT%H:%MZ)")
 
-            if timeout 240 env GITHUB_OUTPUT=out/step_out.txt python3 scripts/news_fetch.py $ARGS --out out/news.json --tcache-out out/translations.json; then
-              if { [ "$PENDING_PUSH" -eq 1 ] || grep -q '^changed=true$' out/step_out.txt; } && [ -s out/news.json ] && [ -s out/translations.json ]; then
-                BLOB=$(git hash-object -w out/news.json)
-                TBLOB=$(git hash-object -w out/translations.json)
-                TREE=$(printf '100644 blob %s\tnews.json\n100644 blob %s\ttranslations.json\n' "$BLOB" "$TBLOB" | git mktree)
-                COMMIT=$(git commit-tree "$TREE" -m "news $(date -u +%Y-%m-%dT%H:%MZ)")
-                if git push --force origin "$COMMIT":refs/heads/news-data; then
-                  PENDING_PUSH=0
-                  echo "Published news-data on pass $i"
-                else
-                  PENDING_PUSH=1
-                  echo "::warning::git push failed on pass $i; will retry next pass"
-                fi
-              else
-                echo "No changes to publish on pass $i"
-              fi
-              [ -s out/news.json ] && cp out/news.json out/prev.json
-              [ -s out/translations.json ] && cp out/translations.json out/prev_tr.json
-            else
-              echo "::warning::news_fetch crashed or timed out on pass $i; keeping old data"
+          for attempt in 1 2 3; do
+            if git push --force origin "$COMMIT":refs/heads/news-data; then
+              echo "Published news-data on attempt $attempt"
+              exit 0
             fi
-
-            NOW_TS=$(date +%s)
-            if [ "$NOW_TS" -ge "$DEADLINE" ]; then
-              echo "Relay budget (${RUN_MINUTES}m) reached after $i passes"
-              break
-            fi
-            REMAIN=$(( DEADLINE - NOW_TS ))
-            SLEEP_SEC=$(( REMAIN < INTERVAL ? REMAIN : INTERVAL ))
-            if [ "$SLEEP_SEC" -le 0 ]; then
-              break
-            fi
-            sleep "$SLEEP_SEC"
+            echo "::warning::git push failed on attempt $attempt; retrying in 5s"
+            sleep 5
           done
+          echo "::warning::git push to news-data failed after 3 attempts; exiting softly"
+          exit 0

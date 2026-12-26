@@ -5,116 +5,181 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="美股、債市、台股即時快訊時間軸：彙整彭博、CNBC、MarketWatch、經濟日報等公開 RSS 的標題、時間與原文連結，每 2 分鐘由 GitHub Actions 更新，只保留近 24 小時。僅供參考，非投資建議。">
-  <title>快訊｜美股・債市・台股</title>
+  <meta name="description" content="今日焦點：彙整台股、美股／美債、日本、歐英、中港當日與本週重要總經數據、權值股財報、除權息與期權結算行事曆（全部換算台灣時間）。僅供參考，非投資建議。">
+  <title>今日焦點｜各市場行事曆與權值財報</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
-      --bg: #f4f1ea; --bg-elev: #fffcf6; --ink: #18201e; --ink-soft: #313d39; --muted: #4a5552; --line: #d8d0c1;
-      --accent: #1a574d; --accent-soft: #e2eee8; --up: #b82020; --down: #126b40;
-      --pick-bg: #e2f5ea; --warn-bg: #f8edd4; --warn: #8c5f0d;
-      --shadow: 0 1px 2px rgba(24,32,30,.05), 0 8px 24px rgba(24,32,30,.06); --radius: 14px;
-      --font: "Source Han Sans TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+      --bg: #f5f5f7; --bg-elev: #ffffff; --ink: #1d1d1f; --ink-soft: #424245; --muted: #6e6e73; --line: rgba(0,0,0,.09);
+      --accent: #0071e3; --accent-soft: rgba(0,113,227,.10);
+      --high: #d70015; --high-bg: rgba(215,0,21,.10);
+      --med: #b25000; --med-bg: rgba(255,149,0,.13);
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #121614; --bg-elev: #1c221f; --ink: #f1f5f2; --ink-soft: #d5dfd9; --muted: #b0bbb5; --line: #2e3832;
-        --accent: #94d8c8; --accent-soft: #1f3630; --up: #ff8585; --down: #76ebb0;
-        --pick-bg: #153627; --warn-bg: #3d3014; --warn: #f4ca76;
-        --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 24px rgba(0,0,0,.26);
+        --bg: #000000; --bg-elev: #1c1c1e; --ink: #f5f5f7; --ink-soft: #d2d2d7; --muted: #a1a1a6; --line: rgba(255,255,255,.11);
+        --accent: #2997ff; --accent-soft: rgba(41,151,255,.16);
+        --high: #ff453a; --high-bg: rgba(255,69,58,.16);
+        --med: #ffd60a; --med-bg: rgba(255,214,10,.15);
       }
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
       font-family: var(--font); background: var(--bg); color: var(--ink);
-      line-height: 1.72; font-size: 16.5px; letter-spacing: .015em;
-      text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+      line-height: 1.6; font-size: 16px; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
     }
-    @media (max-width: 480px) { body { font-size: 16px; } }
-    .wrap { max-width: 880px; margin: 0 auto; padding: 22px 16px 68px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-    .sitenav { margin: 0 0 18px; font-size: .96rem; display: flex; gap: 8px; flex-wrap: wrap; }
-    .sitenav a {
-      color: var(--accent); text-decoration: none; font-weight: 650;
-      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev);
-      transition: border-color .15s, background .15s;
-    }
-    .sitenav a:hover { border-color: var(--accent); background: var(--accent-soft); }
-    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #f7fffc; pointer-events: none; }
-    @media (prefers-color-scheme: dark) { .sitenav a[aria-current="page"] { color: #0f201b; } }
-    @media (max-width: 480px) { .sitenav { gap: 6px; font-size: .9rem; } .sitenav a { padding: 5px 11px; } }
-    h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.3; letter-spacing: .02em; margin: 0 0 10px; }
-    @media (max-width: 480px) { h1 { font-size: 1.5rem; } }
-    .meta { color: var(--muted); font-size: .95rem; line-height: 1.65; margin: 0 0 8px; }
-    .note { color: var(--ink-soft); font-size: .94rem; line-height: 1.7; max-width: 44rem; margin: 0; }
+    body.modal-open { overflow: hidden; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 16px 72px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .sitenav { margin: 0 0 18px; font-size: .95rem; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sitenav a { color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); }
+    .sitenav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; pointer-events: none; }
+
+    h1 { margin: 0 0 6px; font-size: 1.65rem; font-weight: 700; line-height: 1.25; }
+    h2 { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.35; }
+    .meta { color: var(--muted); font-size: .88rem; line-height: 1.55; margin: 0; }
     a { color: var(--accent); }
-    .bar2 { background: color-mix(in srgb, var(--bg) 94%, transparent); padding: 10px 0 8px; margin-top: 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tabs button, .tog { font: inherit; font-size: .94rem; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); border-radius: 999px; padding: 6px 14px; min-height: 38px; cursor: pointer; font-weight: 650; }
-    .tabs button[aria-pressed="true"], .tog[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg-elev); }
-    .tabs button small { font-weight: 500; opacity: .78; margin-left: 4px; }
-    #orig { margin-left: auto; }
-    .ob { font: inherit; font-size: .82rem; border: 1px solid var(--line); background: var(--bg); color: var(--accent); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-weight: 650; }
-    .ob[aria-expanded="true"] { background: var(--accent-soft); }
-    .orig { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 6px 6px 0; font-size: .9rem; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
-    .orig b { color: var(--ink); font-weight: 650; }
-    .stale { margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 650; line-height: 1.6; }
-    .day { margin: 20px 0 8px; font-size: .92rem; color: var(--muted); font-weight: 700; letter-spacing: .04em; }
-    ol.tl { list-style: none; margin: 0; padding: 0; }
-    li.it { position: relative; display: grid; grid-template-columns: 3.6rem 1fr; gap: 0 12px; padding: 13px 14px 12px 14px; margin: 0 0 8px; background: var(--bg-elev); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; }
-    li.it.imp { border-left-color: var(--up); }
-    li.it.new { box-shadow: 0 0 0 2px var(--accent-soft) inset; }
-    .tm { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .95rem; color: var(--muted); padding-top: 2px; }
-    li.it.imp .tm { color: var(--up); }
-    .ti { font-weight: 650; font-size: 1.02rem; line-height: 1.55; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; display: inline-block; }
-    li.it.imp .ti { font-weight: 800; }
-    .ti:hover { text-decoration: underline; }
-    .sm { margin: 5px 0 0; font-size: .94rem; line-height: 1.68; color: var(--ink-soft); overflow-wrap: anywhere; }
-    .tags { margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap; font-size: .82rem; align-items: center; color: var(--muted); }
-    .tag { border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; background: var(--bg); }
-    .tag.src { font-weight: 700; color: var(--ink); }
-    .tag.bbg { background: var(--ink); color: var(--bg-elev); border-color: var(--ink); }
-    .tag.jin10 { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 700; }
-    .tag.c-us { color: #175780; } .tag.c-bond { color: #8c5f0d; } .tag.c-tw { color: var(--accent); }
-    .tag.hot { color: var(--up); border-color: var(--up); font-weight: 700; }
-    @media (prefers-color-scheme: dark) { .tag.c-us { color: #86cff5; } .tag.c-bond { color: #f4ca76; } }
-    .world { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 14px 0 10px; }
-    .wcard { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-variant-numeric: tabular-nums; line-height: 1.35; }
-    .wcard .wn { font-size: .78rem; color: var(--muted); font-weight: 650; }
-    .wcard .wp { font-size: .98rem; font-weight: 700; color: var(--ink); margin-top: 2px; }
-    .wcard .wc { font-size: .8rem; font-weight: 650; margin-top: 1px; }
-    .wcard .wc.up { color: var(--up); } .wcard .wc.dn { color: var(--down); } .wcard .wc.fl { color: var(--muted); }
-    details.eco { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0 6px; }
-    details.eco summary { cursor: pointer; font-weight: 650; font-size: .92rem; color: var(--accent); list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    details.eco summary::-webkit-details-marker { display: none; }
-    details.eco summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
-    details.eco[open] summary::before { transform: rotate(90deg); }
-    details.eco .eco-next { color: var(--ink-soft); font-weight: 500; font-size: .86rem; }
-    .eco-list { list-style: none; margin: 10px 0 2px; padding: 0; border-top: 1px dashed var(--line); }
-    .eco-row { display: grid; grid-template-columns: 5.8rem 1fr auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .88rem; align-items: baseline; }
-    .eco-row:last-child { border-bottom: none; }
-    .eco-row.past { opacity: .62; }
-    .eco-tm { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 650; white-space: nowrap; }
-    .eco-nm { color: var(--ink); font-weight: 650; }
-    .eco-nm .eh { display: inline-block; font-size: .74rem; padding: 0 5px; border-radius: 5px; margin-right: 5px; background: var(--up); color: #fff; font-weight: 700; }
-    .eco-nm .em { display: inline-block; font-size: .74rem; padding: 0 5px; border-radius: 5px; margin-right: 5px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-weight: 700; }
-    .eco-fp { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .82rem; white-space: nowrap; }
-    details.src { margin: 22px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.65; }
-    details.src summary { cursor: pointer; font-weight: 650; color: var(--accent); }
-    details.src ul { columns: 2; padding-left: 18px; margin: 10px 0; }
-    .bad { color: var(--up); }
-    .empty { padding: 28px 0; text-align: center; color: var(--muted); }
-    footer { color: var(--muted); font-size: .9rem; line-height: 1.7; margin-top: 24px; }
-    @media (max-width: 480px) {
-      #orig { margin-left: 0; }
-      .world { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-      .wcard { padding: 7px 8px; }
-      .wcard .wp { font-size: .9rem; }
-      .eco-row { grid-template-columns: 5.2rem 1fr; }
-      .eco-fp { grid-column: 2; }
-      .tabs button, .tog { font-size: .9rem; padding: 5px 11px; min-height: 36px; }
-      li.it { grid-template-columns: 3.1rem 1fr; gap: 0 8px; padding: 11px 10px 10px 11px; }
-      details.src ul { columns: 1; }
+    .btn { font: inherit; font-size: .86rem; font-weight: 600; padding: 7px 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+
+    /* Control Bar */
+    .ctrl-card { padding: 14px 16px; margin: 14px 0 18px; display: flex; flex-direction: column; gap: 11px; }
+    .ctrl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+    .seg, .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg button, .tabs button, .tog {
+      font: inherit; font-size: .88rem; padding: 7px 14px; min-height: 38px;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .tabs .cnt { font-size: .76rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--bg-nested, rgba(0,0,0,.06)); }
+    .tabs button[aria-pressed="true"] .cnt { background: rgba(255,255,255,.22); color: #fff; }
+    @media (max-width: 600px) {
+      .ctrl-card { padding: 12px; }
+      .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+      .tabs::-webkit-scrollbar { display: none; }
+      .seg button, .tabs button, .tog { font-size: .84rem; padding: 6px 12px; min-height: 38px; flex: 0 0 auto; }
+    }
+
+    /* Section Card */
+    section.card { padding: 16px 18px; margin: 16px 0; }
+    @media (max-width: 600px) { section.card { padding: 14px 12px; margin: 14px 0; } }
+    .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 12px; }
+
+    /* Timeline List (4 key elements per item) */
+    .day-label { font-size: .82rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; margin: 14px 0 6px; padding-left: 2px; }
+    .day-label:first-child { margin-top: 2px; }
+    .tl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .ev-row {
+      display: grid; grid-template-columns: 5.4rem 1fr auto; gap: 6px 12px; align-items: center;
+      padding: 11px 13px; border-radius: 12px;
+      background: var(--bg-nested, rgba(0,0,0,.028)); border: 1px solid var(--line);
+      cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .ev-row:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .ev-row:focus-visible { outline: none; border-color: var(--accent); }
+    .ev-row.past { opacity: .66; }
+
+    .ev-time { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-variant-numeric: tabular-nums; }
+    .ev-time b { font-size: .95rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
+    .ev-time small { font-size: .72rem; color: var(--muted); line-height: 1.2; }
+
+    .ev-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .ev-title { font-size: .96rem; font-weight: 650; color: var(--ink); line-height: 1.38; overflow-wrap: anywhere; }
+    .ev-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+
+    .ev-metric { font-size: .84rem; font-weight: 600; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    @media (max-width: 600px) {
+      .ev-row { grid-template-columns: 4.3rem 1fr; gap: 4px 10px; padding: 10px 11px; }
+      .ev-metric { grid-column: 2; text-align: left; white-space: normal; font-size: .8rem; color: var(--muted); }
+      .ev-title { font-size: .92rem; }
+    }
+
+    /* Lamps & Type Pills */
+    .imp-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .73rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+    .imp-pill.high { color: var(--high); background: var(--high-bg); }
+    .imp-pill.med { color: var(--med); background: var(--med-bg); }
+    .cat-pill { display: inline-block; font-size: .73rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--bg-elev); border: 1px solid var(--line); color: var(--ink-soft); }
+
+    /* Market Grouped Section */
+    .mkt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 760px) { .mkt-grid { grid-template-columns: 1fr; } }
+    .mkt-box { padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .mkt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    .mkt-head h3 { margin: 0; font-size: .98rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .mkt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .mkt-item {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      padding: 7px 8px; border-radius: 9px; cursor: pointer; font-size: .87rem;
+      transition: background-color 140ms ease;
+    }
+    .mkt-item:hover { background: var(--accent-soft); }
+    .mkt-item-left { min-width: 0; display: flex; align-items: baseline; gap: 6px; flex: 1 1 auto; }
+    .mkt-dt { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; flex: 0 0 auto; }
+    .mkt-ttl { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mkt-right { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+    .dot.high { background: var(--high); }
+    .dot.med { background: var(--med); }
+
+    /* Empty State */
+    .empty-box { padding: 26px 14px; text-align: center; color: var(--muted); }
+    .empty-box p { margin: 0 0 12px; font-size: .96rem; color: var(--ink-soft); font-weight: 550; }
+    .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+    /* Source Status Details */
+    details.src-details { margin-top: 18px; padding: 12px 15px; }
+    details.src-details summary { cursor: pointer; font-size: .88rem; font-weight: 650; color: var(--accent); }
+    .src-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 12px; font-size: .84rem; color: var(--muted); }
+    .src-ok { color: var(--down, #1b8a4b); font-weight: 700; }
+    .src-fail { color: var(--high); font-weight: 700; }
+
+    footer { color: var(--muted); font-size: .84rem; line-height: 1.65; margin-top: 16px; }
+
+    /* Detail Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px 14px;
+      background: rgba(0, 0, 0, .46);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    .modal-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .modal-dialog {
+      width: 100%; max-width: 540px; max-height: min(86vh, 720px);
+      display: flex; flex-direction: column;
+      background: var(--bg-solid, var(--bg-elev));
+      border: 1px solid var(--line-strong, var(--line));
+      border-radius: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, .30);
+      overflow: hidden;
+      transform: translateY(10px) scale(.985);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-dialog { transform: translateY(0) scale(1); }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { font-size: 1.1rem; margin: 0 0 3px; }
+    .modal-close {
+      width: 34px; height: 34px; border-radius: 999px !important;
+      border: 1px solid var(--line-strong, var(--line)) !important;
+      background: var(--bg-nested, rgba(0,0,0,.05)) !important;
+      color: var(--ink) !important; font-size: 1.2rem; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0;
+    }
+    .modal-close:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: var(--accent-soft) !important; }
+    .modal-body { padding: 16px 18px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .m-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+    .m-kpi { padding: 9px 10px; }
+    .m-kpi label { display: block; font-size: .74rem; color: var(--muted); margin-bottom: 2px; }
+    .m-kpi b { font-size: .96rem; font-variant-numeric: tabular-nums; }
+    .m-detail { padding: 12px 14px; font-size: .92rem; line-height: 1.65; color: var(--ink-soft); margin: 10px 0 14px; }
+    .m-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+    @media (max-width: 600px) {
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal-dialog { max-width: 100%; max-height: 86vh; border-radius: 20px 20px 0 0; border-bottom: none; }
+      .modal-body { padding: 14px 14px max(22px, env(safe-area-inset-bottom)); }
     }
   </style>
   <link rel="stylesheet" href="apple-theme.css">
@@ -126,216 +191,321 @@
         <a href="./">點位速查</a>
         <a href="picks.html">選股</a>
         <a href="fear.html">恐慌指數</a>
-        <a href="news.html" aria-current="page">快訊</a>
+        <a href="news.html" aria-current="page">今日焦點</a>
         <a href="gamma.html">Gamma</a>
         <a href="bonds.html">美債雷達</a>
         <a href="ai-market.html">AI 市場追蹤</a>
         <a href="forecast.html">股市未來預測</a>
       </nav>
-      <h1>快訊</h1>
-      <p class="meta" id="meta">讀取資料中…</p>
-      <p class="note">彙整近 24 小時美股、債市與台股重點快訊（台北時間，最新在上方）。英文標題與摘要自動翻成繁中，每則皆可展開「原文」或點擊標題回原網站閱讀。</p>
+      <h1>今日焦點</h1>
+      <p class="meta" id="meta">讀取行事曆資料中…</p>
     </header>
 
-    <section class="world" id="world" aria-label="全球即時行情" hidden></section>
-    <details class="eco" id="eco" hidden></details>
+    <!-- 頂部極簡控制列 -->
+    <section class="card ctrl-card" aria-label="篩選控制列">
+      <div class="ctrl-top">
+        <div class="seg" role="group" aria-label="時間範圍">
+          <button type="button" id="scope-today" data-scope="today" aria-pressed="true">今日必看</button>
+          <button type="button" id="scope-week" data-scope="week" aria-pressed="false">本週總覽</button>
+        </div>
+        <button type="button" class="tog" id="imp-toggle" aria-pressed="false">🔴 重大（點此含中等）</button>
+      </div>
+      <div class="tabs" id="mkt-tabs" role="group" aria-label="市場篩選"></div>
+    </section>
 
-    <div class="bar2">
-      <div class="tabs" id="tabs" role="group" aria-label="分類"></div>
-      <button class="tog" id="orig" type="button" aria-pressed="false">全部顯示英文原文</button>
-      <button class="tog" id="imp" type="button" aria-pressed="false">只看重點</button>
-    </div>
-    <div id="stale" class="stale" hidden></div>
-    <div id="list"><p class="empty">讀取資料中…</p></div>
+    <!-- 第一區：今日必看時間軸 -->
+    <section class="card" aria-labelledby="h-tl">
+      <div class="sec-head">
+        <h2 id="h-tl">今日必看時間軸</h2>
+        <span class="meta" id="tl-sub">全部換算為台灣時間（TST）</span>
+      </div>
+      <div id="tl-container"><p class="meta">載入中…</p></div>
+    </section>
 
-    <details class="src" id="srcs"><summary>資料來源狀態</summary><ul id="srcl"></ul></details>
-    <footer>標題、摘要與連結版權屬各來源；本頁只做彙整索引，不轉載全文，也不繞過任何付費牆。「重點」由關鍵字（聯準會、CPI、非農、關稅、暴跌等）自動標記，非編輯判斷，不構成投資建議。英文內容經 Google 翻譯網頁端點機器翻譯，請以原文為準。全球行情來自 Yahoo Finance，美國經濟日曆來自 ForexFactory 公開週曆，彭博與金十數據標題取自公開 RSS（經濟日報轉載的彭博中文標為「彭博（中文）」）。資料由 GitHub Actions 每 2 分鐘接力更新，本頁自動刷新。</footer>
+    <!-- 第二區：各市場重點清單 -->
+    <section class="card" aria-labelledby="h-mkt">
+      <div class="sec-head">
+        <h2 id="h-mkt">各市場重點清單</h2>
+        <span class="meta" id="mkt-sub">點擊任一項目查看白話影響解讀與來源</span>
+      </div>
+      <div id="mkt-container"><p class="meta">載入中…</p></div>
+    </section>
+
+    <details class="card src-details" id="src-details">
+      <summary>資料來源更新狀態</summary>
+      <ul class="src-list" id="src-list"></ul>
+    </details>
+
+    <footer>資料來源：Forex Factory 全球總經行事曆、Nasdaq 財報行事曆、台灣證交所 OpenAPI、Yahoo Finance 與固定週期推算。每日台北時間 07:30 自動更新，僅供研究參考，非投資建議。</footer>
   </div>
+
+  <!-- 事件詳情彈窗 -->
+  <div class="modal-backdrop" id="modal-ev" role="dialog" aria-modal="true" aria-labelledby="me-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <h2 id="me-title">事件詳情</h2>
+          <p class="meta" id="me-sub"></p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="關閉視窗">×</button>
+      </div>
+      <div class="modal-body" id="me-body"></div>
+    </div>
+  </div>
+
 <script>
 (function () {
   "use strict";
   var REPO = "xswcde12345-byte/mystery-levels";
-  var DATA = "https://raw.githubusercontent.com/" + REPO + "/news-data/news.json";
-  var SHA_API = "https://api.github.com/repos/" + REPO + "/commits/news-data";
-  var CATS = [["main", "主要"], ["us", "美股"], ["bond", "債市"], ["tw", "台股"], ["oth", "其他"]];
-  var CN = { us: "美股", bond: "債市", tw: "台股", oth: "其他" };
-  var state = { cat: "main", impOnly: false, allOrig: false, open: {}, data: null, seen: null, sha: null, etag: null, apiBlockedUntil: 0, lastVisLoad: 0 };
+  var DATA_URL = "https://raw.githubusercontent.com/" + REPO + "/news-data/news.json";
+  var MARKETS = [
+    { k: "all", label: "全部" },
+    { k: "tw", label: "🇹🇼 台股" },
+    { k: "us", label: "🇺🇸 美股／美債" },
+    { k: "jp", label: "🇯🇵 日本" },
+    { k: "eu", label: "🇪🇺 歐英" },
+    { k: "cn", label: "🇨🇳 中港" }
+  ];
+  var WD = ["日", "一", "二", "三", "四", "五", "六"];
+
+  var state = { scope: "today", market: "all", includeMed: false, data: null, eventMap: {} };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : "#"; }
-  var fmtT = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false });
-  var fmtD = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", weekday: "short" });
-  var fmtFull = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-  function tm(t) { return fmtT.format(new Date(t * 1000)); }
-  function inCat(x, c) {
-    if (c === "main") return x.cats.some(function (k) { return k !== "oth"; });
-    return x.cats.indexOf(c) >= 0;
+  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
+
+  function todayTstIso() {
+    try {
+      var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+      var g = function (t) { return (parts.find(function (p) { return p.type === t; }) || {}).value || ""; };
+      return g("year") + "-" + g("month") + "-" + g("day");
+    } catch (e) {
+      return (state.data && state.data.today) || "";
+    }
   }
-  function counts(items) {
-    var o = {};
-    CATS.forEach(function (c) { o[c[0]] = items.filter(function (x) { return inCat(x, c[0]); }).length; });
-    return o;
+
+  function fmtDateLabel(iso, todayIso) {
+    if (!iso) return "";
+    var dt = new Date(iso + "T00:00:00");
+    var m = dt.getMonth() + 1, d = dt.getDate(), w = WD[dt.getDay()];
+    var tag = iso === todayIso ? " · 今日" : "";
+    return m + "/" + d + "（週" + w + "）" + tag;
   }
-  function renderTabs() {
-    var n = state.data ? counts(state.data.items) : {};
-    $("tabs").innerHTML = CATS.map(function (c) {
-      return '<button type="button" data-c="' + c[0] + '" aria-pressed="' + (state.cat === c[0]) + '">' + c[1] + (n[c[0]] != null ? "<small>" + n[c[0]] + "</small>" : "") + "</button>";
-    }).join("");
+
+  function shortDate(iso) {
+    if (!iso || iso.length < 10) return "";
+    return parseInt(iso.slice(5, 7), 10) + "/" + parseInt(iso.slice(8, 10), 10);
   }
-  function render() {
-    renderTabs();
-    var d = state.data;
-    if (!d) return;
-    var now = Date.now() / 1000;
-    var items = d.items.filter(function (x) { return inCat(x, state.cat) && (!state.impOnly || x.imp) && x.t >= now - d.window_hours * 3600; });
-    if (!items.length) { $("list").innerHTML = '<p class="empty">這個分類目前沒有快訊</p>'; return; }
-    var html = "", lastDay = "", seen = state.seen;
-    items.forEach(function (x) {
-      var day = fmtD.format(new Date(x.t * 1000));
-      if (day !== lastDay) { html += (lastDay ? "</ol>" : "") + '<div class="day">' + esc(day) + '</div><ol class="tl">'; lastDay = day; }
-      var isNew = seen && !seen[x.id];
-      var bbg = /^彭博/.test(x.src);
-      var j10 = /^金十/.test(x.src);
-      var cats = x.cats.map(function (k) { return '<span class="tag c-' + k + '">' + CN[k] + "</span>"; }).join("");
-      var tr = !!(x.tz || x.sz);                       // 有譯文：預設顯示繁中，原文可展開
-      var title = x.tz || x.title, summ = x.sz || x.sum;
-      var showO = tr && (state.allOrig || state.open[x.id]);
-      var ltag = (x.lang === "en" && !tr) ? ' lang="en"' : "";
-      html += '<li class="it' + (x.imp ? " imp" : "") + (isNew ? " new" : "") + '"><div class="tm">' + tm(x.t) + "</div><div>" +
-        '<a class="ti" href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer"' + ltag + ">" + esc(title) + "</a>" +
-        (summ ? '<p class="sm"' + ltag + ">" + esc(summ) + "</p>" : "") +
-        (showO ? '<div class="orig" lang="en"><b>' + esc(x.title) + "</b>" + (x.sum ? "<br>" + esc(x.sum) : "") + ' <a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer">原文連結 ↗</a></div>' : "") +
-        '<div class="tags">' + (x.imp ? '<span class="tag hot">重點</span>' : "") + '<span class="tag src' + (bbg ? " bbg" : (j10 ? " jin10" : "")) + '">' + esc(x.src) + "</span>" + cats +
-        (tr ? '<button type="button" class="ob" data-o="' + esc(x.id) + '" aria-expanded="' + !!showO + '">原文</button><span class="tag">機器翻譯</span>' : (x.lang === "en" ? '<span class="tag">英文・翻譯稍後補上</span>' : "")) +
-        (isNew ? '<span class="tag hot">新</span>' : "") + "</div></div></li>";
+
+  // ---------- Modal Manager ----------
+  var modalOpen = false;
+  function openEventModal(id) {
+    var ev = state.eventMap[id];
+    if (!ev) return;
+    $("me-title").textContent = (ev.flag ? ev.flag + " " : "") + ev.title;
+    var subParts = [fmtDateLabel(ev.date, todayTstIso()), (ev.time || "") + (ev.session_tag ? " " + ev.session_tag : ""), ev.market_label || ""];
+    $("me-sub").textContent = subParts.filter(Boolean).join("｜");
+
+    var impHtml = ev.impact === "high"
+      ? '<span class="imp-pill high">🔴 重大</span>'
+      : '<span class="imp-pill med">🟠 中等</span>';
+    var badges = '<div class="ev-badges">' + impHtml + '<span class="cat-pill">' + esc(ev.category || "事件") + '</span>' +
+      (ev.title_en && ev.title_en !== ev.title ? '<span class="meta" style="font-size:.78rem">' + esc(ev.title_en) + '</span>' : '') + '</div>';
+
+    var kpiHtml = "";
+    if (ev.forecast || ev.previous || ev.actual) {
+      kpiHtml = '<div class="m-kpis">' +
+        '<div class="stat m-kpi"><label>市場預期</label><b>' + esc(ev.forecast || "—") + '</b></div>' +
+        '<div class="stat m-kpi"><label>前值／去年同期</label><b>' + esc(ev.previous || "—") + '</b></div>' +
+        '<div class="stat m-kpi"><label>實際公布</label><b>' + esc(ev.actual || "待公布") + '</b></div>' +
+      '</div>';
+    } else if (ev.metric_text) {
+      kpiHtml = '<div class="stat m-detail" style="margin:10px 0"><b>重點數據：</b>' + esc(ev.metric_text) + '</div>';
+    }
+
+    var detailHtml = '<div class="stat m-detail"><b style="color:var(--ink);display:block;margin-bottom:3px">白話影響解讀</b>' +
+      esc(ev.detail || "留意公布前後該市場與相關類股的短線波動。") + '</div>';
+
+    var url = safeUrl(ev.url);
+    var footHtml = '<div class="m-foot"><span class="meta">來源：' + esc(ev.source || "公開資料") + '</span>' +
+      (url ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">前往原始來源 ↗</a>' : '') + '</div>';
+
+    $("me-body").innerHTML = badges + kpiHtml + detailHtml + footHtml;
+    var el = $("modal-ev");
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add("open"); });
+    document.body.classList.add("modal-open");
+    modalOpen = true;
+    var cb = el.querySelector("[data-close-modal]");
+    if (cb) cb.focus({ preventScroll: true });
+  }
+
+  function closeModal() {
+    if (!modalOpen) return;
+    var el = $("modal-ev");
+    el.classList.remove("open");
+    setTimeout(function () { if (!el.classList.contains("open")) el.hidden = true; }, 190);
+    document.body.classList.remove("modal-open");
+    modalOpen = false;
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-close-modal]") || e.target.classList.contains("modal-backdrop")) { closeModal(); return; }
+    var evEl = e.target.closest("[data-ev-id]");
+    if (evEl) { openEventModal(evEl.getAttribute("data-ev-id")); return; }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && modalOpen) { e.preventDefault(); closeModal(); }
+    if ((e.key === "Enter" || e.key === " ") && !modalOpen) {
+      var evEl = e.target.closest && e.target.closest("[data-ev-id]");
+      if (evEl) { e.preventDefault(); openEventModal(evEl.getAttribute("data-ev-id")); }
+    }
+  });
+
+  // ---------- Filtering & Rendering ----------
+  function getBaseEvents() {
+    var all = (state.data && Array.isArray(state.data.events)) ? state.data.events : [];
+    var todayIso = (state.data && state.data.today) || todayTstIso();
+    return all.filter(function (ev) {
+      if (state.scope === "today" && ev.date !== todayIso) return false;
+      if (!state.includeMed && ev.impact !== "high") return false;
+      return true;
     });
-    $("list").innerHTML = html + "</ol>";
   }
-  function renderWorld() {
-    var w = state.data && state.data.world;
-    var el = $("world");
-    if (!w || !w.length) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = w.map(function (q) {
-      var dec = q.d != null ? q.d : 2;
-      var pv = (q.p == null || !isFinite(Number(q.p))) ? "—" : Number(q.p).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (q.k === "bp" ? "%" : "");
-      var c = q.c, cls = "fl", ctxt = "—";
-      if (c != null) {
-        cls = c > 0 ? "up" : (c < 0 ? "dn" : "fl");
-        ctxt = (c > 0 ? "+" : "") + (q.k === "bp" ? c.toFixed(1) + " bp" : c.toFixed(2) + "%");
-      }
-      return '<div class="wcard"><div class="wn">' + esc(q.n) + '</div><div class="wp">' + pv + '</div><div class="wc ' + cls + '">' + ctxt + "</div></div>";
+
+  function renderControls() {
+    $("scope-today").setAttribute("aria-pressed", state.scope === "today" ? "true" : "false");
+    $("scope-week").setAttribute("aria-pressed", state.scope === "week" ? "true" : "false");
+    var impBtn = $("imp-toggle");
+    impBtn.setAttribute("aria-pressed", state.includeMed ? "true" : "false");
+    impBtn.textContent = state.includeMed ? "🟠 含中等（切回只看重大）" : "🔴 重大（點此含中等）";
+
+    var base = getBaseEvents();
+    $("mkt-tabs").innerHTML = MARKETS.map(function (m) {
+      var cnt = m.k === "all" ? base.length : base.filter(function (e) { return e.market === m.k; }).length;
+      return '<button type="button" data-mkt="' + m.k + '" aria-pressed="' + (state.market === m.k ? "true" : "false") + '">' +
+        m.label + ' <span class="cnt">' + cnt + '</span></button>';
     }).join("");
   }
-  function renderEco() {
-    var eco = state.data && state.data.eco;
-    var evs = eco && eco.events;
-    var el = $("eco");
-    if (!evs || !evs.length) { el.hidden = true; return; }
-    var now = Date.now() / 1000;
-    var nextEv = evs.find(function (e) { return e.t >= now && e.i === "H"; }) || evs.find(function (e) { return e.t >= now; });
-    var nextTxt = nextEv ? "下一場：" + fmtFull.format(new Date(nextEv.t * 1000)) + " " + nextEv.n : "本週重要美國數據皆已公布";
-    el.hidden = false;
-    el.innerHTML = "<summary><span>本週美國經濟日曆（" + evs.length + ' 場）</span><span class="eco-next">' + esc(nextTxt) + '</span></summary><ul class="eco-list">' +
-      evs.map(function (e) {
-        var past = e.t < now - 1800;
-        var fp = [];
-        if (e.f) fp.push("預 " + e.f);
-        if (e.p) fp.push("前 " + e.p);
-        return '<li class="eco-row' + (past ? " past" : "") + '"><div class="eco-tm">' + esc(fmtFull.format(new Date(e.t * 1000))) + '</div><div class="eco-nm"><span class="' +
-          (e.i === "H" ? "eh" : "em") + '">' + (e.i === "H" ? "高" : "中") + "</span>" + esc(e.n) + '</div><div class="eco-fp">' + esc(fp.join(" · ") || "—") + "</div></li>";
-      }).join("") + "</ul>";
-  }
-  function renderMeta() {
-    var d = state.data;
-    if (!d) return;
-    var g = new Date(d.generated_at);
-    var ageMin = Math.round((Date.now() - g.getTime()) / 60000);
-    $("meta").textContent = "資料更新於 " + fmtFull.format(g) + "（台北時間，約 " + Math.max(ageMin, 0) + " 分鐘前）・共 " + d.n + " 則・保留近 " + d.window_hours + " 小時";
-    var st = $("stale");
-    if (ageMin > 30) { st.hidden = false; st.textContent = "資料已 " + ageMin + " 分鐘沒更新（GitHub 排程可能延遲，稍後會自動恢復）。"; } else { st.hidden = true; }
-    $("srcl").innerHTML = d.sources.map(function (s) {
-      return "<li>" + esc(s.name) + "（" + esc(s.id) + "）" + (s.ok ? " " + s.n + " 則" : ' <span class="bad">失敗</span>') + "</li>";
-    }).join("");
-  }
-  function applyData(d) {
-    if (state.data && d.generated_at && state.data.generated_at && new Date(d.generated_at) < new Date(state.data.generated_at)) {
-      renderMeta();
+
+  function renderTimeline(filtered, todayIso) {
+    $("h-tl").textContent = state.scope === "today" ? "今日必看時間軸" : "本週重點時間軸";
+    $("tl-sub").textContent = "共 " + filtered.length + " 筆｜台灣時間（TST）由早到晚";
+
+    if (!filtered.length) {
+      var msg = state.scope === "today"
+        ? "今日無重大數據或權值財報，盤面以技術與籌碼為主"
+        : "目前篩選條件下無符合項目";
+      var actions = [];
+      if (state.scope === "today") actions.push('<button type="button" class="btn" id="empty-to-week">切換查看本週總覽 →</button>');
+      if (!state.includeMed) actions.push('<button type="button" class="btn" id="empty-inc-med">改為顯示含中等事件</button>');
+      $("tl-container").innerHTML = '<div class="empty-box"><p>' + msg + '</p>' +
+        (actions.length ? '<div class="empty-actions">' + actions.join("") + '</div>' : '') + '</div>';
+      var b1 = $("empty-to-week");
+      if (b1) b1.onclick = function () { state.scope = "week"; render(); };
+      var b2 = $("empty-inc-med");
+      if (b2) b2.onclick = function () { state.includeMed = true; render(); };
       return;
     }
-    var prevIds = state.data ? state.data.items.reduce(function (o, x) { o[x.id] = 1; return o; }, {}) : null;
-    if (prevIds) state.seen = prevIds;
-    state.data = d;
-    renderMeta(); renderWorld(); renderEco(); render();
-  }
-  function fetchJson(url) {
-    return fetch(url, { cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+
+    var groups = {}, order = [];
+    filtered.forEach(function (ev) {
+      if (!groups[ev.date]) { groups[ev.date] = []; order.push(ev.date); }
+      groups[ev.date].push(ev);
     });
+
+    var html = order.map(function (dIso) {
+      var pastDay = dIso < todayIso;
+      var itemsHtml = groups[dIso].map(function (ev) {
+        var impBadge = ev.impact === "high"
+          ? '<span class="imp-pill high">🔴 重大</span>'
+          : '<span class="imp-pill med">🟠 中等</span>';
+        return '<li class="ev-row' + (pastDay ? " past" : "") + '" tabindex="0" data-ev-id="' + esc(ev.id) + '">' +
+          '<div class="ev-time"><b>' + esc(ev.time || "—") + '</b>' + (ev.session_tag ? '<small>' + esc(ev.session_tag) + '</small>' : '') + '</div>' +
+          '<div class="ev-main"><div class="ev-title">' + esc((ev.flag ? ev.flag + " " : "") + ev.title) + '</div>' +
+            '<div class="ev-badges">' + impBadge + '<span class="cat-pill">' + esc(ev.category || "事件") + '</span></div></div>' +
+          '<div class="ev-metric">' + esc(ev.metric_text || "—") + '</div>' +
+        '</li>';
+      }).join("");
+      return '<div class="day-label">' + esc(fmtDateLabel(dIso, todayIso)) + '</div><ul class="tl-list">' + itemsHtml + '</ul>';
+    }).join("");
+    $("tl-container").innerHTML = html;
   }
-  function load() {
-    var now = Date.now();
-    var p;
-    if (now >= state.apiBlockedUntil) {
-      var hdrs = { Accept: "application/vnd.github.sha" };
-      if (state.etag) hdrs["If-None-Match"] = state.etag;
-      p = fetch(SHA_API, { cache: "no-store", headers: hdrs })
-        .then(function (r) {
-          if (r.status === 304) return null;
-          if (r.status === 403 || r.status === 429) { state.apiBlockedUntil = now + 600000; throw new Error("rate"); }
-          if (!r.ok) throw new Error("api " + r.status);
-          var nextEtag = r.headers.get("etag");
-          return r.text().then(function (sha) { return { sha: (sha || "").trim(), etag: nextEtag }; });
-        })
-        .then(function (info) {
-          if (!info) { renderMeta(); return null; }
-          var sha = info.sha;
-          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("bad sha");
-          if (sha === state.sha && state.data) { if (info.etag) state.etag = info.etag; renderMeta(); return null; }
-          return fetchJson("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/news.json").then(function (d) {
-            state.sha = sha;
-            if (info.etag) state.etag = info.etag;
-            return d;
-          });
-        })
-        .catch(function () {
-          return fetchJson(DATA + "?t=" + Math.floor(Date.now() / 60000));
-        });
-    } else {
-      p = fetchJson(DATA + "?t=" + Math.floor(Date.now() / 60000));
+
+  function renderMarkets(baseEvents, todayIso) {
+    var listMarkets = state.market === "all"
+      ? MARKETS.filter(function (m) { return m.k !== "all"; })
+      : MARKETS.filter(function (m) { return m.k === state.market; });
+
+    var cards = listMarkets.map(function (m) {
+      var evs = baseEvents.filter(function (e) { return e.market === m.k; });
+      var body = evs.length
+        ? '<ul class="mkt-list">' + evs.map(function (ev) {
+            var dtTxt = (state.scope === "week" ? shortDate(ev.date) + " " : "") + (ev.time || "");
+            return '<li class="mkt-item" tabindex="0" data-ev-id="' + esc(ev.id) + '">' +
+              '<div class="mkt-item-left"><span class="dot ' + (ev.impact === "high" ? "high" : "med") + '"></span>' +
+              '<span class="mkt-dt">' + esc(dtTxt) + '</span>' +
+              '<span class="mkt-ttl">' + esc(ev.title) + '</span></div>' +
+              '<div class="mkt-right"><span class="cat-pill">' + esc(ev.category || "") + '</span></div>' +
+            '</li>';
+          }).join("") + '</ul>'
+        : '<p class="meta" style="padding:8px 2px">' + (state.scope === "today" ? "今日無重點項目" : "本週無符合項目") + '</p>';
+      return '<div class="stat mkt-box"><div class="mkt-head"><h3>' + m.label + '</h3><span class="meta">' + evs.length + ' 筆</span></div>' + body + '</div>';
+    }).join("");
+    $("mkt-container").innerHTML = '<div class="mkt-grid">' + cards + '</div>';
+  }
+
+  function render() {
+    renderControls();
+    if (!state.data) return;
+    var todayIso = state.data.today || todayTstIso();
+    var base = getBaseEvents();
+    var filtered = state.market === "all" ? base : base.filter(function (e) { return e.market === state.market; });
+    renderTimeline(filtered, todayIso);
+    renderMarkets(base, todayIso);
+  }
+
+  function loadData(d) {
+    if (!d || d.schema !== "daily-focus-v1") {
+      // 尚未切換至新格式時友善提示
+      $("meta").textContent = "今日焦點行事曆資料尚未首次產生，請稍候排程完成。";
+      $("tl-container").innerHTML = '<div class="empty-box"><p>正在等待新版今日焦點排程首次更新…</p></div>';
+      $("mkt-container").innerHTML = "";
+      return;
     }
-    p.then(function (d) { if (d) applyData(d); })
-      .catch(function (e) {
-        if (!state.data) $("list").innerHTML = '<p class="empty bad">讀取失敗：' + esc(e.message) + "，稍後會自動重試</p>";
-      });
+    state.data = d;
+    state.eventMap = {};
+    (d.events || []).forEach(function (ev) { state.eventMap[ev.id] = ev; });
+
+    $("meta").textContent = "更新於 " + (d.updated_tst || "—") + "（台北時間）｜區間 " + (d.today || "—") + " ～ " + (d.window_end || "—") + "｜共 " + (d.total || 0) + " 筆";
+    $("src-list").innerHTML = (d.sources || []).map(function (s) {
+      return '<li>' + esc(s.name) + '：<span class="' + (s.ok ? "src-ok" : "src-fail") + '">' + (s.ok ? s.count + " 筆" : "暫時失敗") + '</span></li>';
+    }).join("");
+    render();
   }
-  $("tabs").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-c]");
-    if (b) { state.cat = b.getAttribute("data-c"); render(); }
+
+  // Controls binding
+  document.querySelectorAll("[data-scope]").forEach(function (btn) {
+    btn.addEventListener("click", function () { state.scope = btn.getAttribute("data-scope"); render(); });
   });
-  $("orig").addEventListener("click", function () {
-    state.allOrig = !state.allOrig; this.setAttribute("aria-pressed", String(state.allOrig)); render();
-  });
-  $("list").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-o]");
+  $("imp-toggle").addEventListener("click", function () { state.includeMed = !state.includeMed; render(); });
+  $("mkt-tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-mkt]");
     if (!b) return;
-    var id = b.getAttribute("data-o");
-    if (state.open[id]) delete state.open[id]; else state.open[id] = 1;
+    state.market = b.getAttribute("data-mkt");
     render();
   });
-  $("imp").addEventListener("click", function () {
-    state.impOnly = !state.impOnly; this.setAttribute("aria-pressed", String(state.impOnly)); render();
-  });
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) return;
-    var t = Date.now();
-    if (t - state.lastVisLoad >= 15000) { state.lastVisLoad = t; load(); }
-    else renderMeta();
-  });
-  renderTabs(); load();
-  setInterval(function () { if (!document.hidden) load(); }, 90000);
-  setInterval(renderMeta, 60000);
+
+  // Support optional ?preview=URL for local testing; production always fetches news-data branch
+  var qs = new URLSearchParams(location.search);
+  var srcUrl = qs.get("preview") || (DATA_URL + "?t=" + Math.floor(Date.now() / 60000));
+  fetch(srcUrl, { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(loadData)
+    .catch(function (err) {
+      $("meta").textContent = "資料讀取失敗：" + (err && err.message ? err.message : err);
+      $("tl-container").innerHTML = '<div class="empty-box"><p>暫時無法載入今日焦點資料，請稍後重新整理。</p></div>';
+      $("mkt-container").innerHTML = "";
+    });
 })();
 </script>
 <script>document.querySelector('.sitenav a[aria-current="page"]')?.scrollIntoView({inline:'center',block:'nearest'});</script>
