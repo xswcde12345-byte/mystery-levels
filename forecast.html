@@ -162,7 +162,7 @@
       <div class="hero-top">
         <h1>股市未來預測</h1>
       </div>
-      <p class="meta">以開源金融 K 線基礎模型 <strong>Kronos-small</strong> 結合隱含波動（VIX/VXN/MOVE）、跨市場領先與恐慌／籌碼／Gamma 因子，每日盤後自動推算「台股、納指、標普 500、費半、美債 10Y、TLT」未來 5 個交易日 80% 波動區間。</p>
+      <p class="meta">以開源金融 K 線基礎模型 <strong>Kronos-small</strong> 結合隱含波動（VIX/VXN/MOVE）、跨市場領先與恐慌／籌碼／Gamma 因子，各市場開盤期間每 30 分鐘與盤後自動推算「台股、納指、標普 500、費半、美債 10Y、TLT」未來 5 個交易日 80% 波動區間。</p>
       <div class="badges" id="fc-badges">
         <span class="pill">載入模型資料中…</span>
       </div>
@@ -231,7 +231,7 @@
     </section>
 
     <div class="notice">免責聲明：本頁為開源 AI 模型之統計推演結果，僅供研究與觀察市場波動區間參考，不構成任何投資建議。</div>
-    <footer>每日盤後由 GitHub Actions（純 CPU）自動更新資料檔 <code>data/forecast.json</code>。 <a href="./">回點位速查</a></footer>
+    <footer>各市場開盤期間每 30 分鐘與盤後由 GitHub Actions（純 CPU）自動更新資料檔 <code>data/forecast.json</code>。 <a href="./">回點位速查</a></footer>
   </div>
 
 <script>
@@ -338,7 +338,7 @@
           <div><span>5 日 P90 上緣</span><b class="up">${d5 ? fmtVal(d5.high, unit) : '–'}</b><span>${hiD.short}</span></div>
         </div>
         <div class="fc-foot">
-          <span>收盤日 ${esc(it.last_date || '–')}</span>
+          <span>${it.is_intraday ? '盤中即時' : '收盤日'} ${esc(it.last_date || '–')}</span>
           <span>預測至 ${d5 ? esc(d5.date) : '–'}</span>
         </div>
         ${calHtml}
@@ -456,8 +456,8 @@
             const c = hist[idx].close;
             const prev = idx > 0 ? hist[idx - 1].close : null;
             const chg = prev != null ? fmtDelta(c, prev, unit).short : null;
-            return `<b>${esc(d)}</b>${idx === nH - 1 ? '（最新收盤）' : ''}<br>` +
-              `實際收盤：<b>${fmtVal(c, unit)}</b>${chg && chg !== '–' ? `（${chg}）` : ''}`;
+            return `<b>${esc(d)}</b>${idx === nH - 1 ? (it.is_intraday ? '（盤中最新）' : '（最新收盤）') : ''}<br>` +
+              `${idx === nH - 1 && it.is_intraday ? '盤中現價' : '實際收盤'}：<b>${fmtVal(c, unit)}</b>${chg && chg !== '–' ? `（${chg}）` : ''}`;
           }
           const f = fc[idx - nH];
           const dayN = idx - nH + 1;
@@ -529,7 +529,7 @@
             symbol: ['none', 'none'],
             lineStyle: { color: muted, type: 'dashed', width: 1.2 },
             label: {
-              formatter: '最新收盤',
+              formatter: it.is_intraday ? '盤中最新' : '最新收盤',
               position: 'insideEndTop',
               color: muted,
               fontSize: 11,
@@ -578,7 +578,7 @@
     $('fc-chart-title').textContent = `${it.name || k}（${it.symbol || ''}）近 30 日與未來 5 日預測`;
     const fc = it.forecast || [];
     const endDate = fc.length ? fc[fc.length - 1].date : '–';
-    $('fc-chart-sub').textContent = `基準收盤 ${it.last_date || '–'}（${fmtVal(it.last_close, unit)}）→ 推演至 ${endDate}（80% 區間帶）`;
+    $('fc-chart-sub').textContent = `${it.is_intraday ? '盤中基準' : '基準收盤'} ${it.last_date || '–'}（${fmtVal(it.last_close, unit)}）→ 推演至 ${endDate}（80% 區間帶）`;
     renderChart(it, k);
     renderTable(it, k);
   }

@@ -48,6 +48,7 @@ import us_calendar  # noqa: E402
 DEFAULT_OUT = os.path.join(ROOT, "data", "forecast.json")
 DEFAULT_HIST = os.path.join(ROOT, "data", "forecast_history.json")
 TPE = ZoneInfo("Asia/Taipei")
+NYC = ZoneInfo("America/New_York")
 
 TOKENIZER_ID = "NeoQuasar/Kronos-Tokenizer-base"
 MODEL_ID = "NeoQuasar/Kronos-small"
@@ -923,10 +924,31 @@ def fuse_and_calibrate(
 
 
 # ---------------- I/O & Main ----------------
-def has_valid_v2_forecast(entry: dict | None, expected_last_date: str, hist_entries: list[dict]) -> bool:
+def is_market_intraday(key: str, last_date: str, now_utc: dt.datetime | None = None) -> bool:
+    """判斷最新一筆 K 棒是否仍處於該市場盤中尚未收盤定稿。"""
+    now = now_utc or dt.datetime.now(dt.timezone.utc)
+    if key == "TWII":
+        local = now.astimezone(TPE)
+        return local.date().isoformat() == last_date and (local.hour, local.minute) < (13, 35)
+    local = now.astimezone(NYC)
+    return local.date().isoformat() == last_date and (local.hour, local.minute) < (16, 10)
+
+
+def has_valid_v2_forecast(
+    entry: dict | None,
+    expected_last_date: str,
+    expected_last_close: float,
+    expected_intraday: bool,
+    hist_entries: list[dict],
+) -> bool:
     if not isinstance(entry, dict):
         return False
     if entry.get("last_date") != expected_last_date:
+        return False
+    prev_close = entry.get("last_close")
+    if prev_close is None or abs(float(prev_close) - float(expected_last_close)) >= 1e-6:
+        return False
+    if bool(entry.get("is_intraday", False)) != bool(expected_intraday):
         return False
     fc = entry.get("forecast")
     hist = entry.get("history")
@@ -1057,7 +1079,9 @@ def main(argv: list[str] | None = None) -> int:
     ledger_indices = ledger.get("indices") if isinstance(ledger.get("indices"), dict) else {}
 
     fetched: dict[str, tuple[str, str, object, str, list[dict]]] = {}
+    intraday_map: dict[str, bool] = {}
     need_infer: list[str] = []
+    now_utc = dt.datetime.now(dt.timezone.utc)
 
     for key, name, symbol, cal_mod, unit in TARGETS:
         log(f"Fetching {key} ({symbol})...")
@@ -1066,15 +1090,22 @@ def main(argv: list[str] | None = None) -> int:
             warn(f"forecast fetch insufficient bars for {key} ({symbol}): got {len(rows)} < {MIN_BARS}; keeping existing entry")
             continue
         last_date = rows[-1]["date"]
+        last_close = round(float(rows[-1]["close"]), 2)
+        intraday = is_market_intraday(key, last_date, now_utc)
+        intraday_map[key] = intraday
         fetched[key] = (name, symbol, cal_mod, unit, rows)
         hist_entries = (ledger_indices.get(key) or {}).get("entries") or []
-        close_map_check = {r["date"]: float(r["close"]) for r in rows}
+        close_map_check = {
+            r["date"]: float(r["close"])
+            for r in rows
+            if not (intraday and r["date"] == last_date)
+        }
         res_cnt = len(collect_resolved_samples([r for r in hist_entries if r.get("origin_date", "") < last_date], close_map_check))
         need_bf = args.backfill_origins > 0 and res_cnt < RIDGE_MIN_SAMPLES
-        if args.force or need_bf or not has_valid_v2_forecast(existing_indices.get(key), last_date, hist_entries):
+        if args.force or need_bf or not has_valid_v2_forecast(existing_indices.get(key), last_date, last_close, intraday, hist_entries):
             need_infer.append(key)
         else:
-            log(f"  {key} already up to date ({last_date}, samples={res_cnt}); skipping inference")
+            log(f"  {key} already up to date ({last_date}, close={last_close}, intraday={intraday}, samples={res_cnt}); skipping inference")
 
     if not fetched and not existing_indices:
         warn("forecast: all market fetches failed and no existing forecast.json; skipping")
@@ -1125,7 +1156,12 @@ def main(argv: list[str] | None = None) -> int:
                 all_active_tags.add(t)
             continue
 
-        close_map = {r["date"]: float(r["close"]) for r in rows}
+        is_intraday = intraday_map.get(key, False)
+        close_map = {
+            r["date"]: float(r["close"])
+            for r in rows
+            if not (is_intraday and r["date"] == last_date)
+        }
         past_entries = [r for r in prev_entries if r.get("origin_date", "") < last_date]
         resolved = collect_resolved_samples(past_entries, close_map)
 
@@ -1186,6 +1222,7 @@ def main(argv: list[str] | None = None) -> int:
                 "unit": unit,
                 "last_date": last_date,
                 "last_close": last_close,
+                "is_intraday": is_intraday,
                 "history": history,
                 "forecast": final_fc,
                 "calibration": calibration,
@@ -1209,8 +1246,9 @@ def main(argv: list[str] | None = None) -> int:
 
             any_updated = True
             hr_txt = f"{hit_rate_80 * 100:.1f}%" if hit_rate_80 is not None else "warmup"
+            session_tag = "盤中" if is_intraday else "收盤"
             log(
-                f"  {key} ({last_date} close={last_close}) -> D+5 {final_fc[-1]['date']} "
+                f"  {key} ({last_date} {session_tag}={last_close}) -> D+5 {final_fc[-1]['date']} "
                 f"[{final_fc[-1]['low']}, {final_fc[-1]['mid']}, {final_fc[-1]['high']}] | "
                 f"samples={len(resolved)} hit80={hr_txt} scale={scale} "
                 f"dom={MODEL_DISPLAY[dom_key]}({weights[dom_key]:.2f}) "
