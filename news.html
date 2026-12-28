@@ -60,6 +60,11 @@
       .seg button, .tabs button, .tog { font-size: .84rem; padding: 6px 12px; min-height: 38px; flex: 0 0 auto; }
     }
 
+    /* Weekly Highlights Strip */
+    .hl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .86rem; color: var(--ink-soft); }
+    .hl-bar b { color: var(--accent); font-weight: 700; white-space: nowrap; }
+    .hl-bar span { overflow-wrap: anywhere; }
+
     /* Section Card */
     section.card { padding: 16px 18px; margin: 16px 0; }
     @media (max-width: 600px) { section.card { padding: 14px 12px; margin: 14px 0; } }
@@ -211,6 +216,7 @@
         <button type="button" class="tog" id="imp-toggle" aria-pressed="false">🔴 重大（點此含中等）</button>
       </div>
       <div class="tabs" id="mkt-tabs" role="group" aria-label="市場篩選"></div>
+      <div class="hl-bar" id="hl-bar" hidden><b>本週焦點</b><span id="hl-text"></span></div>
     </section>
 
     <!-- 第一區：今日必看時間軸 -->
@@ -477,6 +483,12 @@
     (d.events || []).forEach(function (ev) { state.eventMap[ev.id] = ev; });
 
     $("meta").textContent = "更新於 " + (d.updated_tst || "—") + "（台北時間）｜區間 " + (d.today || "—") + " ～ " + (d.window_end || "—") + "｜共 " + (d.total || 0) + " 筆";
+    if (Array.isArray(d.weekly_highlights) && d.weekly_highlights.length) {
+      $("hl-text").textContent = d.weekly_highlights.join(" ｜ ");
+      $("hl-bar").hidden = false;
+    } else {
+      $("hl-bar").hidden = true;
+    }
     $("src-list").innerHTML = (d.sources || []).map(function (s) {
       return '<li>' + esc(s.name) + '：<span class="' + (s.ok ? "src-ok" : "src-fail") + '">' + (s.ok ? s.count + " 筆" : "暫時失敗") + '</span></li>';
     }).join("");

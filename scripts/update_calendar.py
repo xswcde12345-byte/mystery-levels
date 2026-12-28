@@ -27,6 +27,13 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+HERE = str(Path(__file__).resolve().parent)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import tw_calendar  # noqa: E402
+import us_calendar  # noqa: E402
+
 TST = dt.timezone(dt.timedelta(hours=8))
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -115,8 +122,16 @@ ECO_ZH: list[tuple[str, str]] = [
     ("Building Permits", "營建許可"),
     ("Housing Starts", "新屋開工"),
     ("Crude Oil Inventories", "EIA 原油庫存"),
+    ("Natural Gas Storage", "EIA 天然氣庫存"),
     ("10-y Bond Auction", "10 年期美債標售"),
     ("30-y Bond Auction", "30 年期美債標售"),
+    ("Chicago PMI", "芝加哥 PMI"),
+    ("Prelim Wholesale Inventories m/m", "批發庫存月率初值"),
+    ("Final Wholesale Inventories m/m", "批發庫存月率終值"),
+    ("S&P/CS Composite-20 HPI y/y", "Case-Shiller 20 城房價年率"),
+    ("HPI m/m", "FHFA 房價指數月率"),
+    ("Goods Trade Balance", "商品貿易帳"),
+    ("Prelim Industrial Production m/m", "工業產出月率初值"),
     ("Fed Chair Powell Speaks", "鮑爾談話"),
     ("Fed Chair Warsh Speaks", "沃許談話"),
     ("Treasury Sec Bessent Speaks", "美財長貝森特談話"),
@@ -159,6 +174,48 @@ ECO_ZH: list[tuple[str, str]] = [
 ]
 
 COUNTRY_PREFIX = {"USD": "美國", "JPY": "日本", "EUR": "歐元區", "GBP": "英國", "CNY": "中國"}
+
+# Forex Factory 在淡季／跨年週常將關鍵數據降標為 Low；命中以下白名單仍收錄並給予適當重要度
+FF_LOW_HIGH_KEYS: tuple[str, ...] = (
+    "fomc",
+    "federal funds rate",
+    "non-farm employment",
+    "unemployment rate",
+    "unemployment claims",
+    "core cpi",
+    "cpi y/y",
+    "cpi m/m",
+    "core pce",
+    "pce price index",
+    "ism manufacturing",
+    "ism services",
+    "chicago pmi",
+    "manufacturing pmi",
+    "non-manufacturing pmi",
+    "boj policy",
+    "boj summary of opinions",
+    "ecb press conference",
+    "gdp q/q",
+    "advance gdp",
+)
+FF_LOW_MED_KEYS: tuple[str, ...] = (
+    "wholesale inventories",
+    "s&p/cs composite-20",
+    "case-shiller",
+    "crude oil inventories",
+    "retail sales",
+    "durable goods",
+    "consumer confidence",
+    "consumer sentiment",
+    "jolts",
+    "adp non-farm",
+    "pending home sales",
+    "existing home sales",
+    "new home sales",
+    "industrial production",
+    "trade balance",
+    "bond auction",
+)
 
 US_EARNINGS_WHITELIST: set[str] = {
     "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD",
@@ -279,7 +336,22 @@ def fetch_forexfactory(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[str,
                 if country not in FF_COUNTRY_MAP:
                     continue
                 imp_raw = (item.get("impact") or "").strip()
-                if imp_raw not in ("High", "Medium"):
+                title_en = (item.get("title") or "").strip()
+                if not title_en:
+                    continue
+                t_low = title_en.lower()
+                if imp_raw == "High":
+                    impact = "high"
+                elif imp_raw == "Medium":
+                    impact = "medium"
+                elif imp_raw == "Low":
+                    if any(k in t_low for k in FF_LOW_HIGH_KEYS):
+                        impact = "high"
+                    elif any(k in t_low for k in FF_LOW_MED_KEYS):
+                        impact = "medium"
+                    else:
+                        continue
+                else:
                     continue
                 ds = (item.get("date") or "").strip()
                 if not ds:
@@ -291,12 +363,9 @@ def fetch_forexfactory(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[str,
                 ev_d = dt_obj.date()
                 if ev_d < start_d or ev_d > end_d:
                     continue
-                title_en = (item.get("title") or "").strip()
-                if not title_en:
-                    continue
                 date_str = ev_d.isoformat()
                 time_str = dt_obj.strftime("%H:%M")
-                dedup_key = (country, title_en.lower(), date_str, time_str)
+                dedup_key = (country, t_low, date_str, time_str)
                 if dedup_key in seen:
                     continue
                 seen.add(dedup_key)
@@ -326,7 +395,7 @@ def fetch_forexfactory(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[str,
                     "market_label": MARKET_META[mkt_key]["label"],
                     "title": title_zh,
                     "title_en": title_en,
-                    "impact": "high" if imp_raw == "High" else "medium",
+                    "impact": impact,
                     "category": "總經",
                     "metric_text": metric_text,
                     "forecast": forecast,
@@ -388,10 +457,12 @@ def fetch_nasdaq_earnings(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[s
         "User-Agent": UA,
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "identity",
         "Origin": "https://www.nasdaq.com",
         "Referer": "https://www.nasdaq.com/",
     }
 
+    consecutive_timeouts = 0
     cur = start_d
     while cur <= end_d:
         if cur.weekday() >= 5:  # 跳過週末
@@ -399,7 +470,8 @@ def fetch_nasdaq_earnings(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[s
             continue
         ds = cur.isoformat()
         try:
-            j = _http_json(NASDAQ_URL.format(date=ds), headers=nasdaq_headers, timeout=15)
+            j = _http_json(NASDAQ_URL.format(date=ds), headers=nasdaq_headers, timeout=10)
+            consecutive_timeouts = 0
             rows = ((j or {}).get("data") or {}).get("rows")
             ok_days += 1
             if isinstance(rows, list):
@@ -469,6 +541,11 @@ def fetch_nasdaq_earnings(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[s
                     })
         except Exception as exc:
             errors.append(f"{ds}: {exc}")
+            if "timed out" in str(exc).lower():
+                consecutive_timeouts += 1
+                if consecutive_timeouts >= 2 and ok_days == 0:
+                    errors.append("early-abort after 2 consecutive timeouts (fallback to yfinance)")
+                    break
         cur += dt.timedelta(days=1)
 
     ok = ok_days > 0
@@ -640,7 +717,36 @@ def compute_structural_events(start_d: dt.date, end_d: dt.date) -> list[dict[str
                 "url": "https://mops.twse.com.tw/",
             })
 
-        # 3. 美股四巫日：3/6/9/12 月第三個週五
+        # 3. 台灣國發會景氣對策信號（景氣燈號）：固定每月 27 日 16:00，遇非交易日順延至下一個台股交易日
+        ndc_d = dt.date(yr, mo, 27)
+        while not tw_calendar.is_trading_day(ndc_d):
+            ndc_d += dt.timedelta(days=1)
+        if start_d <= ndc_d <= end_d:
+            ds = ndc_d.isoformat()
+            prev_mo = 12 if mo == 1 else mo - 1
+            events.append({
+                "id": f"struct-tw-ndc-{ds}",
+                "date": ds,
+                "time": "16:00",
+                "time_sort": "16:00",
+                "session_tag": "台股盤後",
+                "market": "tw",
+                "flag": "🇹🇼",
+                "market_label": MARKET_META["tw"]["label"],
+                "title": f"台灣 {prev_mo} 月景氣燈號（國發會）",
+                "title_en": f"Taiwan {prev_mo}M Monitoring Indicator (NDC)",
+                "impact": "high",
+                "category": "總經",
+                "metric_text": "國發會景氣對策信號",
+                "forecast": "",
+                "previous": "",
+                "actual": "",
+                "detail": "國發會固定於每月 27 日 16:00（遇例假日順延）公布上月景氣對策信號與綜合判斷分數，為台股景氣循環與內資信心重要風向球。",
+                "source": "固定週期推算",
+                "url": "https://index.ndc.gov.tw/",
+            })
+
+        # 4. 美股四巫日：3/6/9/12 月第三個週五
         if mo in (3, 6, 9, 12):
             witch_d = _nth_weekday(yr, mo, 4, 3)
             if start_d <= witch_d <= end_d:
@@ -666,6 +772,150 @@ def compute_structural_events(start_d: dt.date, end_d: dt.date) -> list[dict[str
                     "source": "固定週期推算",
                     "url": "https://www.cboe.com/",
                 })
+
+    # 5. 年終封關日（台股／美股每年最後一個交易日）
+    years_in_window = sorted({yr for yr, _ in months_to_check})
+    for yr in years_in_window:
+        tw_last = dt.date(yr, 12, 31)
+        while not tw_calendar.is_trading_day(tw_last):
+            tw_last -= dt.timedelta(days=1)
+        if start_d <= tw_last <= end_d:
+            ds = tw_last.isoformat()
+            events.append({
+                "id": f"struct-tw-yearend-{ds}",
+                "date": ds,
+                "time": "13:30",
+                "time_sort": "13:30",
+                "session_tag": "台股封關",
+                "market": "tw",
+                "flag": "🇹🇼",
+                "market_label": MARKET_META["tw"]["label"],
+                "title": f"台股 {yr} 年終封關日（內資作帳）",
+                "title_en": f"TWSE {yr} Year-End Closing Day",
+                "impact": "high",
+                "category": "結算・休市",
+                "metric_text": "年度最後交易日",
+                "forecast": "",
+                "previous": "",
+                "actual": "",
+                "detail": f"台股 {yr} 年度最後一個交易日，留意投信與集團年終作帳尾盤波動，以及跨年假期前的持股水位調整。",
+                "source": "固定週期推算",
+                "url": "https://www.twse.com.tw/",
+            })
+
+        us_last = dt.date(yr, 12, 31)
+        while not us_calendar.is_trading_day(us_last):
+            us_last -= dt.timedelta(days=1)
+        if start_d <= us_last <= end_d:
+            ds = us_last.isoformat()
+            events.append({
+                "id": f"struct-us-yearend-{ds}",
+                "date": ds,
+                "time": "22:30",
+                "time_sort": "22:30",
+                "session_tag": "美股封關",
+                "market": "us",
+                "flag": "🇺🇸",
+                "market_label": MARKET_META["us"]["label"],
+                "title": f"美股 {yr} 年終封關日（美債提前收盤）",
+                "title_en": f"US {yr} Year-End Trading Day",
+                "impact": "high",
+                "category": "結算・休市",
+                "metric_text": "年度最後交易日 · 債市提前收",
+                "forecast": "",
+                "previous": "",
+                "actual": "",
+                "detail": f"美股 {yr} 年度最後交易日（美債市場通常於美東 14:00／台灣隔日 03:00 提前休市），年末稅損賣壓與機構再平衡常放大尾盤波動。",
+                "source": "固定週期推算",
+                "url": "https://www.nyse.com/markets/hours-calendars",
+            })
+
+    # 6. 台股／美股平日國定假日休市（直接複用官方休市日曆）
+    def _holiday_label(d: dt.date, mkt: str) -> str:
+        md = (d.month, d.day)
+        if md == (1, 1) or (d.month == 1 and d.day <= 2) or (d.month == 12 and d.day == 31):
+            return "元旦假期"
+        if md == (12, 25):
+            return "行憲紀念日" if mkt == "tw" else "聖誕節"
+        if mkt == "tw":
+            if md == (2, 28):
+                return "和平紀念日"
+            if d.month == 4 and 3 <= d.day <= 6:
+                return "清明連假"
+            if md == (5, 1):
+                return "勞動節"
+            if md == (10, 10):
+                return "國慶日"
+            return "台股休市日"
+        if md == (7, 4) or (d.month == 7 and 3 <= d.day <= 5):
+            return "美國獨立日"
+        if md == (6, 19):
+            return "六月節"
+        if d.month == 11 and d.weekday() == 3:
+            return "感恩節"
+        return "美股休市日"
+
+    tw_hols: set[dt.date] = set()
+    us_hols: set[dt.date] = set()
+    for yr in years_in_window:
+        tw_hols |= tw_calendar.holidays(yr)
+        us_hols |= us_calendar.holidays(yr)
+
+    cur = start_d
+    while cur <= end_d:
+        if cur.weekday() < 5:
+            tw_off = cur in tw_hols
+            us_off = cur in us_hols
+            ds = cur.isoformat()
+            if tw_off:
+                lbl = _holiday_label(cur, "tw")
+                sync_note = "（台股、美股同步休市）" if us_off else ""
+                events.append({
+                    "id": f"struct-tw-hol-{ds}",
+                    "date": ds,
+                    "time": "全天",
+                    "time_sort": "00:00",
+                    "session_tag": "休市",
+                    "market": "tw",
+                    "flag": "🇹🇼",
+                    "market_label": MARKET_META["tw"]["label"],
+                    "title": f"{lbl}休市{sync_note}",
+                    "title_en": "TWSE Market Holiday",
+                    "impact": "high",
+                    "category": "結算・休市",
+                    "metric_text": "台股全日休市",
+                    "forecast": "",
+                    "previous": "",
+                    "actual": "",
+                    "detail": "台灣證券交易所休市一日，無現貨與台指期日盤交易，留意連假期間國際股市與美債殖利率波動對開紅盤／開盤跳空的影響。",
+                    "source": "固定週期推算",
+                    "url": "https://www.twse.com.tw/zh/trading/holiday.html",
+                })
+            if us_off:
+                lbl = _holiday_label(cur, "us")
+                sync_note = "（與台股同步休市）" if tw_off else ""
+                events.append({
+                    "id": f"struct-us-hol-{ds}",
+                    "date": ds,
+                    "time": "全天",
+                    "time_sort": "00:01",
+                    "session_tag": "休市",
+                    "market": "us",
+                    "flag": "🇺🇸",
+                    "market_label": MARKET_META["us"]["label"],
+                    "title": f"{lbl}：美股休市{sync_note}",
+                    "title_en": "US Market Holiday",
+                    "impact": "high",
+                    "category": "結算・休市",
+                    "metric_text": "美股／美債休市",
+                    "forecast": "",
+                    "previous": "",
+                    "actual": "",
+                    "detail": "美國紐約證交所與那斯達克全日休市，外資交投清淡，亞洲盤波動常相對收斂。",
+                    "source": "固定週期推算",
+                    "url": "https://www.nyse.com/markets/hours-calendars",
+                })
+        cur += dt.timedelta(days=1)
 
     return events
 
@@ -841,6 +1091,23 @@ def main() -> int:
             if ev.get("impact") == "high":
                 today_high += 1
 
+    # 自動萃取本週重大焦點短標籤（最多 5 則，去重，便於前端一覽）
+    weekly_highlights: list[str] = []
+    seen_hl: set[str] = set()
+    for ev in all_events:
+        if ev.get("impact") != "high":
+            continue
+        t = (ev.get("title") or "").strip()
+        short = re.sub(r"（[^）]*）", "", t).strip()
+        if not short or short in seen_hl:
+            continue
+        if "休市" in short and any("休市" in x for x in seen_hl):
+            continue
+        seen_hl.add(short)
+        weekly_highlights.append(short)
+        if len(weekly_highlights) >= 5:
+            break
+
     payload = {
         "schema": "daily-focus-v1",
         "generated_at": now_tst.isoformat(timespec="seconds"),
@@ -851,6 +1118,7 @@ def main() -> int:
         "today_count": today_count,
         "today_high": today_high,
         "counts_by_market": counts_by_market,
+        "weekly_highlights": weekly_highlights,
         "sources": sources,
         "events": all_events,
     }
