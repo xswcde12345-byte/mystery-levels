@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-28T17:59:28+08:00",
+  "updated_at": "2026-12-29T17:46:34+08:00",
   "modules": {
     "cds": {
       "title": "美股 AI 公司 5 年期 CDS",
-      "asof": "2026-12-24",
-      "updated_at": "2026-12-28T17:58:49+08:00",
+      "asof": "2026-12-25",
+      "updated_at": "2026-12-29T17:46:09+08:00",
       "pdf": "reports/ai_market/cds_report.pdf",
       "charts": [
         {
@@ -48,9 +48,9 @@
           "company": "Oracle",
           "ticker": "ORCL",
           "latest_bps": 357.5,
-          "date": "2026-12-24",
-          "chg_1w_pct": -0.42,
-          "chg_1m_pct": -1.38,
+          "date": "2026-12-25",
+          "chg_1w_pct": 0.42,
+          "chg_1m_pct": -2.72,
           "chg_3m_pct": 52.13,
           "source": "Investing.com (ORCL5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"
@@ -59,10 +59,10 @@
           "company": "SpaceX",
           "ticker": "SPCX",
           "latest_bps": 280.3,
-          "date": "2026-12-24",
-          "chg_1w_pct": -1.42,
-          "chg_1m_pct": -1.6,
-          "chg_3m_pct": 60.81,
+          "date": "2026-12-25",
+          "chg_1w_pct": 0.09,
+          "chg_1m_pct": -3.13,
+          "chg_3m_pct": 60.82,
           "source": "Investing.com (SPEE5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"
         },
@@ -70,9 +70,9 @@
           "company": "Intel",
           "ticker": "INTC",
           "latest_bps": 142.1,
-          "date": "2026-12-24",
-          "chg_1w_pct": -1.17,
-          "chg_1m_pct": -5.58,
+          "date": "2026-12-25",
+          "chg_1w_pct": -0.69,
+          "chg_1m_pct": -5.77,
           "chg_3m_pct": 76.77,
           "source": "Investing.com (INTC5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
@@ -81,10 +81,10 @@
           "company": "AMD",
           "ticker": "AMD",
           "latest_bps": 137.8,
-          "date": "2026-12-24",
-          "chg_1w_pct": -1.72,
-          "chg_1m_pct": -10.42,
-          "chg_3m_pct": 46.66,
+          "date": "2026-12-25",
+          "chg_1w_pct": -0.47,
+          "chg_1m_pct": -13.37,
+          "chg_3m_pct": 46.65,
           "source": "Investing.com (AMD5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"
         },
@@ -98,7 +98,7 @@
           "chg_3m_pct": null,
           "source": "查無",
           "url": "",
-          "note": "主流媒體僅定性提及，查無確切 bps 報價"
+          "note": "查無權威公開報價"
         },
         {
           "company": "Broadcom",
@@ -140,9 +140,9 @@
           "company": "Amazon",
           "ticker": "AMZN",
           "latest_bps": 85.7,
-          "date": "2026-12-24",
-          "chg_1w_pct": -3.36,
-          "chg_1m_pct": -12.41,
+          "date": "2026-12-25",
+          "chg_1w_pct": -1.9,
+          "chg_1m_pct": -13.29,
           "chg_3m_pct": 17.83,
           "source": "Investing.com (AMZN5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"
@@ -151,10 +151,10 @@
           "company": "Microsoft",
           "ticker": "MSFT",
           "latest_bps": 43.4,
-          "date": "2026-12-24",
-          "chg_1w_pct": -3.2,
-          "chg_1m_pct": -16.41,
-          "chg_3m_pct": -15.92,
+          "date": "2026-12-25",
+          "chg_1w_pct": -2.24,
+          "chg_1m_pct": -16.04,
+          "chg_3m_pct": -15.93,
           "source": "Investing.com (MSFT5YUSAX)",
           "url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"
         },
@@ -175,7 +175,7 @@
     "credit_spread": {
       "title": "美股 AI 公司債信用利差",
       "asof": "2026-12-24",
-      "updated_at": "2026-12-28T17:59:23+08:00",
+      "updated_at": "2026-12-29T17:46:29+08:00",
       "pdf": "reports/ai_market/credit_spread_report.pdf",
       "charts": [
         {
@@ -192,8 +192,8 @@
         }
       ],
       "highlights": [
-        "總經基準：FRED 美國 IG OAS 為 96 bps、HY OAS 為 355 bps、10 年期美債殖利率 5.02%。",
-        "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 14.99%（利差 1011.0 bps）；Oracle 代表債 YTW 8.35%（利差 342.0 bps）。",
+        "總經基準：FRED 美國 IG OAS 為 96 bps、HY OAS 為 353 bps、10 年期美債殖利率 5.04%。",
+        "個股利差分化明顯：高收益級 CoreWeave 代表債 YTW 15.0%（利差 1012.0 bps）；Oracle 代表債 YTW 8.35%（利差 342.0 bps）。",
         "Super Micro（SMCI）僅發行可轉債、無普通公募債，依真實口徑標註「查無」。"
       ],
       "caveat": "口徑與延遲限制：BondTerminal 債券成交報價與 FRED OAS 通常落後 1–2 個交易日；代表債優先取 5–10 年期美元公募債。",
@@ -211,8 +211,8 @@
           "ticker": "CRWV",
           "bond": "CRWV 9.625 32",
           "treasury_pct": 4.88,
-          "spread_bps": 1011.0,
-          "ytw_pct": 14.99,
+          "spread_bps": 1012.0,
+          "ytw_pct": 15.0,
           "date": "2026-12-24",
           "url": "https://bondterminal.com/issuers/coreweave-inc",
           "note": ""
@@ -232,8 +232,8 @@
           "company": "SpaceX",
           "ticker": "SPCX",
           "bond": "SPCX 5.65 33",
-          "treasury_pct": 4.92,
-          "spread_bps": 292.0,
+          "treasury_pct": 4.91,
+          "spread_bps": 293.0,
           "ytw_pct": 7.84,
           "date": "2026-12-24",
           "url": "https://bondterminal.com/issuers/space-exploration-technologies-corp",
@@ -342,8 +342,8 @@
     },
     "gpu_price": {
       "title": "NVIDIA GPU 算力租賃價格",
-      "asof": "2026-12-28",
-      "updated_at": "2026-12-28T17:59:26+08:00",
+      "asof": "2026-12-29",
+      "updated_at": "2026-12-29T17:46:33+08:00",
       "pdf": "reports/ai_market/gpu_price_report.pdf",
       "charts": [
         {
@@ -356,7 +356,7 @@
         }
       ],
       "highlights": [
-        "Ornn OCPI 實際成交指數：H100 SXM $3.01/hr（1W 6.74%、較 10/31 0.33%），世代旗艦 B300 $9.65/hr。",
+        "Ornn OCPI 實際成交指數：H100 SXM $2.47/hr（1W -11.47%、較 10/31 -17.67%），世代旗艦 B300 $9.69/hr。",
         "H200 / B200 / B300 公開 API 僅提供即時價，本系統自建每日累積序列於 gpu_prices.json，缺漏日嚴格不插值。",
         "Page 2 並列 GetDeploying 週報公開牌價（涵蓋 Crusoe / Nebius / Lambda 等雲商），與 Ornn 實際成交口徑分開呈現不混比。"
       ],
@@ -373,47 +373,47 @@
       "rows": [
         {
           "gpu": "H100 SXM",
-          "ornn_usd": 3.01,
-          "ornn_date": "2026-12-28",
-          "chg_1d": 13.16,
-          "chg_1w": 6.74,
-          "chg_mtd": -3.83,
-          "chg_oct31": 0.33,
+          "ornn_usd": 2.47,
+          "ornn_date": "2026-12-29",
+          "chg_1d": -5.73,
+          "chg_1w": -11.47,
+          "chg_mtd": -21.09,
+          "chg_oct31": -17.67,
           "gd_median_usd": 4.08,
-          "gd_date": "2026-12-21"
+          "gd_date": "2026-12-28"
         },
         {
           "gpu": "H200",
-          "ornn_usd": 4.28,
-          "ornn_date": "2026-12-28",
-          "chg_1d": -4.68,
-          "chg_1w": -13.36,
+          "ornn_usd": 4.39,
+          "ornn_date": "2026-12-29",
+          "chg_1d": 2.57,
+          "chg_1w": -16.38,
           "chg_mtd": null,
           "chg_oct31": null,
-          "gd_median_usd": 5.0,
-          "gd_date": "2026-12-21"
+          "gd_median_usd": 4.82,
+          "gd_date": "2026-12-28"
         },
         {
           "gpu": "B200",
-          "ornn_usd": 7.71,
-          "ornn_date": "2026-12-28",
-          "chg_1d": -1.03,
-          "chg_1w": -1.41,
+          "ornn_usd": 7.8,
+          "ornn_date": "2026-12-29",
+          "chg_1d": 1.17,
+          "chg_1w": -0.64,
           "chg_mtd": null,
           "chg_oct31": null,
           "gd_median_usd": 8.99,
-          "gd_date": "2026-12-21"
+          "gd_date": "2026-12-28"
         },
         {
           "gpu": "B300",
-          "ornn_usd": 9.65,
-          "ornn_date": "2026-12-28",
-          "chg_1d": -2.03,
-          "chg_1w": -6.22,
+          "ornn_usd": 9.69,
+          "ornn_date": "2026-12-29",
+          "chg_1d": 0.41,
+          "chg_1w": -9.18,
           "chg_mtd": null,
           "chg_oct31": null,
-          "gd_median_usd": 10.04,
-          "gd_date": "2026-12-21"
+          "gd_median_usd": 9.95,
+          "gd_date": "2026-12-28"
         }
       ]
     },
