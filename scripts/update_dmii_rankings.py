@@ -11,22 +11,31 @@
   7. strong_5d  (五日強勢股，自動滾動維護近 10 日收盤基準)
   8. weak_5d    (五日弱勢股)
 
-資料源：
-  - 主源：玩股網全市場盤中即時快照 all-quote-info（透過 curl_cffi Chrome 指紋突破 Cloudflare）
-  - 備援：台灣證交所 STOCK_DAY_ALL + 櫃買中心 OpenAPI（搭配昨日量快取）
+資料源策略：
+  - 盤中即時（週一～五 09:00–13:35）：
+      1) 主源：證交所官方盤中即時 MIS (mis.twse.com.tw/stock/api/getStockInfo.jsp)
+         分批抓取全市場上市＋上櫃即時價與即時成交張數（每批 90 檔）
+      2) 備援：玩股網全市場快照 (wantgoo) → 官方最近交易日收盤定稿
+  - 盤後定稿（13:36 以後／14:35 收斂／假日）：
+      1) 主源：台灣證交所官方每日收盤行情 MI_INDEX + 櫃買中心官方 dailyQuotes（支援指定日期）
+      2) 若剛收盤（13:36–14:34）官方定稿尚未釋出，則先以證交所即時 MIS 取得當日收盤即時快照
+      3) 備援：TWSE/TPEX OpenAPI
+  - 歷史基準自動回補：
+      若 close_hist.json 缺少最近 5 個過去交易日（或當日檔數不完整），自動向證交所 MI_INDEX
+      與櫃買 dailyQuotes 回補近 5 個交易日收盤價與成交張數，確保昨日量與 5 日基準精準對齊。
+
 輸出：
   - out/rankings.json（供 stock.html 0.2 秒秒讀）
-  - out/close_hist.json（滾動保留近 10 個交易日收盤價與成交張數，自動計算最新 5 日基準與昨日量）
+  - out/close_hist.json（保留近 10 個交易日收盤價與成交張數 + 全市場 tse/otc 代碼映射）
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
 import json
-import math
-import os
 import ssl
 import sys
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -42,6 +51,8 @@ UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
+SSL_CTX = ssl._create_unverified_context()
+
 
 def _now_tw() -> dt.datetime:
     return dt.datetime.now(TST)
@@ -55,6 +66,12 @@ def _calc_elapsed_ratio(now: dt.datetime) -> float:
     return min(1.0, elapsed / 270.0)
 
 
+def _is_valid_code(code: str) -> bool:
+    if not code or not code.isdigit() or len(code) < 4:
+        return False
+    return len(code) == 4 or code.startswith("00")
+
+
 def _load_json(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
@@ -62,6 +79,267 @@ def _load_json(path: Path) -> dict[str, Any]:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def _http_get_json(url: str, timeout: int = 18, headers: dict[str, str] | None = None) -> Any:
+    hdrs = {
+        "User-Agent": UA,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+    }
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, headers=hdrs)
+    with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def _parse_float(raw: Any) -> float | None:
+    if raw is None:
+        return None
+    s = str(raw).strip().replace(",", "").replace("+", "")
+    if not s or s in ("-", "--", "---", "----", "X", "除權", "除息", "除權息"):
+        return None
+    try:
+        v = float(s)
+        return v if v == v else None  # exclude NaN
+    except Exception:
+        return None
+
+
+def _parse_mis_price(it: dict[str, Any], prev: float) -> float:
+    """從 MIS 欄位取有效最新價：z -> 買一價 b -> 賣一價 a -> 昨收(若量=0)。"""
+    z = _parse_float(it.get("z"))
+    if z is not None and z > 0:
+        return z
+    for key in ("b", "a"):
+        raw = str(it.get(key) or "")
+        for part in raw.split("_"):
+            p = _parse_float(part)
+            if p is not None and p > 0:
+                return p
+    return prev if prev > 0 else 0.0
+
+
+def _fetch_twse_mi_index_date(target_date: dt.date) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """抓取證交所指定日期收盤行情 MI_INDEX（上市普通股 + ETF）。"""
+    d_str = target_date.strftime("%Y%m%d")
+    url = f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={d_str}&type=ALLBUT0999&response=json"
+    out: list[dict[str, Any]] = []
+    markets: dict[str, str] = {}
+    try:
+        j = _http_get_json(url, timeout=20)
+    except Exception as exc:
+        print(f"::warning::TWSE MI_INDEX {d_str} failed: {exc}", file=sys.stderr)
+        return out, markets
+
+    if str(j.get("stat") or "").upper() != "OK":
+        return out, markets
+
+    for tb in j.get("tables") or []:
+        title = str(tb.get("title") or "")
+        if "每日收盤行情" not in title:
+            continue
+        for row in tb.get("data") or []:
+            if not isinstance(row, list) or len(row) < 11:
+                continue
+            code = str(row[0]).strip()
+            if not _is_valid_code(code):
+                continue
+            markets[code] = "tse"
+            close = _parse_float(row[8])
+            if close is None or close <= 0:
+                continue
+            vol_shares = _parse_float(row[2]) or 0.0
+            sign_raw = str(row[9] or "")
+            diff = _parse_float(row[10]) or 0.0
+            if "+" in sign_raw:
+                chg = diff
+            elif "-" in sign_raw:
+                chg = -diff
+            else:
+                chg = 0.0
+            prev = round(close - chg, 2)
+            if prev <= 0:
+                prev = close
+            out.append({
+                "id": code,
+                "name": str(row[1]).strip() or code,
+                "market": "tse",
+                "close": close,
+                "previousClose": prev,
+                "volume": int(round(vol_shares / 1000.0)),
+                "previousVolume": 0,
+            })
+    return out, markets
+
+
+def _fetch_tpex_daily_quotes_date(target_date: dt.date) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """抓取櫃買中心指定日期收盤行情 dailyQuotes（上櫃普通股 + ETF，含重試）。"""
+    d_str = target_date.strftime("%Y/%m/%d")
+    url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date={d_str}&id=&response=json"
+    out: list[dict[str, Any]] = []
+    markets: dict[str, str] = {}
+    j = None
+    for attempt in range(3):
+        try:
+            j = _http_get_json(url, timeout=30)
+            break
+        except Exception as exc:
+            if attempt == 2:
+                print(f"::warning::TPEX dailyQuotes {d_str} failed: {exc}", file=sys.stderr)
+                return out, markets
+            time.sleep(1.5 * (attempt + 1))
+    if not isinstance(j, dict):
+        return out, markets
+
+    if str(j.get("stat") or "").lower() != "ok":
+        return out, markets
+    # 驗證回傳日期是否相符（避免休市日回傳空表或他日）
+    resp_date = str(j.get("date") or "").replace("/", "").replace("-", "")
+    if resp_date and resp_date != target_date.strftime("%Y%m%d"):
+        return out, markets
+
+    tables = j.get("tables") or []
+    if not tables:
+        return out, markets
+    rows = tables[0].get("data") or []
+    for row in rows:
+        if not isinstance(row, list) or len(row) < 9:
+            continue
+        code = str(row[0]).strip()
+        if not _is_valid_code(code):
+            continue
+        markets[code] = "otc"
+        close = _parse_float(row[2])
+        if close is None or close <= 0:
+            continue
+        chg = _parse_float(row[3])
+        if chg is None:
+            chg = 0.0
+        prev = round(close - chg, 2)
+        if prev <= 0:
+            prev = close
+        vol_shares = _parse_float(row[8]) or 0.0
+        out.append({
+            "id": code,
+            "name": str(row[1]).strip() or code,
+            "market": "otc",
+            "close": close,
+            "previousClose": prev,
+            "volume": int(round(vol_shares / 1000.0)),
+            "previousVolume": 0,
+        })
+    return out, markets
+
+
+def _fetch_official_eod_date(target_date: dt.date) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """抓取指定日期上市＋上櫃官方收盤定稿。"""
+    tse_rows, tse_m = _fetch_twse_mi_index_date(target_date)
+    if len(tse_rows) < 500:
+        return [], {}
+    otc_rows, otc_m = _fetch_tpex_daily_quotes_date(target_date)
+    seen = {r["id"] for r in tse_rows}
+    merged = list(tse_rows)
+    markets = dict(tse_m)
+    for r in otc_rows:
+        if r["id"] not in seen:
+            seen.add(r["id"])
+            merged.append(r)
+    for k, v in otc_m.items():
+        if k not in markets:
+            markets[k] = v
+    return merged, markets
+
+
+def _fetch_latest_official_eod(
+    start_date: dt.date, max_lookback: int = 10
+) -> tuple[list[dict[str, Any]], dict[str, str], str, str]:
+    """從 start_date 往前找最近一個有官方收盤定稿的交易日。"""
+    for delta in range(max_lookback):
+        d = start_date - dt.timedelta(days=delta)
+        if d.weekday() >= 5:
+            continue
+        rows, markets = _fetch_official_eod_date(d)
+        if len(rows) >= 500:
+            src = "twse_mi+tpex_dq" if any(m == "otc" for m in markets.values()) else "twse_mi"
+            return rows, markets, d.isoformat(), src
+        time.sleep(0.25)
+    return [], {}, "", ""
+
+
+def _fetch_twse_mis_intraday(markets: dict[str, str], batch_size: int = 90) -> tuple[list[dict[str, Any]], str, str]:
+    """使用證交所官方盤中即時 MIS 分批抓取全市場上市＋上櫃即時價與即時成交量。"""
+    if not markets:
+        return [], "", ""
+
+    ex_list = [
+        f"{mkt}_{code}.tw"
+        for code, mkt in sorted(markets.items())
+        if mkt in ("tse", "otc") and _is_valid_code(code)
+    ]
+    if not ex_list:
+        return [], "", ""
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    date_votes: dict[str, int] = {}
+    errs = 0
+
+    for i in range(0, len(ex_list), batch_size):
+        chunk = ex_list[i : i + batch_size]
+        url = (
+            "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="
+            + "|".join(chunk)
+            + "&json=1&delay=0"
+        )
+        j = None
+        for attempt in range(2):
+            try:
+                j = _http_get_json(url, timeout=14, headers={"Referer": "https://mis.twse.com.tw/stock/fibest.jsp"})
+                if isinstance(j, dict) and j.get("msgArray") is not None:
+                    break
+            except Exception as exc:
+                if attempt == 1:
+                    errs += 1
+                    print(f"::warning::MIS batch {i} failed: {exc}", file=sys.stderr)
+                else:
+                    time.sleep(0.6)
+        if not isinstance(j, dict):
+            continue
+
+        for it in j.get("msgArray") or []:
+            code = str(it.get("c") or "").strip()
+            if not code or code in seen or not _is_valid_code(code):
+                continue
+            prev = _parse_float(it.get("y")) or 0.0
+            close = _parse_mis_price(it, prev)
+            vol = int(round(_parse_float(it.get("v")) or 0.0))
+            if close <= 0 or prev <= 0:
+                continue
+            d_raw = str(it.get("d") or "").strip()
+            if len(d_raw) == 8 and d_raw.isdigit():
+                iso = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
+                date_votes[iso] = date_votes.get(iso, 0) + 1
+            seen.add(code)
+            out.append({
+                "id": code,
+                "name": str(it.get("n") or code).strip(),
+                "market": str(it.get("ex") or markets.get(code) or "tse").strip(),
+                "close": close,
+                "previousClose": prev,
+                "volume": vol,
+                "previousVolume": 0,
+            })
+
+        time.sleep(0.25)
+
+    if len(out) < 200:
+        return [], "", ""
+
+    data_date = max(date_votes.items(), key=lambda kv: kv[1])[0] if date_votes else ""
+    src = f"twse_mis({len(out)},err={errs})" if errs else "twse_mis"
+    return out, data_date, src
 
 
 def _fetch_wantgoo() -> tuple[list[dict[str, Any]], str]:
@@ -72,7 +350,6 @@ def _fetch_wantgoo() -> tuple[list[dict[str, Any]], str]:
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     }
-    # 1) 優先使用 curl_cffi 偽裝瀏覽器 TLS 指紋（過 Cloudflare）
     try:
         from curl_cffi import requests as cffi_req  # type: ignore
 
@@ -88,11 +365,8 @@ def _fetch_wantgoo() -> tuple[list[dict[str, Any]], str]:
     except Exception:
         pass
 
-    # 2) 標準庫備援
     try:
-        req = urllib.request.Request(url, headers=hdrs)
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
+        data = _http_get_json(url, timeout=15, headers=hdrs)
         if isinstance(data, list) and len(data) > 200:
             return data, "wantgoo(urllib)"
     except Exception as exc:
@@ -100,77 +374,110 @@ def _fetch_wantgoo() -> tuple[list[dict[str, Any]], str]:
     return [], ""
 
 
-def _fetch_twse_tpex_fallback() -> tuple[list[dict[str, Any]], str]:
-    ctx = ssl._create_unverified_context()
+def _fetch_openapi_fallback() -> tuple[list[dict[str, Any]], dict[str, str], str]:
+    """最後備援：證交所 + 櫃買中心 OpenAPI。"""
     out: list[dict[str, Any]] = []
+    markets: dict[str, str] = {}
     seen: set[str] = set()
     try:
-        req = urllib.request.Request(
-            "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-            headers={"User-Agent": UA},
-        )
-        arr = json.loads(urllib.request.urlopen(req, timeout=18, context=ctx).read().decode("utf-8", "replace"))
+        arr = _http_get_json("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL", timeout=18)
         for x in arr:
             code = str(x.get("Code") or "").strip()
-            if not code or not code.isdigit() or len(code) < 4:
+            if not _is_valid_code(code):
                 continue
-            if len(code) != 4 and not code.startswith("00"):
-                continue
-            try:
-                cl = float(str(x.get("ClosingPrice") or "").replace(",", ""))
-                chg = float(str(x.get("Change") or "0").replace(",", "").replace("X", "").replace("+", ""))
-                vol_s = float(str(x.get("TradeVolume") or "0").replace(",", ""))
-            except Exception:
+            markets[code] = "tse"
+            cl = _parse_float(x.get("ClosingPrice"))
+            chg = _parse_float(x.get("Change")) or 0.0
+            vol_s = _parse_float(x.get("TradeVolume")) or 0.0
+            if cl is None or cl <= 0:
                 continue
             pv = round(cl - chg, 2)
-            if cl <= 0 or pv <= 0:
-                continue
+            if pv <= 0:
+                pv = cl
             seen.add(code)
             out.append({
                 "id": code,
                 "name": str(x.get("Name") or code).strip(),
+                "market": "tse",
                 "close": cl,
                 "previousClose": pv,
                 "volume": int(round(vol_s / 1000.0)),
                 "previousVolume": 0,
             })
     except Exception as exc:
-        print(f"::warning::TWSE fallback failed: {exc}", file=sys.stderr)
+        print(f"::warning::TWSE OpenAPI fallback failed: {exc}", file=sys.stderr)
 
     try:
-        req = urllib.request.Request(
-            "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
-            headers={"User-Agent": UA},
-        )
-        arr = json.loads(urllib.request.urlopen(req, timeout=18, context=ctx).read().decode("utf-8", "replace"))
+        arr = _http_get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", timeout=22)
         for y in arr:
             code = str(y.get("SecuritiesCompanyCode") or "").strip()
-            if not code or code in seen or not code.isdigit() or len(code) < 4:
+            if not code or code in seen or not _is_valid_code(code):
                 continue
-            if len(code) != 4 and not code.startswith("00"):
-                continue
-            try:
-                cl = float(str(y.get("Close") or "").replace(",", ""))
-                chg = float(str(y.get("Change") or "0").replace(",", "").replace("+", "").strip())
-                vol_s = float(str(y.get("TradingShares") or "0").replace(",", ""))
-            except Exception:
+            markets[code] = "otc"
+            cl = _parse_float(y.get("Close"))
+            chg = _parse_float(y.get("Change")) or 0.0
+            vol_s = _parse_float(y.get("TradingShares")) or 0.0
+            if cl is None or cl <= 0:
                 continue
             pv = round(cl - chg, 2)
-            if cl <= 0 or pv <= 0:
-                continue
+            if pv <= 0:
+                pv = cl
             seen.add(code)
             out.append({
                 "id": code,
                 "name": str(y.get("CompanyName") or code).strip(),
+                "market": "otc",
                 "close": cl,
                 "previousClose": pv,
                 "volume": int(round(vol_s / 1000.0)),
                 "previousVolume": 0,
             })
     except Exception as exc:
-        print(f"::warning::TPEX fallback failed: {exc}", file=sys.stderr)
+        print(f"::warning::TPEX OpenAPI fallback failed: {exc}", file=sys.stderr)
 
-    return out, ("twse+tpex" if out else "")
+    return out, markets, ("twse+tpex_openapi" if out else "")
+
+
+def _backfill_close_hist(
+    hist_days: dict[str, dict[str, list[float]]],
+    markets: dict[str, str],
+    ref_date: dt.date,
+    need_past_days: int = 5,
+    max_lookback: int = 16,
+) -> int:
+    """確保 close_hist.json 至少有 need_past_days 個早於 ref_date 的完整交易日（含上市＋上櫃）。"""
+    ref_iso = ref_date.isoformat()
+
+    def _valid_past() -> list[str]:
+        return sorted(
+            d for d, snap in hist_days.items()
+            if d < ref_iso and isinstance(snap, dict) and len(snap) >= 1500
+        )
+
+    if len(_valid_past()) >= need_past_days:
+        return 0
+
+    added = 0
+    for delta in range(1, max_lookback + 1):
+        if len(_valid_past()) >= need_past_days:
+            break
+        d = ref_date - dt.timedelta(days=delta)
+        if d.weekday() >= 5:
+            continue
+        d_iso = d.isoformat()
+        existing = hist_days.get(d_iso)
+        if isinstance(existing, dict) and len(existing) >= 1500:
+            continue
+        rows, day_mkts = _fetch_official_eod_date(d)
+        if len(rows) >= 1000:
+            snap = {r["id"]: [round(float(r["close"]), 2), int(r["volume"])] for r in rows}
+            hist_days[d_iso] = snap
+            for k, v in day_mkts.items():
+                markets.setdefault(k, v)
+            added += 1
+            print(f"[update_dmii_rankings] backfilled {d_iso}: {len(snap)} symbols")
+        time.sleep(0.35)
+    return added
 
 
 def _fmt_price(v: float) -> str:
@@ -182,18 +489,104 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="更新 DMII 好神通八大排行 JSON")
     ap.add_argument("--out", required=True, help="輸出 rankings.json 路徑")
     ap.add_argument("--hist", required=True, help="歷史收盤與成交量滾動檔 close_hist.json 路徑")
+    ap.add_argument(
+        "--mode",
+        choices=("auto", "intraday", "eod"),
+        default="auto",
+        help="抓取模式：auto（盤中 MIS／盤後官方定稿）、intraday（強制 MIS）、eod（強制官方定稿）",
+    )
     args = ap.parse_args()
 
     now = _now_tw()
-    today_iso = now.date().isoformat()
+    today_date = now.date()
+    today_iso = today_date.isoformat()
     elapsed_ratio = _calc_elapsed_ratio(now)
+    hm = now.hour * 60 + now.minute
+    is_intraday_window = (now.weekday() < 5) and (9 * 60 <= hm <= 13 * 60 + 35)
 
-    raw_list, src = _fetch_wantgoo()
-    if not raw_list:
-        raw_list, src = _fetch_twse_tpex_fallback()
+    mode = args.mode
+    if mode == "auto":
+        mode = "intraday" if is_intraday_window else "eod"
+
+    hist_path = Path(args.hist)
+    hist_obj = _load_json(hist_path)
+    hist_days: dict[str, dict[str, list[float]]] = (
+        hist_obj.get("days") if isinstance(hist_obj.get("days"), dict) else {}
+    )
+    markets: dict[str, str] = (
+        hist_obj.get("markets") if isinstance(hist_obj.get("markets"), dict) else {}
+    )
+
+    raw_list: list[dict[str, Any]] = []
+    src = ""
+    data_date = today_iso
+    is_eod_official = False
+
+    if mode == "intraday":
+        # 若尚無全市場上市＋上櫃代碼映射，先從最近一日官方定稿建立一次
+        if len(markets) < 1500:
+            _, latest_mkts, _, _ = _fetch_latest_official_eod(today_date, max_lookback=10)
+            markets.update(latest_mkts)
+        raw_list, mis_date, src = _fetch_twse_mis_intraday(markets)
+        if mis_date:
+            data_date = mis_date
+        if not raw_list:
+            raw_list, src = _fetch_wantgoo()
+        if not raw_list:
+            raw_list, latest_mkts, eod_date, src = _fetch_latest_official_eod(today_date)
+            markets.update(latest_mkts)
+            if eod_date:
+                data_date = eod_date
+                is_eod_official = True
+    else:
+        # 盤後定稿模式：
+        # 1) 先嘗試今日（若為平日）官方定稿 MI_INDEX + dailyQuotes
+        if now.weekday() < 5:
+            today_rows, today_mkts = _fetch_official_eod_date(today_date)
+            if len(today_rows) >= 500:
+                raw_list = today_rows
+                markets.update(today_mkts)
+                data_date = today_iso
+                src = "twse_mi+tpex_dq" if any(m == "otc" for m in today_mkts.values()) else "twse_mi"
+                is_eod_official = True
+
+        # 2) 若平日 13:36–14:34 今日官方定稿尚未出爐，先用證交所即時 MIS 取 13:30 收盤即時快照
+        if not raw_list and now.weekday() < 5 and (13 * 60 + 36 <= hm < 14 * 60 + 35):
+            if len(markets) < 1500:
+                _, latest_mkts, _, _ = _fetch_latest_official_eod(today_date - dt.timedelta(days=1))
+                markets.update(latest_mkts)
+            raw_list, mis_date, src = _fetch_twse_mis_intraday(markets)
+            if mis_date:
+                data_date = mis_date
+
+        # 3) 若今日休市（或假日／14:35 後仍無今日定稿），往前找最近一個交易日官方定稿
+        if not raw_list:
+            raw_list, latest_mkts, eod_date, src = _fetch_latest_official_eod(today_date)
+            markets.update(latest_mkts)
+            if eod_date:
+                data_date = eod_date
+                is_eod_official = True
+
+        # 4) 最後備援：OpenAPI
+        if not raw_list:
+            raw_list, api_mkts, src = _fetch_openapi_fallback()
+            markets.update(api_mkts)
+
     if not raw_list:
         print("::warning::update_dmii_rankings: all sources failed", file=sys.stderr)
         return 1
+
+    # 確保 close_hist.json 有至少 5 個早於 data_date 的完整過去交易日
+    try:
+        ref_dt = dt.date.fromisoformat(data_date)
+    except Exception:
+        ref_dt = today_date
+        data_date = today_iso
+    _backfill_close_hist(hist_days, markets, ref_dt, need_past_days=5)
+
+    # 若資料日期早於今日（例如休市日顯示前一交易日收盤），elapsed_ratio 應為 1.0
+    if data_date < today_iso or is_eod_official:
+        elapsed_ratio = 1.0
 
     shares_raw = _load_json(SHARES_FILE)
     shares_map: dict[str, Any] = shares_raw.get("shares") if isinstance(shares_raw.get("shares"), dict) else shares_raw
@@ -205,12 +598,8 @@ def main() -> int:
     prev_vol_static: dict[str, Any] = prev_vol_raw.get("volumes") if isinstance(prev_vol_raw.get("volumes"), dict) else {}
     ratio_static: dict[str, Any] = prev_vol_raw.get("vol_ratios") if isinstance(prev_vol_raw.get("vol_ratios"), dict) else {}
 
-    hist_path = Path(args.hist)
-    hist_obj = _load_json(hist_path)
-    hist_days: dict[str, dict[str, list[float]]] = hist_obj.get("days") if isinstance(hist_obj.get("days"), dict) else {}
-
-    # 若有至少 5 個過去交易日，自動以 5 個交易日前收盤當最新 ref5d；否則沿用靜態 ref5d_cache.json
-    past_dates = sorted(d for d in hist_days.keys() if d < today_iso)
+    # 依 data_date 取過去交易日，計算最新 5 日基準價與前一日成交張數
+    past_dates = sorted(d for d in hist_days.keys() if d < data_date and isinstance(hist_days[d], dict) and hist_days[d])
     ref5d_dynamic: dict[str, float] = {}
     if len(past_dates) >= 5:
         base_d = past_dates[-5]
@@ -228,11 +617,9 @@ def main() -> int:
     today_snap: dict[str, list[float]] = {}
     for it in raw_list:
         code = str(it.get("id") or it.get("stockNo") or "").strip()
-        if not code or not code.isdigit() or len(code) < 4:
+        if not _is_valid_code(code):
             continue
         is_etf = code.startswith("00")
-        if len(code) != 4 and not is_etf:
-            continue
         close = float(it.get("close") or it.get("price") or 0)
         prev = float(it.get("flat") or it.get("previousClose") or it.get("yesterdayClose") or 0)
         vol = int(round(float(it.get("volume") or 0)))
@@ -290,7 +677,11 @@ def main() -> int:
         reverse=True,
     )
     b_vol_surge = sorted(
-        [r for r in rows if not r["is_etf"] and r["prev_vol"] >= 500 and r["vol"] >= 1000 and (r["vol_mult"] >= 1.5 or r["vol_ratio"] >= 1.8)],
+        [
+            r for r in rows
+            if not r["is_etf"] and r["prev_vol"] >= 500 and r["vol"] >= 1000
+            and (r["vol_mult"] >= 1.5 or r["vol_ratio"] >= 1.8)
+        ],
         key=lambda r: (r["vol_mult"], r["vol"]),
         reverse=True,
     )
@@ -338,10 +729,11 @@ def main() -> int:
     now_hm = now.strftime("%H:%M:%S")
     payload = {
         "schema": "dmii-rankings-v1",
-        "date": today_iso,
+        "date": data_date,
         "updated_at": now_hm,
         "updated_tst": now.strftime("%Y-%m-%d %H:%M"),
         "source": src,
+        "mode": mode,
         "elapsed_ratio": round(elapsed_ratio, 3),
         "total_symbols": len(rows),
         "boards": boards,
@@ -351,16 +743,31 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    # 盤後 (>= 13:30) 滾動保存當日收盤與張數至 close_hist.json（保留近 10 日）
-    if (now.hour > 13 or (now.hour == 13 and now.minute >= 30)) and today_snap:
-        hist_days[today_iso] = today_snap
-        keep = sorted(hist_days.keys())[-10:]
-        hist_days = {k: hist_days[k] for k in keep}
+    # 僅在官方盤後定稿時寫入該交易日收盤快照至 close_hist.json（保留近 10 日），避免盤中未收盤量覆蓋歷史定稿
+    if is_eod_official and today_snap:
+        hist_days[data_date] = today_snap
+    keep = sorted(hist_days.keys())[-10:]
+    hist_days = {k: hist_days[k] for k in keep}
+
     hist_path.parent.mkdir(parents=True, exist_ok=True)
-    hist_path.write_text(json.dumps({"updated_tst": now.strftime("%Y-%m-%d %H:%M"), "days": hist_days}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    hist_path.write_text(
+        json.dumps(
+            {
+                "updated_tst": now.strftime("%Y-%m-%d %H:%M"),
+                "markets": markets,
+                "days": hist_days,
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
 
     counts = {k: len(v["items"]) for k, v in boards.items()}
-    print(f"[update_dmii_rankings] OK src={src} symbols={len(rows)} elapsed={elapsed_ratio:.2f} counts={counts}")
+    print(
+        f"[update_dmii_rankings] OK mode={mode} date={data_date} src={src} "
+        f"symbols={len(rows)} hist_days={len(hist_days)} elapsed={elapsed_ratio:.2f} counts={counts}"
+    )
     return 0
 
 
