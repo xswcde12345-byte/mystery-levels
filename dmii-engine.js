@@ -284,6 +284,39 @@
     return order.map(function (k) { return buckets[k]; });
   }
 
+  // 日線聚合：日盤以日曆日為一根；全盤以交易日為一根
+  // （15:00 後的夜盤與隔日凌晨歸入下一個交易日，週五夜盤歸週一）
+  function _tradingDate(ts, session) {
+    var d = String(ts).slice(0, 10);
+    if (session !== 'all') return d;
+    var hh = parseInt(String(ts).slice(11, 13), 10);
+    var dt = new Date(d + 'T00:00:00Z');
+    if (hh >= 15) dt.setUTCDate(dt.getUTCDate() + 1);
+    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 1);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function _aggregateDaily(bars, session) {
+    var buckets = {}, order = [];
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      if (!b.time || String(b.time).length < 10) continue;
+      var key = _tradingDate(b.time, session);
+      if (!buckets[key]) {
+        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+        order.push(key);
+      } else {
+        var cur = buckets[key];
+        if (b.high > cur.high) cur.high = b.high;
+        if (b.low < cur.low) cur.low = b.low;
+        cur.close = b.close;
+        cur.volume += (b.volume || 0);
+      }
+    }
+    order.sort();
+    return order.map(function (k) { return buckets[k]; });
+  }
+
   function _gasConfigured() {
     return GAS_PROXY_URL && GAS_PROXY_URL.indexOf('https://script.google.com/') === 0;
   }
@@ -303,15 +336,15 @@
   }
 
   async function _fetchFuturesHistory(tf, session) {
-    var tfKey = tf === '1h' ? '60m' : tf;
+    var tfKey = (tf === '1h' || tf === '1d') ? '60m' : tf;
     var fname = session === 'day' ? ('TXFR1_day_' + tfKey + '.csv.gz') : ('TXFR1_' + tfKey + '.csv.gz');
-    var ckey = 'gh_fut_' + fname;
+    var ckey = 'gh_fut_' + fname + (tf === '1d' ? '_daily' : '');
     var hit = _cget(ckey);
     if (hit) return hit;
     try {
       var text = await _fetchGunzipText(GH_KLINE_BASE + '/' + fname);
       var lines = text.split(/\r?\n/);
-      var start = Math.max(1, lines.length - 520);
+      var start = tf === '1d' ? 1 : Math.max(1, lines.length - 520);
       var rows = [];
       for (var i = start; i < lines.length; i++) {
         var ln = lines[i];
@@ -329,6 +362,7 @@
           volume: Math.round(parseFloat(p[5] || '0'))
         });
       }
+      if (tf === '1d') rows = _aggregateDaily(rows, session);
       return _cset(ckey, rows.slice(-500), 300);
     } catch (e) {
       return [];
@@ -364,12 +398,32 @@
       : [];
 
     var tfMin = { '3m': 3, '5m': 5, '15m': 15, '1h': 60 }[tf] || 5;
-    var liveRes = live1m.length ? _resample1m(live1m, tfMin) : [];
-    if (session === 'day') liveRes = liveRes.filter(function (b) { return _isDaySession(b.time); });
+    var liveRes;
+    if (tf === '1d') {
+      var liveSrc = session === 'day'
+        ? live1m.filter(function (b) { return _isDaySession(b.time); })
+        : live1m;
+      liveRes = liveSrc.length ? _aggregateDaily(liveSrc, session) : [];
+    } else {
+      liveRes = live1m.length ? _resample1m(live1m, tfMin) : [];
+      if (session === 'day') liveRes = liveRes.filter(function (b) { return _isDaySession(b.time); });
+    }
 
     var map = {};
     for (var i = 0; i < hist.length; i++) map[hist[i].time] = hist[i];
-    for (var j = 0; j < liveRes.length; j++) map[liveRes[j].time] = liveRes[j];
+    for (var j = 0; j < liveRes.length; j++) {
+      var lb = liveRes[j], hb = map[lb.time];
+      if (tf === '1d' && hb) {
+        // 即時資料可能只涵蓋當日一部分，與歷史日K合併高低價，收盤以即時為準
+        map[lb.time] = {
+          time: lb.time, open: hb.open,
+          high: Math.max(hb.high, lb.high), low: Math.min(hb.low, lb.low),
+          close: lb.close, volume: Math.max(hb.volume || 0, lb.volume || 0)
+        };
+      } else {
+        map[lb.time] = lb;
+      }
+    }
     var keys = Object.keys(map).sort();
     var merged = keys.slice(-360).map(function (k) { return map[k]; });
     var bars = computeIndicators(merged, session === 'all');

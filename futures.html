@@ -63,6 +63,7 @@
     <button class="btn" id="tf_5m" onclick="setTf('5m')">5分</button>
     <button class="btn" id="tf_15m" onclick="setTf('15m')">15分</button>
     <button class="btn" id="tf_60m" onclick="setTf('60m')">1H</button>
+    <button class="btn" id="tf_1d" onclick="setTf('1d')">日線</button>
     <button class="btn on" id="sess_day" onclick="setSess('day')">日盤</button>
     <button class="btn" id="sess_all" onclick="setSess('all')">全盤</button>
     <div class="spacer"></div>
@@ -105,7 +106,7 @@ const S = {
 
 function setTf(t) {
   S.tf = t; S.panOffset = 0;
-  ['3m','5m','15m','60m'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===t));
+  ['3m','5m','15m','60m','1d'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===t));
   loadData(true);
 }
 function setSess(ss) {
@@ -396,7 +397,7 @@ function draw() {
   // Time axis & Crosshair
   ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   const ts = Math.max(1, Math.floor(n / 5));
-  for (let i = 0; i < n; i += ts) ctx.fillText(vis[i].time.slice(11, 16), xOf(i), H - 2);
+  for (let i = 0; i < n; i += ts) ctx.fillText(S.tf === '1d' ? vis[i].time.slice(5, 10) : vis[i].time.slice(11, 16), xOf(i), H - 2);
   if (S.hoverIdx >= 0 && S.hoverIdx < n) {
     ctx.strokeStyle = '#6c768a'; ctx.setLineDash([4,4]); ctx.beginPath();
     ctx.moveTo(xOf(S.hoverIdx), padT); ctx.lineTo(xOf(S.hoverIdx), H - padB); ctx.stroke(); ctx.setLineDash([]);
