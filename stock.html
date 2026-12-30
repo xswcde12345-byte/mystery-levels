@@ -54,7 +54,7 @@
   .tag-short { background: #452809; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
   .chart-wrap { flex: 1; position: relative; width: 100%; overflow: hidden; touch-action: none; }
   canvas { display: block; width: 100%; height: 100%; }
-  .zoom-tools { position: absolute; right: 58px; bottom: 8px; display: flex; gap: 4px; z-index: 5; }
+  .zoom-tools { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; }
   .zoom-tools button {
     background: rgba(26,29,36,0.9); border: 1px solid var(--border); color: var(--text);
     padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -102,18 +102,20 @@
     <button class="btn" onclick="loadData(true)">重整</button>
     <a class="btn" href="futures.html" style="color:#ff7675;">期貨→</a>
   </div>
-  <div class="row" id="subRow"></div>
+  <div class="row">
+    <div class="row" id="subRow" style="flex:1;min-width:0;"></div>
+    <div class="zoom-tools">
+      <button onclick="zoom(-16)">+</button>
+      <button onclick="zoom(16)">−</button>
+      <button onclick="resetPan()">最新</button>
+    </div>
+  </div>
 </header>
 
 <div class="hud" id="hudBar">讀取個股資料中...</div>
 
 <div class="chart-wrap" id="chartWrap">
   <canvas id="cv"></canvas>
-  <div class="zoom-tools">
-    <button onclick="zoom(-16)">+</button>
-    <button onclick="zoom(16)">−</button>
-    <button onclick="resetPan()">最新</button>
-  </div>
 </div>
 
 <div class="backdrop" id="rankModal" onclick="if(event.target===this)closeRank()">

@@ -46,7 +46,7 @@
   .tag-short { background: #452809; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
   .chart-wrap { flex: 1; position: relative; width: 100%; overflow: hidden; touch-action: none; }
   canvas { display: block; width: 100%; height: 100%; }
-  .zoom-tools { position: absolute; right: 58px; bottom: 8px; display: flex; gap: 4px; z-index: 5; }
+  .zoom-tools { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; }
   .zoom-tools button {
     background: rgba(26,29,36,0.9); border: 1px solid var(--border); color: var(--text);
     padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -75,6 +75,11 @@
     <button class="btn on" id="tog_osc" onclick="togglePane('osc')">OSC</button>
     <button class="btn on" id="tog_mao" onclick="togglePane('mao')">MAO</button>
     <button class="btn on" id="tog_fkd" onclick="togglePane('fkd')">FKD</button>
+    <div class="zoom-tools">
+      <button onclick="zoom(-16)">+</button>
+      <button onclick="zoom(16)">−</button>
+      <button onclick="resetPan()">最新</button>
+    </div>
   </div>
 </header>
 
@@ -82,11 +87,6 @@
 
 <div class="chart-wrap" id="chartWrap">
   <canvas id="cv"></canvas>
-  <div class="zoom-tools">
-    <button onclick="zoom(-16)">+</button>
-    <button onclick="zoom(16)">−</button>
-    <button onclick="resetPan()">最新</button>
-  </div>
 </div>
 
 <script>
