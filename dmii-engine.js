@@ -417,8 +417,20 @@
         src = 'Yahoo+Cnyes';
       }
     }
-    if (changePct === null && barsRaw.length >= 2 && barsRaw[barsRaw.length - 2].close > 0) {
-      changePct = (barsRaw[barsRaw.length - 1].close - barsRaw[barsRaw.length - 2].close) / barsRaw[barsRaw.length - 2].close * 100.0;
+    if (changePct === null && barsRaw.length >= 2) {
+      var lastClose = barsRaw[barsRaw.length - 1].close;
+      var refClose = 0;
+      if (tf === '15m') {
+        var lastDay = String(barsRaw[barsRaw.length - 1].time || '').slice(0, 10);
+        for (var bi = barsRaw.length - 2; bi >= 0; bi--) {
+          if (String(barsRaw[bi].time || '').slice(0, 10) !== lastDay && barsRaw[bi].close > 0) {
+            refClose = barsRaw[bi].close;
+            break;
+          }
+        }
+      }
+      if (!(refClose > 0)) refClose = barsRaw[barsRaw.length - 2].close;
+      if (refClose > 0) changePct = (lastClose - refClose) / refClose * 100.0;
     }
 
     var bars = computeIndicators(barsRaw, false);
@@ -465,18 +477,23 @@
     var sharesMap = (trio[1] && trio[1].shares) ? trio[1].shares : (trio[1] || {});
     var ref5dMap = (trio[2] && trio[2].prices) ? trio[2].prices : (trio[2] || {});
     var prevVolMap = (trio[3] && trio[3].volumes) ? trio[3].volumes : (trio[3] || {});
+    var cachedRatioMap = (trio[3] && trio[3].vol_ratios) ? trio[3].vol_ratios : {};
 
     var rows = [];
     for (var i = 0; i < rawRows.length; i++) {
       var x = rawRows[i];
       var code = x[0], name = x[1], close = Number(x[2]), prev = Number(x[3]), vol = Number(x[4]), prevVol = Number(x[5]);
       if (!(close > 0 && prev > 0)) continue;
-      if ((!(prevVol > 0) || prevVol === vol) && Number(prevVolMap[code] || 0) > 0) {
-        prevVol = Number(prevVolMap[code]);
+      var sameAsVol = (!(prevVol > 0) || prevVol === vol);
+      var volRatio = 0;
+      if (sameAsVol && Number(cachedRatioMap[code] || 0) > 0) {
+        volRatio = Number(cachedRatioMap[code]);
+      } else {
+        if (sameAsVol && Number(prevVolMap[code] || 0) > 0) prevVol = Number(prevVolMap[code]);
+        volRatio = prevVol > 0 ? (vol / prevVol) : 0;
       }
       var isEtf = code.indexOf('00') === 0;
       var pct = (close - prev) / prev * 100.0;
-      var volRatio = prevVol > 0 ? (vol / prevVol) : 0;
       var shares = Number(sharesMap[code] || 0);
       var turnover = shares > 0 ? (vol * 1000.0 / shares * 100.0) : 0;
       var ref5 = Number(ref5dMap[code] || 0);
@@ -497,6 +514,9 @@
       fmt = function (r) { return r.turnover.toFixed(2) + '%'; };
     } else if (board === 'vol_surge') {
       filt = rows.filter(function (r) { return !r.is_etf && r.vol >= 1000 && r.vol_ratio >= 1.5; }).sort(function (a, b) { return b.vol - a.vol; });
+      if (!filt.length) {
+        filt = rows.filter(function (r) { return !r.is_etf && r.vol >= 1000 && r.vol_ratio > 1.0; }).sort(function (a, b) { return b.vol_ratio - a.vol_ratio; });
+      }
     } else if (board === 'etf') {
       filt = rows.filter(function (r) { return r.is_etf && r.vol >= 500; }).sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
     } else if (board === 'strong') {
