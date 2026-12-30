@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>個股雲帶｜台股四合一＋八大排行</title>
+<style>
+  :root {
+    --bg: #111317; --bar: #1a1d24; --btn: #272c36; --btn-on: #3a6ea5;
+    --border: #343b48; --text: #e6e8ec; --muted: #8c93a3;
+    --up: #ff4d4f; --dn: #00c853;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--bar); border-bottom: 1px solid var(--border);
+    padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
+  }
+  .row { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .inp-box {
+    display: inline-flex; align-items: center; background: #252a34;
+    border: 1px solid var(--border); border-radius: 5px; padding: 0 3px; flex-shrink: 0;
+  }
+  .inp-box input {
+    width: 62px; background: transparent; border: none; color: #fff;
+    font-size: 13px; font-weight: 700; padding: 3px 4px; outline: none;
+  }
+  .btn {
+    background: var(--btn); border: 1px solid var(--border); color: var(--text);
+    padding: 4px 8px; font-size: 12px; font-weight: 600; border-radius: 5px;
+    cursor: pointer; flex-shrink: 0; text-decoration: none;
+  }
+  .btn.on { background: var(--btn-on); border-color: #60a5fa; color: #fff; }
+  .btn.rank { background: #4a3008; border-color: #d97706; color: #fde68a; }
+  .spacer { flex: 1; }
+  .status { font-size: 11px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+  .hud {
+    background: #14171e; border-bottom: 1px solid var(--border);
+    padding: 4px 8px; font-size: 11px; font-family: "Consolas", monospace;
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .up { color: var(--up); } .dn { color: var(--dn); }
+  .tag-sq { background: #3d2f0e; color: #f6c453; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-hot { background: #421730; color: #f48fb1; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-long { background: #0c3354; color: #38bdf8; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-short { background: #452809; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .chart-wrap { flex: 1; position: relative; width: 100%; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .zoom-tools { position: absolute; right: 58px; bottom: 8px; display: flex; gap: 4px; z-index: 5; }
+  .zoom-tools button {
+    background: rgba(26,29,36,0.9); border: 1px solid var(--border); color: var(--text);
+    padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  /* 8-Board Ranking Drawer (matching dmii_stock_overlay.py 2-row tabs) */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 30;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .backdrop.open { display: flex; }
+  .drawer {
+    width: 100%; max-width: 560px; height: 78vh; background: var(--bar);
+    border-top-left-radius: 14px; border-top-right-radius: 14px;
+    border-top: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .d-head { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .d-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .d-tabs .btn { text-align: center; padding: 5px 4px; font-size: 12px; }
+  .r-row {
+    display: grid; grid-template-columns: 58px 1fr 68px 66px 76px;
+    align-items: center; padding: 9px 10px; border-bottom: 1px solid #222834;
+    font-size: 13px; cursor: pointer;
+  }
+  .r-row:active { background: #232b38; }
+  .r-head { font-size: 11px; color: var(--muted); padding: 5px 10px; font-weight: 600; border-bottom: 1px solid var(--border); }
+  .num { text-align: right; font-family: "Consolas", monospace; font-weight: 600; }
+  .d-body { flex: 1; overflow-y: auto; }
+</style>
+  <script src="dmii-engine.js"></script>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div class="inp-box">
+      <input id="symInp" value="2330" onkeydown="if(event.key==='Enter')goSym()" />
+      <button class="btn on" style="padding:2px 7px;" onclick="goSym()">查</button>
+    </div>
+    <button class="btn rank" onclick="openRank()">排行</button>
+    <button class="btn on" id="tf_15m" onclick="setTf('15m')">15分</button>
+    <button class="btn" id="tf_1d" onclick="setTf('1d')">日線</button>
+    <button class="btn" id="tf_1w" onclick="setTf('1w')">週線</button>
+    <div class="spacer"></div>
+    <span class="status" id="srcLabel">連線中</span>
+    <button class="btn" onclick="loadData(true)">重整</button>
+    <a class="btn" href="/futures" style="color:#ff7675;">期貨→</a>
+  </div>
+  <div class="row" id="subRow"></div>
+</header>
+
+<div class="hud" id="hudBar">讀取個股資料中...</div>
+
+<div class="chart-wrap" id="chartWrap">
+  <canvas id="cv"></canvas>
+  <div class="zoom-tools">
+    <button onclick="zoom(-16)">+</button>
+    <button onclick="zoom(16)">−</button>
+    <button onclick="resetPan()">最新</button>
+  </div>
+</div>
+
+<div class="backdrop" id="rankModal" onclick="if(event.target===this)closeRank()">
+  <div class="drawer">
+    <div class="d-head">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:13px;font-weight:700;color:#fde68a;">盤中即時排行選股</span>
+        <button class="btn" onclick="closeRank()">關閉 ✕</button>
+      </div>
+      <div class="d-tabs">
+        <button class="btn on" data-b="vol_ratio" onclick="loadRank('vol_ratio',this)">量比排行</button>
+        <button class="btn" data-b="turnover" onclick="loadRank('turnover',this)">高周轉率</button>
+        <button class="btn" data-b="vol_surge" onclick="loadRank('vol_surge',this)">量放大股</button>
+        <button class="btn" data-b="etf" onclick="loadRank('etf',this)">ETF漲跌</button>
+      </div>
+      <div class="d-tabs">
+        <button class="btn" data-b="strong" onclick="loadRank('strong',this)">強勢股</button>
+        <button class="btn" data-b="weak" onclick="loadRank('weak',this)">弱勢股</button>
+        <button class="btn" data-b="strong_5d" onclick="loadRank('strong_5d',this)">五日強勢股</button>
+        <button class="btn" data-b="weak_5d" onclick="loadRank('weak_5d',this)">五日弱勢股</button>
+      </div>
+    </div>
+    <div class="r-row r-head">
+      <div>代號</div><div>名稱</div><div class="num">現價</div><div class="num">漲跌幅</div><div class="num" id="colMetric">指標</div>
+    </div>
+    <div class="d-body" id="rankBody">載入中...</div>
+  </div>
+</div>
+
+<script>
+const S = {
+  symbol: '2330', tf: '15m', bars: [], meta: {},
+  recent: ['2330', '0050', '00712', '2317', '2454', '8069'],
+  show: { k: true, osc: true, mao: true },
+  visCount: 80, panOffset: 0, hoverIdx: -1,
+  dragging: false, dragX: 0, dragOff: 0,
+};
+
+function renderSubRow() {
+  const r = document.getElementById('subRow');
+  r.innerHTML =
+    `<button class="btn ${S.show.k?'on':''}" onclick="togglePane('k')">K線</button>` +
+    `<button class="btn ${S.show.osc?'on':''}" onclick="togglePane('osc')">OSC</button>` +
+    `<button class="btn ${S.show.mao?'on':''}" onclick="togglePane('mao')">MAO</button>` +
+    `<span style="color:#4b5563;">|</span>` +
+    S.recent.map(s => `<button class="btn ${S.symbol===s?'on':''}" onclick="pickSym('${s}')">${s}</button>`).join('');
+}
+function setTf(t) {
+  S.tf = t; S.panOffset = 0;
+  ['15m','1d','1w'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===t));
+  loadData(true);
+}
+function togglePane(k) { S.show[k] = !S.show[k]; renderSubRow(); draw(); }
+function pickSym(sym) {
+  sym = sym.trim().toUpperCase(); if (!sym) return;
+  S.symbol = sym; document.getElementById('symInp').value = sym;
+  S.recent = [sym, ...S.recent.filter(x => x !== sym)].slice(0, 8);
+  S.panOffset = 0; renderSubRow(); loadData(true);
+}
+function goSym() { pickSym(document.getElementById('symInp').value); }
+function zoom(d) { S.visCount = Math.max(35, Math.min(180, S.visCount + d)); draw(); }
+function resetPan() { S.panOffset = 0; S.hoverIdx = -1; draw(); }
+
+async function loadData(spin=false) {
+  if (spin) document.getElementById('srcLabel').textContent = '更新中';
+  try {
+    const j = await window.DMIIEngine.fetchStock(S.symbol, S.tf);
+    S.meta = j; S.bars = j.bars || [];
+    document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
+    draw();
+  } catch (e) {
+    document.getElementById('srcLabel').textContent = '重試中';
+  }
+}
+
+function openRank() {
+  document.getElementById('rankModal').classList.add('open');
+  const active = document.querySelector('#rankModal [data-b].on');
+  loadRank(active ? active.dataset.b : 'vol_ratio', active);
+}
+function closeRank() { document.getElementById('rankModal').classList.remove('open'); }
+async function loadRank(board, btn) {
+  document.querySelectorAll('#rankModal [data-b]').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  const body = document.getElementById('rankBody');
+  body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">讀取排行中...</div>';
+  try {
+    const j = await window.DMIIEngine.fetchRankings(board);
+    document.getElementById('colMetric').textContent = j.col_label || '指標';
+    if (!j.items || !j.items.length) {
+      body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">暫無資料</div>'; return;
+    }
+    body.innerHTML = j.items.map(it => {
+      const cls = it.pct >= 0 ? 'up' : 'dn';
+      const sg = it.pct > 0 ? '+' : '';
+      return `<div class="r-row" onclick="closeRank();pickSym('${it.code}')">
+        <div style="font-weight:700;color:#93c5fd;">${it.code}</div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.name}</div>
+        <div class="num ${cls}">${it.close}</div>
+        <div class="num ${cls}">${sg}${it.pct.toFixed(2)}%</div>
+        <div class="num" style="color:#e5e7eb;">${it.metric}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    body.innerHTML = '<div style="padding:18px;text-align:center;color:#f87171;">讀取失敗</div>';
+  }
+}
+
+function getVis() {
+  const all = S.bars; if (!all.length) return [];
+  const maxOff = Math.max(0, all.length - Math.min(all.length, S.visCount));
+  S.panOffset = Math.max(0, Math.min(maxOff, Math.round(S.panOffset)));
+  const end = all.length - S.panOffset;
+  return all.slice(Math.max(0, end - S.visCount), end);
+}
+
+function updateHud(d) {
+  const el = document.getElementById('hudBar');
+  if (!d) { el.textContent = '無資料'; return; }
+  const pct = S.meta.change_pct;
+  const pctHtml = (pct != null) ? `<span class="${pct>=0?'up':'dn'}">(${pct>0?'+':''}${pct.toFixed(2)}%)</span>` : '';
+  let bb = '';
+  if (d.bb_state === 'squeeze' && d.bb_bw_pct != null) bb += `<span class="tag-sq">BW壓縮(p${Math.round(d.bb_bw_pct)})</span>`;
+  if (d.bb_state === 'hot' && d.bb_bw_pct != null) bb += `<span class="tag-hot">BW過熱(p${Math.round(d.bb_bw_pct)})</span>`;
+  if (d.bb_breakout === 'long') bb += `<span class="tag-long">▲突破多</span>`;
+  if (d.bb_breakout === 'short') bb += `<span class="tag-short">▼突破空</span>`;
+  el.innerHTML = `
+    <span style="font-weight:700;color:#93c5fd;">${S.meta.symbol||S.symbol} ${S.meta.name||''}</span>
+    <span class="${d.close>=d.open?'up':'dn'}" style="font-weight:800;font-size:13px;">${d.close.toFixed(2)}</span>
+    ${pctHtml}
+    <span style="color:#9ca3af;">${d.time.slice(5)}</span>
+    <span class="${d.pdi>=d.mdi?'up':'dn'}">DMII:${d.pdi>=d.mdi?'紅多':'綠空'}</span>
+    <span>ADX:${d.a1.toFixed(1)}</span>
+    <span class="${d.osc>=0?'up':'dn'}">OSC:${d.osc>=0?'+':''}${d.osc.toFixed(1)}</span>
+    <span>MAO:${d.mao>=0?'+':''}${d.mao.toFixed(1)}</span>
+    ${bb}
+  `;
+}
+
+function rTag(ctx, x, y, txt, bg, fg) {
+  ctx.font = 'bold 10px Consolas, monospace';
+  ctx.fillStyle = bg; ctx.fillRect(x, y - 7.5, 50, 15);
+  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, x + 3, y);
+}
+
+function draw() {
+  const wrap = document.getElementById('chartWrap'), cv = document.getElementById('cv');
+  const dpr = window.devicePixelRatio || 1, W = wrap.clientWidth, H = wrap.clientHeight;
+  if (W < 40 || H < 80) return;
+  cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#111317'; ctx.fillRect(0, 0, W, H);
+
+  const vis = getVis(); if (!vis.length) { updateHud(null); return; }
+  const cur = (S.hoverIdx >= 0 && S.hoverIdx < vis.length) ? vis[S.hoverIdx] : vis[vis.length - 1];
+  updateHud(cur);
+
+  const padL = 6, padR = 54, padT = 8, padB = 18;
+  const plotW = W - padL - padR, totalH = H - padT - padB;
+  const n = vis.length, step = plotW / Math.max(1, n);
+  const xOf = i => padL + (i + 0.5) * step;
+
+  // 順序完全對齊 dmii_stock_overlay.py：K線 -> DMII 雲帶 -> DMIIOSC -> MAO
+  const active = [];
+  if (S.show.k) active.push(['k', 0.37]);
+  active.push(['dmii', 0.27]);
+  if (S.show.osc) active.push(['osc', 0.19]);
+  if (S.show.mao) active.push(['mao', 0.17]);
+  const wSum = active.reduce((a, b) => a + b[1], 0);
+  const P = {};
+  let yCur = padT;
+  for (const [k, wt] of active) { const h = totalH * (wt / wSum); P[k] = { top: yCur, h }; yCur += h; }
+
+  // 1) K 線
+  if (P.k) {
+    const { top, h } = P.k, it = top + 14, ih = Math.max(18, h - 18);
+    let pMin = Infinity, pMax = -Infinity;
+    for (const d of vis) {
+      pMin = Math.min(pMin, d.low); pMax = Math.max(pMax, d.high);
+      if (d.ma5 != null) { pMin = Math.min(pMin, d.ma5); pMax = Math.max(pMax, d.ma5); }
+      if (d.ma20 != null) { pMin = Math.min(pMin, d.ma20); pMax = Math.max(pMax, d.ma20); }
+    }
+    const sp = Math.max(0.5, pMax - pMin); pMin -= sp*0.07; pMax += sp*0.07;
+    const yK = v => it + ih * (1 - (v - pMin) / (pMax - pMin));
+
+    let rs = '', r0 = 0;
+    for (let i = 0; i <= n; i++) {
+      const sn = i < n ? (vis[i].bb_state || '') : '';
+      if (sn !== rs) {
+        if (rs === 'squeeze' || rs === 'hot') {
+          const x0 = Math.max(padL, xOf(r0) - step*0.5), x1 = Math.min(W - padR, xOf(i - 1) + step*0.5);
+          if (x1 > x0) {
+            ctx.fillStyle = rs === 'squeeze' ? '#262013' : '#261621'; ctx.fillRect(x0, it, x1-x0, ih);
+            ctx.fillStyle = rs === 'squeeze' ? '#d4a438' : '#f071a8'; ctx.fillRect(x0, it, x1-x0, 2);
+            if (x1 - x0 >= 38) { ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(rs==='squeeze'?'BW壓縮':'BW過熱', (x0+x1)/2, it+3); }
+          }
+        }
+        rs = sn; r0 = i;
+      }
+    }
+    const kw = Math.max(1.4, Math.min(7, step * 0.65));
+    for (let i = 0; i < n; i++) {
+      const d = vis[i], x = xOf(i), col = d.close >= d.open ? '#ff4d4f' : '#00c853';
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yK(d.high)); ctx.lineTo(x, yK(d.low)); ctx.stroke();
+      const yo = yK(d.open), yc = yK(d.close);
+      ctx.fillStyle = col; ctx.fillRect(x - kw/2, Math.min(yo, yc), kw, Math.max(1.4, Math.abs(yc - yo)));
+    }
+    const ln = (k, col, w) => {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      let ok = false;
+      for (let i = 0; i < n; i++) { if (vis[i][k] == null) continue; ok ? ctx.lineTo(xOf(i), yK(vis[i][k])) : ctx.moveTo(xOf(i), yK(vis[i][k])); ok = true; }
+      ctx.stroke();
+    };
+    ln('ma5', '#ffd54f', 1.2); ln('ma20', '#90caf9', 1.2);
+
+    const aw = Math.max(4, Math.min(6, step*0.45)), ah = aw * 1.5;
+    for (let i = 0; i < n; i++) {
+      const bo = vis[i].bb_breakout; if (!bo) continue;
+      const x = xOf(i); ctx.beginPath();
+      if (bo === 'long') {
+        const ty = Math.min(it + ih - ah - 2, Math.max(it + 2, yK(vis[i].low) + 3));
+        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty + ah); ctx.lineTo(x + aw, ty + ah); ctx.closePath();
+        ctx.fillStyle = '#38bdf8'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+      } else {
+        const ty = Math.max(it + ah + 2, Math.min(it + ih - 2, yK(vis[i].high) - 3));
+        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty - ah); ctx.lineTo(x + aw, ty - ah); ctx.closePath();
+        ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`K線 O:${cur.open} H:${cur.high} L:${cur.low} C:${cur.close} MA5:${cur.ma5??'-'} MA20:${cur.ma20??'-'}`, padL+2, top+1);
+    const last = vis[n-1];
+    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(1), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
+  }
+
+  // 2) DMII 紅綠雲帶 + ADX(洋紅) + ADXR(青)
+  {
+    const { top, h } = P.dmii, it = top + 13, ih = Math.max(16, h - 16);
+    ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
+    let dMax = 50;
+    for (const d of vis) dMax = Math.max(dMax, d.pdi, d.mdi, d.a1, d.a2);
+    dMax *= 1.1;
+    const yD = v => it + ih * (1 - v / dMax);
+    const bw = Math.max(1.2, Math.min(5.5, step*0.55));
+    for (let i = 0; i < n; i++) {
+      ctx.strokeStyle = vis[i].pdi >= vis[i].mdi ? '#e53935' : '#00c853'; ctx.lineWidth = bw;
+      ctx.beginPath(); ctx.moveTo(xOf(i), yD(vis[i].pdi)); ctx.lineTo(xOf(i), yD(vis[i].mdi)); ctx.stroke();
+    }
+    const lnD = (k, col) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yD(vis[i][k])) : ctx.lineTo(xOf(i), yD(vis[i][k])); }
+      ctx.stroke();
+    };
+    lnD('a1', '#ff40ff'); lnD('a2', '#00e5ff');
+    ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`DMII +DI:${cur.pdi.toFixed(1)} -DI:${cur.mdi.toFixed(1)} ADX:${cur.a1.toFixed(1)} ADXR:${cur.a2.toFixed(1)}`, padL+2, top+2);
+    const last = vis[n-1];
+    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yD(last.a1))), last.a1.toFixed(1), '#ff40ff', '#111317');
+  }
+
+  // 3) DMIIOSC
+  if (P.osc) {
+    const { top, h } = P.osc, it = top + 12, ih = Math.max(14, h - 15);
+    ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
+    let oMin = 0, oMax = 0;
+    for (const d of vis) { oMin = Math.min(oMin, d.osc, d.osc_sig); oMax = Math.max(oMax, d.osc, d.osc_sig); }
+    const sp = Math.max(15, oMax - oMin); oMin -= sp*0.14; oMax += sp*0.14;
+    const yO = v => it + ih * (1 - (v - oMin) / (oMax - oMin)), y0 = yO(0);
+    ctx.strokeStyle = '#343b48'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke(); ctx.setLineDash([]);
+    const bw = Math.max(1, Math.min(3, step*0.34));
+    for (let i = 0; i < n; i++) {
+      ctx.strokeStyle = vis[i].osc >= 0 ? '#ff4d4f' : '#00c853'; ctx.lineWidth = bw;
+      ctx.beginPath(); ctx.moveTo(xOf(i), y0); ctx.lineTo(xOf(i), yO(vis[i].osc)); ctx.stroke();
+    }
+    for (let i = 1; i < n; i++) {
+      const x0 = xOf(i-1), x1 = xOf(i);
+      ctx.fillStyle = ((vis[i-1].osc - vis[i-1].osc_sig) + (vis[i].osc - vis[i].osc_sig)) >= 0 ? 'rgba(255,59,48,0.45)' : 'rgba(0,200,83,0.45)';
+      ctx.beginPath(); ctx.moveTo(x0, yO(vis[i-1].osc)); ctx.lineTo(x1, yO(vis[i].osc)); ctx.lineTo(x1, yO(vis[i].osc_sig)); ctx.lineTo(x0, yO(vis[i-1].osc_sig)); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yO(vis[i].osc_sig)) : ctx.lineTo(xOf(i), yO(vis[i].osc_sig)); }
+    ctx.stroke();
+    ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`DMIIOSC OSC:${cur.osc>=0?'+':''}${cur.osc.toFixed(1)} SIG:${cur.osc_sig>=0?'+':''}${cur.osc_sig.toFixed(1)}`, padL+2, top+1);
+    const last = vis[n-1];
+    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yO(last.osc))), (last.osc>=0?'+':'')+last.osc.toFixed(1), last.osc>=0?'#ff4d4f':'#00c853', '#fff');
+  }
+
+  // 4) MAO(5,20) + 乖離
+  if (P.mao) {
+    const { top, h } = P.mao, it = top + 12, ih = Math.max(14, h - 15);
+    ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
+    let mMin = 0, mMax = 0;
+    for (const d of vis) { mMin = Math.min(mMin, d.mao, d.m3bs); mMax = Math.max(mMax, d.mao, d.m3bs); }
+    const sp = Math.max(1, mMax - mMin); mMin -= sp*0.12; mMax += sp*0.12;
+    const yM = v => it + ih * (1 - (v - mMin) / (mMax - mMin)), y0 = yM(0);
+    const bw = Math.max(1.4, Math.min(6, step*0.6));
+    for (let i = 0; i < n; i++) {
+      const ym = yM(vis[i].mao);
+      ctx.fillStyle = vis[i].mao >= 0 ? '#c94a4a' : '#2f6fed';
+      ctx.fillRect(xOf(i) - bw/2, Math.min(y0, ym), bw, Math.max(1, Math.abs(ym - y0)));
+    }
+    ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yM(vis[i].m3bs)) : ctx.lineTo(xOf(i), yM(vis[i].m3bs)); }
+    ctx.stroke();
+    ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`MAO(5,20):${cur.mao>=0?'+':''}${cur.mao.toFixed(1)} 乖離:${cur.m3bs>=0?'+':''}${cur.m3bs.toFixed(1)}`, padL+2, top+1);
+    const last = vis[n-1];
+    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yM(last.mao))), (last.mao>=0?'+':'')+last.mao.toFixed(1), last.mao>=0?'#c94a4a':'#2f6fed', '#fff');
+  }
+
+  // Time axis & Crosshair
+  ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const ts = Math.max(1, Math.floor(n / 5));
+  for (let i = 0; i < n; i += ts) {
+    const t = vis[i].time;
+    ctx.fillText(t.length > 10 ? t.slice(11, 16) : t.slice(5), xOf(i), H - 2);
+  }
+  if (S.hoverIdx >= 0 && S.hoverIdx < n) {
+    ctx.strokeStyle = '#6c768a'; ctx.setLineDash([4,4]); ctx.beginPath();
+    ctx.moveTo(xOf(S.hoverIdx), padT); ctx.lineTo(xOf(S.hoverIdx), H - padB); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+const cvEl = document.getElementById('cv');
+let dX = 0, mv = false;
+cvEl.addEventListener('pointerdown', e => { S.dragging = true; dX = S.dragX = e.clientX; S.dragOff = S.panOffset; mv = false; cvEl.setPointerCapture(e.pointerId); });
+cvEl.addEventListener('pointermove', e => {
+  const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+  if (!vis.length) return;
+  if (S.dragging) {
+    if (Math.abs(e.clientX - dX) > 6) mv = true;
+    S.panOffset = S.dragOff + (e.clientX - S.dragX) / (pw / Math.max(1, vis.length));
+    draw();
+  } else {
+    S.hoverIdx = Math.max(0, Math.min(vis.length - 1, Math.floor(((e.clientX - r.left - 6)/pw)*vis.length)));
+    draw();
+  }
+});
+cvEl.addEventListener('pointerup', e => {
+  S.dragging = false;
+  if (!mv) {
+    const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+    if (vis.length) { S.hoverIdx = Math.max(0, Math.min(vis.length - 1, Math.floor(((e.clientX - r.left - 6)/pw)*vis.length))); draw(); }
+  }
+});
+window.addEventListener('resize', draw);
+renderSubRow();
+loadData(true);
+setInterval(() => loadData(false), 15000);
+</script>
+</body>
+</html>
