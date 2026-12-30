@@ -193,6 +193,27 @@
       .modal-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .kv-grid { grid-template-columns: 1fr; }
     }
+
+    /* 個股選股法健檢面板 */
+    .chk-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .chk-form input { flex: 1 1 220px; min-width: 0; font: inherit; font-size: .95rem; padding: 9px 13px; min-height: 42px; }
+    .chk-meta { margin-top: 7px; font-size: .82rem; color: var(--muted); }
+    .chk-res { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .chk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
+    .chk-title { font-size: 1.12rem; font-weight: 750; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chk-metrics { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .86rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+    .chk-metrics b { color: var(--ink); }
+    .chk-hit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 640px) { .chk-hit-grid { grid-template-columns: 1fr; } }
+    .chk-hit { padding: 11px 13px; border-left: 3px solid var(--down) !important; }
+    .chk-hit-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    .chk-hit-name { font-weight: 700; font-size: .95rem; color: var(--ink); }
+    .chk-hit-rule { font-size: .83rem; color: var(--ink-soft); line-height: 1.55; margin: 0; }
+    .chk-grp { font-size: .72rem; font-weight: 650; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .chk-miss { margin-top: 12px; }
+    .chk-miss summary { cursor: pointer; font-size: .86rem; font-weight: 650; color: var(--muted); }
+    .chk-miss-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chk-miss-pill { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: var(--bg-nested, rgba(0,0,0,.04)); border: 1px solid var(--line); color: var(--muted); }
   </style>
   <link rel="stylesheet" href="apple-theme.css">
 </head>
@@ -220,6 +241,19 @@
         </div>
       </div>
     </header>
+
+    <!-- 個股選股法健檢（全上市櫃 16 套技術選股法） -->
+    <section class="card" id="chk-sec" aria-label="查詢台股個股符合哪些選股法">
+      <div class="chk-form">
+        <input id="chk-input" type="search" inputmode="search" list="chk-list" autocomplete="off"
+               placeholder="輸入台股上市櫃代號或名稱（如 2330、台積電、3231）" aria-label="台股代號或名稱">
+        <datalist id="chk-list"></datalist>
+        <button type="button" class="btn primary" id="chk-btn">查符合選股法</button>
+        <button type="button" class="btn" id="chk-clear" hidden>清除</button>
+      </div>
+      <div class="chk-meta" id="chk-meta">正在載入全市場上市櫃多策略掃描資料…</div>
+      <div class="chk-res" id="chk-res" hidden></div>
+    </section>
 
     <!-- 頂部日期切換 + 1 行濃縮摘要條 -->
     <section class="card" aria-label="日期與當日摘要">
@@ -918,9 +952,118 @@
       if (/^\d{4}-\d{2}-\d{2}$/.test(x) && x !== cur) go(x);
     });
   }
+  // ---------- 全市場上市櫃個股多策略查詢 ----------
+  let SCR = null;
+  const SCR_MAP = {};
+  function renderScreenerResult(code) {
+    const resEl = $('chk-res');
+    const clearBtn = $('chk-clear');
+    if (!SCR || !SCR.stocks) {
+      resEl.hidden = false;
+      resEl.innerHTML = '<p class="empty">選股法掃描資料尚未載入完成，請稍候再試。</p>';
+      return;
+    }
+    const raw = String(code || '').trim().replace(/\s+/g, '');
+    if (!raw) { resEl.hidden = true; clearBtn.hidden = true; return; }
+    clearBtn.hidden = false;
+
+    // 支援直接輸入 4 碼代號、「2330 台積電」或名稱模糊搜尋
+    let target = null;
+    const mCode = raw.match(/\b([1-9]\d{3})\b/) || raw.match(/^([1-9]\d{3})/);
+    if (mCode && SCR.stocks[mCode[1]]) {
+      target = mCode[1];
+    } else if (SCR.stocks[raw]) {
+      target = raw;
+    } else {
+      const q = raw.toLowerCase();
+      const found = Object.keys(SCR.stocks).find((c) => (SCR.stocks[c][0] || '').toLowerCase() === q)
+        || Object.keys(SCR.stocks).find((c) => (SCR.stocks[c][0] || '').toLowerCase().includes(q));
+      if (found) target = found;
+    }
+
+    if (!target) {
+      resEl.hidden = false;
+      resEl.innerHTML = '<p class="empty">查無「' + esc(raw) + '」，請確認是否為台股上市／上櫃普通股 4 碼代號（不含 ETF／權證／興櫃）。</p>';
+      return;
+    }
+
+    const row = SCR.stocks[target]; // [name, exch, close, pct, lots, vx, rs, matched_ids]
+    const name = row[0], exch = row[1], cl = row[2], pct = row[3], lots = row[4], vx = row[5], rs = row[6], hits = row[7] || [];
+    const hitSet = new Set(hits);
+    const allStrats = SCR.strategies || [];
+    const matchedStrats = hits.map((id) => SCR_MAP[id]).filter(Boolean);
+    const missedStrats = allStrats.filter((s) => !hitSet.has(s.id));
+
+    const pctSign = pct > 0 ? '+' : '';
+    const pctCls = pct > 0 ? 'up' : (pct < 0 ? 'down' : '');
+    const headHtml =
+      '<div class="chk-head">' +
+        '<div class="chk-title">' +
+          '<span>' + esc(target) + ' ' + esc(name) + '</span>' +
+          '<span class="tag mk">' + (MK[exch] || exch) + '</span>' +
+          (matchedStrats.length
+            ? '<span class="tag y">符合 ' + matchedStrats.length + ' / ' + allStrats.length + ' 種選股法</span>'
+            : '<span class="tag mk">目前符合 0 / ' + allStrats.length + ' 種</span>') +
+        '</div>' +
+        '<a class="btn" href="./#' + encodeURIComponent(target) + '">神秘點位 →</a>' +
+      '</div>' +
+      '<div class="chk-metrics">' +
+        '<span>收盤 <b>' + fmt(cl) + '</b>（<b class="' + pctCls + '">' + pctSign + fmt(pct) + '%</b>）</span>' +
+        '<span>成交量 <b>' + Number(lots).toLocaleString() + ' 張</b></span>' +
+        '<span>量比 <b>' + fmt(vx, 1) + 'x</b></span>' +
+        '<span>全市場 RS 強度 <b>' + rs + '</b> / 99</span>' +
+        '<span>資料日 <b>' + esc(SCR.date || '—') + '</b></span>' +
+      '</div>';
+
+    const hitsHtml = matchedStrats.length
+      ? '<div class="chk-hit-grid">' + matchedStrats.map((s) =>
+          '<div class="stat chk-hit">' +
+            '<div class="chk-hit-top">' +
+              '<span class="chk-hit-name">✓ ' + esc(s.name) + '</span>' +
+              '<span><span class="chk-grp">' + esc(s.group) + '</span> <span class="tag mk">' + esc(s.tag) + '</span></span>' +
+            '</div>' +
+            '<p class="chk-hit-rule">' + esc(s.rule) + '</p>' +
+          '</div>'
+        ).join('') + '</div>'
+      : '<p class="empty" style="padding:10px 2px">此股最新收盤型態目前未符合這 ' + allStrats.length + ' 種多方技術選股法（偏盤整或弱勢階段）。</p>';
+
+    const missHtml = missedStrats.length
+      ? '<details class="chk-miss"><summary>查看未符合的其餘選股法（' + missedStrats.length + ' 種）</summary>' +
+          '<div class="chk-miss-list">' + missedStrats.map((s) =>
+            '<span class="chk-miss-pill" title="' + esc(s.rule) + '">' + esc(s.name) + '（' + esc(s.group) + '）</span>'
+          ).join('') + '</div></details>'
+      : '';
+
+    resEl.hidden = false;
+    resEl.innerHTML = headHtml + hitsHtml + missHtml;
+  }
+
+  async function initScreener() {
+    const inp = $('chk-input'), btn = $('chk-btn'), clr = $('chk-clear'), meta = $('chk-meta');
+    const run = () => renderScreenerResult(inp.value);
+    btn.addEventListener('click', run);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+    inp.addEventListener('change', () => { if (inp.value.trim()) run(); });
+    clr.addEventListener('click', () => { inp.value = ''; $('chk-res').hidden = true; clr.hidden = true; inp.focus(); });
+
+    try {
+      const r = await fetch('data/picks/screener.json', { cache: 'no-cache' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      SCR = await r.json();
+      (SCR.strategies || []).forEach((s) => { SCR_MAP[s.id] = s; });
+      const codes = Object.keys(SCR.stocks || {}).sort();
+      $('chk-list').innerHTML = codes.map((c) => '<option value="' + esc(c + ' ' + SCR.stocks[c][0]) + '"></option>').join('');
+      meta.textContent = '涵蓋 ' + codes.length.toLocaleString() + ' 檔台股上市櫃｜共 ' + (SCR.strategies || []).length + ' 種選股法（本站 3 套 ＋ X 熱門大師 6 套 ＋ 台股經典與指標 7 套｜收盤日 ' + (SCR.date || '—') + '）';
+      if (inp.value.trim()) run();
+    } catch (e) {
+      meta.textContent = '全市場選股法掃描資料尚未就緒，請稍後重新整理。';
+    }
+  }
+
   loadLm();
   setInterval(loadLm, 300000);
   init();
+  initScreener();
 })();
 </script>
 <script>document.querySelector('.sitenav a[aria-current="page"]')?.scrollIntoView({inline:'center',block:'nearest'});</script>

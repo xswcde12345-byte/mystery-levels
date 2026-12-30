@@ -246,6 +246,21 @@ def main() -> int:
     last_iso = iso(dates[-1])
     yc_today = sum(1 for r in rows.get(last_iso, []) if r.get("yc"))
     L.log(f"picks: last day {dates[-1]}, fbc hits {len(rows.get(last_iso, []))}, yuncong {yc_today}, fear {fear_on(last_iso, fd, fs)}")
+    try:
+        import picks_screener as SCR
+        fbc_codes = {r["c"] for r in rows.get(last_iso, [])}
+        yc_codes = {r["c"] for r in rows.get(last_iso, []) if r.get("yc")}
+        lm_codes = set()
+        try:
+            lmj = json.load(open(os.path.join(L.OUT, "livermore.json"), encoding="utf-8"))
+            if lmj.get("date") == last_iso:
+                lm_codes = {r["c"] for r in (lmj.get("rows") or [])}
+        except Exception:
+            pass
+        scr = SCR.build_screener(store, dates, fbc_codes, yc_codes, lm_codes)
+        L.log(f"picks: screener {scr['date']} -> {scr['total']} stocks scanned across {len(scr['strategies'])} strategies")
+    except Exception as e:
+        L.log(f"picks: screener failed ({type(e).__name__}: {e})")
     return 0
 
 
