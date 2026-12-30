@@ -994,6 +994,7 @@
     const matchedStrats = hits.map((id) => SCR_MAP[id]).filter(Boolean);
     const missedStrats = allStrats.filter((s) => !hitSet.has(s.id));
 
+    const isLiveScr = Boolean(SCR.live);
     const pctSign = pct > 0 ? '+' : '';
     const pctCls = pct > 0 ? 'up' : (pct < 0 ? 'down' : '');
     const headHtml =
@@ -1008,11 +1009,11 @@
         '<a class="btn" href="./#' + encodeURIComponent(target) + '">神秘點位 →</a>' +
       '</div>' +
       '<div class="chk-metrics">' +
-        '<span>收盤 <b>' + fmt(cl) + '</b>（<b class="' + pctCls + '">' + pctSign + fmt(pct) + '%</b>）</span>' +
-        '<span>成交量 <b>' + Number(lots).toLocaleString() + ' 張</b></span>' +
-        '<span>量比 <b>' + fmt(vx, 1) + 'x</b></span>' +
+        '<span>' + (isLiveScr ? '現價' : '收盤') + ' <b>' + fmt(cl) + '</b>（<b class="' + pctCls + '">' + pctSign + fmt(pct) + '%</b>）</span>' +
+        '<span>' + (isLiveScr ? '推估全日量' : '成交量') + ' <b>' + Number(lots).toLocaleString() + ' 張</b></span>' +
+        '<span>' + (isLiveScr ? '推估量比' : '量比') + ' <b>' + fmt(vx, 1) + 'x</b></span>' +
         '<span>全市場 RS 強度 <b>' + rs + '</b> / 99</span>' +
-        '<span>資料日 <b>' + esc(SCR.date || '—') + '</b></span>' +
+        '<span>' + (isLiveScr ? '盤中報價 <b>' + esc(SCR.date || '') + ' ' + esc(SCR.quote_time || '') + '</b>' : '收盤日 <b>' + esc(SCR.date || '—') + '</b>') + '</span>' +
       '</div>';
 
     const hitsHtml = matchedStrats.length
@@ -1025,7 +1026,7 @@
             '<p class="chk-hit-rule">' + esc(s.rule) + '</p>' +
           '</div>'
         ).join('') + '</div>'
-      : '<p class="empty" style="padding:10px 2px">此股最新收盤型態目前未符合這 ' + allStrats.length + ' 種多方技術選股法（偏盤整或弱勢階段）。</p>';
+      : '<p class="empty" style="padding:10px 2px">此股目前未符合這 ' + allStrats.length + ' 種多方技術選股法（偏盤整或弱勢階段）。</p>';
 
     const missHtml = missedStrats.length
       ? '<details class="chk-miss"><summary>查看未符合的其餘選股法（' + missedStrats.length + ' 種）</summary>' +
@@ -1038,26 +1039,42 @@
     resEl.innerHTML = headHtml + hitsHtml + missHtml;
   }
 
-  async function initScreener() {
-    const inp = $('chk-input'), btn = $('chk-btn'), clr = $('chk-clear'), meta = $('chk-meta');
+  const SCREENER_LIVE_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/picks-live/screener_live.json';
+
+  async function refreshScreener() {
+    const inp = $('chk-input'), meta = $('chk-meta');
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    const [clsScr, liveScr] = await Promise.all([
+      get('data/picks/screener.json'),
+      get(SCREENER_LIVE_URL + '?t=' + Date.now()),
+    ]);
+    const useLive = Boolean(liveScr && liveScr.stocks && (!clsScr || !clsScr.date || (liveScr.date && liveScr.date > clsScr.date)));
+    const picked = useLive ? liveScr : clsScr;
+    if (!picked || !picked.stocks) {
+      if (!SCR) meta.textContent = '全市場選股法掃描資料尚未就緒，請稍後重新整理。';
+      return;
+    }
+    SCR = picked;
+    Object.keys(SCR_MAP).forEach((k) => delete SCR_MAP[k]);
+    (SCR.strategies || []).forEach((s) => { SCR_MAP[s.id] = s; });
+    const codes = Object.keys(SCR.stocks || {}).sort();
+    $('chk-list').innerHTML = codes.map((c) => '<option value="' + esc(c + ' ' + SCR.stocks[c][0]) + '"></option>').join('');
+    const timeTag = useLive
+      ? '<span class="live-dot" style="width:7px;height:7px;margin-right:5px"></span>盤中即時 ' + esc(SCR.date || '') + ' ' + esc(SCR.quote_time || '') + '（每 15 分鐘自動更新）'
+      : '收盤日 ' + esc(SCR.date || '—') + '（盤中每 15 分鐘自動切換即時掃描）';
+    meta.innerHTML = '涵蓋 ' + codes.length.toLocaleString() + ' 檔台股上市櫃｜共 ' + (SCR.strategies || []).length + ' 種選股法｜' + timeTag;
+    if (inp.value.trim()) renderScreenerResult(inp.value);
+  }
+
+  function initScreener() {
+    const inp = $('chk-input'), btn = $('chk-btn'), clr = $('chk-clear');
     const run = () => renderScreenerResult(inp.value);
     btn.addEventListener('click', run);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
     inp.addEventListener('change', () => { if (inp.value.trim()) run(); });
     clr.addEventListener('click', () => { inp.value = ''; $('chk-res').hidden = true; clr.hidden = true; inp.focus(); });
-
-    try {
-      const r = await fetch('data/picks/screener.json', { cache: 'no-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      SCR = await r.json();
-      (SCR.strategies || []).forEach((s) => { SCR_MAP[s.id] = s; });
-      const codes = Object.keys(SCR.stocks || {}).sort();
-      $('chk-list').innerHTML = codes.map((c) => '<option value="' + esc(c + ' ' + SCR.stocks[c][0]) + '"></option>').join('');
-      meta.textContent = '涵蓋 ' + codes.length.toLocaleString() + ' 檔台股上市櫃｜共 ' + (SCR.strategies || []).length + ' 種選股法（本站 3 套 ＋ X 熱門大師 6 套 ＋ 台股經典與指標 7 套｜收盤日 ' + (SCR.date || '—') + '）';
-      if (inp.value.trim()) run();
-    } catch (e) {
-      meta.textContent = '全市場選股法掃描資料尚未就緒，請稍後重新整理。';
-    }
+    refreshScreener();
+    setInterval(refreshScreener, 300000);
   }
 
   loadLm();

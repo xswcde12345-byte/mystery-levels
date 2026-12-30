@@ -291,6 +291,39 @@ def main() -> int:
         log("  fbc: " + " ".join(f"{r['c']}{r['n']}(+{r['pc']}%,{r['vx']}x{'*' if r.get('yc') else ''})" for r in fbc_rows))
     if excluded:
         log("  excluded limit-up: " + " ".join(f"{r['c']}{r['n']}" for r in excluded))
+
+    # 3. 盤中全市場上市櫃 16 套選股法掃描（補抓其餘個股即時報價並用推估全日量計算）
+    try:
+        import picks_screener as SCR
+        rest_codes = [c for c in codes if c not in resp]
+        if rest_codes:
+            rest_keys = [f"{'tse' if store[c]['exch'] == 'L' else 'otc'}_{c}.tw" for c in rest_codes]
+            more_resp, more_fails = mis_fetch(rest_keys, batch=80, delay=1.1)
+            resp.update(more_resp)
+            log(f"intraday screener: fetched {len(more_resp)}/{len(rest_codes)} extra live quotes (failed {len(more_fails)})")
+        live_filled = 0
+        for code in codes:
+            q = parse_quote(resp[code]) if code in resp else None
+            if not q or q["date"] != sess:
+                continue
+            proj_v = min(q["v"] / frac_lin, q["v"] / frac_cur) if q["v"] > 0 else 0.0
+            a = store[code]
+            a["o"][t], a["h"][t], a["l"][t], a["c"][t], a["v"][t] = q["o"], q["h"], q["l"], q["price"], proj_v
+            live_filled += 1
+        fbc_live_codes = {r["c"] for r in fbc_rows}
+        yc_live_codes = {r["c"] for r in fbc_rows if r.get("yc")}
+        lm_live_codes = {r["c"] for r in rows}
+        scr_live_file = os.path.join(L.OUT, "screener_live.json")
+        scr = SCR.build_screener(
+            store, dates + [sess], fbc_live_codes, yc_live_codes, lm_live_codes,
+            out_file=scr_live_file,
+            extra={"live": True, "quote_time": qtime},
+            allow_prev_close=True,
+        )
+        log(f"intraday screener: {scr['date']} {qtime} -> {scr['total']} stocks (live_filled={live_filled})")
+    except Exception as e:
+        log(f"intraday screener failed ({type(e).__name__}: {e})")
+
     set_output(ran="true")
     return 0
 

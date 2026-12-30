@@ -69,16 +69,16 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/picks_requirements.txt
 
-      - name: Intraday scan (Livermore + First Big Candle + YunCong, live quotes)
+      - name: Intraday scan (Livermore + First Big Candle + YunCong + 16-strategy screener)
         id: scan
         if: steps.pysetup.outcome == 'success'
-        timeout-minutes: 6
+        timeout-minutes: 10
         continue-on-error: true
         run: |
           pip install -q numpy
           python scripts/picks_intraday.py
 
-      - name: Publish intraday.json to picks-live branch
+      - name: Publish intraday.json & screener_live.json to picks-live branch
         if: steps.scan.outputs.ran == 'true'
         run: |
           set -euo pipefail
@@ -86,7 +86,12 @@ jobs:
           export GIT_AUTHOR_NAME="picks-bot" GIT_AUTHOR_EMAIL="picks-bot@users.noreply.github.com"
           export GIT_COMMITTER_NAME="picks-bot" GIT_COMMITTER_EMAIL="picks-bot@users.noreply.github.com"
           BLOB=$(git hash-object -w data/picks/intraday.json)
-          TREE=$(printf '100644 blob %s\tintraday.json\n' "$BLOB" | git mktree)
+          if [ -s data/picks/screener_live.json ]; then
+            SBLOB=$(git hash-object -w data/picks/screener_live.json)
+            TREE=$(printf '100644 blob %s\tintraday.json\n100644 blob %s\tscreener_live.json\n' "$BLOB" "$SBLOB" | git mktree)
+          else
+            TREE=$(printf '100644 blob %s\tintraday.json\n' "$BLOB" | git mktree)
+          fi
           COMMIT=$(git commit-tree "$TREE" -m "picks-live $(TZ=Asia/Taipei date +%Y-%m-%dT%H:%M+08:00)")
           git push --force origin "$COMMIT":refs/heads/picks-live
-          echo "Published intraday.json to picks-live ($COMMIT)"
+          echo "Published picks-live ($COMMIT)"

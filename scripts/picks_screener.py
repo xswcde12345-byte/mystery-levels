@@ -221,6 +221,8 @@ def build_screener(
     yc_codes: set[str],
     lm_codes: set[str],
     out_file: str = OUT_FILE,
+    extra: dict | None = None,
+    allow_prev_close: bool = False,
 ) -> dict:
     last_idx = len(dates) - 1
     last_date_iso = f"{dates[-1][:4]}-{dates[-1][4:6]}-{dates[-1][6:]}"
@@ -231,14 +233,10 @@ def build_screener(
 
     for code, a in sorted(store.items()):
         c_raw, o_raw, h_raw, l_raw, v_raw = a["c"], a["o"], a["h"], a["l"], a["v"]
-        cl_today = c_raw[last_idx]
-        if not (cl_today == cl_today and cl_today > 0):
-            continue
-
-        # 取出有效交易日序列（排除停牌 NaN）
         valid = np.isfinite(c_raw) & (c_raw > 0) & np.isfinite(h_raw) & np.isfinite(l_raw) & np.isfinite(o_raw) & np.isfinite(v_raw)
         if not valid[last_idx]:
-            continue
+            if not allow_prev_close or not (last_idx >= 1 and valid[last_idx - 1]):
+                continue
         c = c_raw[valid]
         o = o_raw[valid]
         h = h_raw[valid]
@@ -418,6 +416,8 @@ def build_screener(
         "strategies": [dict(s, count=strat_counts[s["id"]]) for s in STRATEGIES],
         "stocks": stocks,
     }
+    if extra:
+        payload.update(extra)
     os.makedirs(os.path.dirname(out_file), exist_ok=True)
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
