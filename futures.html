@@ -58,7 +58,7 @@
 <body>
 <header>
   <div class="row">
-    <span class="brand" id="brandLbl">TXFR1</span>
+    <span class="brand">TXFR1</span>
     <button class="btn on" id="tf_3m" onclick="setTf('3m')">3分</button>
     <button class="btn" id="tf_5m" onclick="setTf('5m')">5分</button>
     <button class="btn" id="tf_15m" onclick="setTf('15m')">15分</button>
@@ -68,7 +68,6 @@
     <div class="spacer"></div>
     <span class="status" id="srcLabel">連線中</span>
     <button class="btn" onclick="loadData(true)">重整</button>
-    <button class="btn" id="btn_nq" onclick="toggleMarket()" style="color:#fbbf24;">納指</button>
     <a class="btn" href="stock.html" style="color:#93c5fd;">個股→</a>
   </div>
   <div class="row">
@@ -98,7 +97,7 @@ function _defaultSession() {
   } catch (e) { return 'day'; }
 }
 const S = {
-  market: 'TXF', tf: '3m', session: _defaultSession(), bars: [], meta: {},
+  tf: '3m', session: _defaultSession(), bars: [], meta: {},
   show: { k: true, osc: true, mao: true, fkd: true },
   visCount: 85, panOffset: 0, hoverIdx: -1,
   dragging: false, dragX: 0, dragOff: 0,
@@ -107,19 +106,6 @@ const S = {
 function setTf(t) {
   S.tf = t; S.panOffset = 0;
   ['3m','5m','15m','60m'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===t));
-  loadData(true);
-}
-function toggleMarket() {
-  S.market = (S.market === 'TXF') ? 'NQ' : 'TXF';
-  S.panOffset = 0; S.hoverIdx = -1;
-  const isNq = S.market === 'NQ';
-  document.getElementById('btn_nq').classList.toggle('on', isNq);
-  const br = document.getElementById('brandLbl');
-  br.textContent = isNq ? 'NQ納指' : 'TXFR1';
-  br.style.color = isNq ? '#fbbf24' : '#ff7675';
-  document.getElementById('sess_day').style.display = isNq ? 'none' : '';
-  document.getElementById('sess_all').style.display = isNq ? 'none' : '';
-  document.title = isNq ? '期貨雲帶｜NQ納指' : '期貨雲帶｜TXFR1';
   loadData(true);
 }
 function setSess(ss) {
@@ -138,7 +124,7 @@ function resetPan() { S.panOffset = 0; S.hoverIdx = -1; draw(); }
 async function loadData(spin=false) {
   if (spin) document.getElementById('srcLabel').textContent = '更新中';
   try {
-    const j = (S.market === 'NQ') ? await window.DMIIEngine.fetchNQ(S.tf) : await window.DMIIEngine.fetchFutures(S.tf, S.session);
+    const j = await window.DMIIEngine.fetchFutures(S.tf, S.session);
     S.meta = j; S.bars = j.bars || [];
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
