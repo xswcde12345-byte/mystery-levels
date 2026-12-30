@@ -53,6 +53,44 @@
       .modal-toolbar .btn { justify-content: center; padding: 9px 10px; font-size: .85rem; }
     }
 
+    /* Core Decision Block 0: Spread Crisis Radar (Top Hero) */
+    .sp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+    .sp-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .sp-tot-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+    .sp-tot-pill.red { background: rgba(215,0,21,.14); color: var(--r); }
+    .sp-tot-pill.yellow { background: rgba(255,149,0,.16); color: var(--y); }
+    .sp-tot-pill.watch { background: rgba(255,149,0,.14); color: var(--y); }
+    .sp-tot-pill.green { background: rgba(27,138,75,.14); color: var(--g); }
+    .sp-tot-pill.na { background: var(--soft); color: var(--muted); }
+    .sp-desc { margin: 9px 0 0; font-size: .92rem; line-height: 1.6; color: var(--ink-soft); }
+    .sp-card { padding: 13px 14px; border-radius: 12px; background: var(--bg-nested, var(--soft)); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .sp-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .sp-card-name { font-size: .94rem; font-weight: 700; color: var(--ink); line-height: 1.3; }
+    .sp-card-sub { font-size: .78rem; color: var(--muted); }
+    .sp-val-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+    .sp-val { font-size: 1.7rem; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .sp-val.red { color: var(--r); }
+    .sp-val.yellow { color: var(--y); }
+    .sp-val.green { color: var(--g); }
+    .sp-chg { font-size: .82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .sp-chg.near { color: var(--r); }
+    .sp-chg.away { color: var(--g); }
+    .sp-chg.flat { color: var(--muted); }
+    .sp-gauge-wrap { padding-top: 4px; }
+    .sp-gauge { position: relative; height: 10px; border-radius: 999px; display: flex; background: var(--bar-bg); overflow: visible; }
+    .sp-seg-red { width: 40%; height: 100%; border-radius: 999px 0 0 999px; background: rgba(215,0,21,.34); }
+    .sp-seg-yel { width: 10%; height: 100%; background: rgba(255,149,0,.46); }
+    .sp-seg-grn { width: 50%; height: 100%; border-radius: 0 999px 999px 0; background: rgba(27,138,75,.32); }
+    .sp-zero { position: absolute; left: 40%; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--r); }
+    .sp-needle { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid var(--bg-elev); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+    .sp-needle.red { background: var(--r); }
+    .sp-needle.yellow { background: var(--y); }
+    .sp-needle.green { background: var(--g); }
+    .sp-scale { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px; }
+    .sp-scale .z { color: var(--r); font-weight: 700; }
+    .sp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding-top: 7px; border-top: 1px solid var(--line); font-size: .79rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sp-link-btn { font-size: .82rem !important; padding: 5px 12px !important; color: var(--accent) !important; }
+
     /* Core Decision Block 1: Traffic Light Overview */
     .sig-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
     .sig-metrics { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -223,6 +261,19 @@
     </header>
 
     <div id="banner" class="banner" hidden></div>
+
+    <!-- 核心決策 0：美債利差危機雷達（置頂首看） -->
+    <section class="card mt-4 p-4 sm:p-5" aria-labelledby="h-spread" id="spread-radar-sec">
+      <div class="sp-top">
+        <div class="sp-title-wrap">
+          <span class="sp-tot-pill na" id="sp-tot-pill">判定中…</span>
+          <h2 id="h-spread" style="margin:0">美債利差危機雷達</h2>
+        </div>
+        <button type="button" class="btn sp-link-btn" data-open-modal="modal-radar">看 50 年衰退對照圖 →</button>
+      </div>
+      <p class="sp-desc" id="sp-tot-desc">讀取美債 10Y−2Y 與 10Y−3M 利差資料中…</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3" id="sp-cards"></div>
+    </section>
 
     <!-- 核心決策 1：買債紅綠燈總覽卡 -->
     <section class="card mt-4 p-4 sm:p-5" aria-labelledby="h-sig" id="sig-overview">
@@ -687,8 +738,126 @@
   function invStatus(v) {
     if (v == null) return { cls: "na", text: "暫無資料", desc: "尚無最新數據" };
     if (v < 0) return { cls: "red", text: "已倒掛", desc: "低於 0.00% 警戒線，處於倒掛狀態" };
-    if (v <= 0.20) return { cls: "yellow", text: "警戒逼近", desc: "介於 0% ～ 0.20%，接近倒掛警戒線" };
-    return { cls: "green", text: "正常", desc: "高於 0.20%，長短利差處於正常區間" };
+    if (v <= 0.25) return { cls: "yellow", text: "警戒逼近", desc: "介於 0% ～ 0.25%，接近倒掛警戒線" };
+    return { cls: "green", text: "正常", desc: "高於 0.25%，長短利差處於安全區間" };
+  }
+
+  function spAnalyzeSeries(arr, dates) {
+    var pts = [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] != null && isFinite(arr[i])) pts.push({ d: dates[i], v: Number(arr[i]) });
+    }
+    if (!pts.length) return null;
+    var last = pts[pts.length - 1];
+    var prev20 = pts.length > 20 ? pts[pts.length - 21] : pts[0];
+    var chg20 = last.v - prev20.v;
+    var slice1y = pts.slice(-252);
+    var lo1y = slice1y[0].v, hi1y = slice1y[0].v;
+    for (var j = 1; j < slice1y.length; j++) {
+      if (slice1y[j].v < lo1y) lo1y = slice1y[j].v;
+      if (slice1y[j].v > hi1y) hi1y = slice1y[j].v;
+    }
+    var invStreak = 0;
+    for (var k = pts.length - 1; k >= 0; k--) {
+      if (pts[k].v < 0) invStreak++;
+      else break;
+    }
+    var recent180 = pts.slice(-180);
+    var runNeg = 0, hadRecentInv = false;
+    for (var m = 0; m < recent180.length; m++) {
+      if (recent180[m].v < 0) { runNeg++; if (runNeg >= 5) hadRecentInv = true; }
+      else runNeg = 0;
+    }
+    return { val: last.v, date: last.d, chg20: chg20, lo1y: lo1y, hi1y: hi1y, invStreak: invStreak, hadRecentInv: hadRecentInv };
+  }
+
+  function spClampPct(v) {
+    var p = ((v - (-1.0)) / 2.5) * 100;
+    return Math.max(2, Math.min(98, p));
+  }
+
+  function renderSpreadRadar() {
+    var pill = $("sp-tot-pill"), desc = $("sp-tot-desc"), box = $("sp-cards");
+    if (!pill || !desc || !box) return;
+    if (!INV || !INV.d || !INV.d.length) {
+      pill.className = "sp-tot-pill na";
+      pill.textContent = "尚無資料";
+      desc.textContent = "暫時無法取得 FRED 美債利差歷史資料。";
+      box.innerHTML = "";
+      return;
+    }
+    var s2 = spAnalyzeSeries(INV.y2 || [], INV.d);
+    var s3 = spAnalyzeSeries(INV.y3m || [], INV.d);
+    var L = INV.latest || {};
+    if (s2 && L.T10Y2Y && L.T10Y2Y.value != null) { s2.val = Number(L.T10Y2Y.value); s2.date = L.T10Y2Y.date || s2.date; }
+    if (s3 && L.T10Y3M && L.T10Y3M.value != null) { s3.val = Number(L.T10Y3M.value); s3.date = L.T10Y3M.date || s3.date; }
+
+    var v2 = s2 ? s2.val : null, v3 = s3 ? s3.val : null;
+    var anyInv = (v2 != null && v2 < 0) || (v3 != null && v3 < 0);
+    var anyNear = !anyInv && ((v2 != null && v2 <= 0.25) || (v3 != null && v3 <= 0.25));
+    var anyWatch = !anyInv && !anyNear && ((s2 && s2.hadRecentInv) || (s3 && s3.hadRecentInv));
+
+    if (anyInv) {
+      pill.className = "sp-tot-pill red";
+      pill.textContent = "🔴 危機警報（已倒掛）";
+      var invParts = [];
+      if (v2 != null && v2 < 0) invParts.push("10Y−2Y 已倒掛至 " + sg(v2) + "%（連 " + s2.invStreak + " 個交易日）");
+      if (v3 != null && v3 < 0) invParts.push("10Y−3M 已倒掛至 " + sg(v3) + "%（連 " + s3.invStreak + " 個交易日）");
+      desc.textContent = invParts.join("；") + "。短天期利率高於長天期，代表市場定價景氣放緩與降息壓力，留意衰退風險。";
+    } else if (anyNear) {
+      pill.className = "sp-tot-pill yellow";
+      pill.textContent = "🟠 警戒逼近（接近危機）";
+      var nearParts = [];
+      if (v2 != null && v2 <= 0.25) nearParts.push("10Y−2Y 僅剩 +" + v2.toFixed(2) + "%（近 20 日 " + sg(s2.chg20) + "%）");
+      if (v3 != null && v3 <= 0.25) nearParts.push("10Y−3M 僅剩 +" + v3.toFixed(2) + "%（近 20 日 " + sg(s3.chg20) + "%）");
+      desc.textContent = nearParts.join("、") + "，已逼近 0.00% 倒掛警戒線；若短率續升或長率回落將翻負亮紅燈，建議密切關注。";
+    } else if (anyWatch) {
+      pill.className = "sp-tot-pill watch";
+      pill.textContent = "🟡 解倒掛觀察期";
+      desc.textContent = "目前 10Y−2Y（" + (v2 == null ? "—" : sg(v2) + "%") + "）與 10Y−3M（" + (v3 == null ? "—" : sg(v3) + "%") + "）雖已翻正，但近 180 個交易日內曾出現倒掛；歷史上倒掛結束翻正後的 2～6 個月仍須提防衰退滯後風險。";
+    } else {
+      pill.className = "sp-tot-pill green";
+      pill.textContent = "🟢 利差安全（遠離危機）";
+      desc.textContent = "10Y−2Y（" + (v2 == null ? "—" : sg(v2) + "%") + "）與 10Y−3M（" + (v3 == null ? "—" : sg(v3) + "%") + "）皆高於 +0.25% 安全門檻，且近期無倒掛紀錄，目前無殖利率曲線衰退警訊。";
+    }
+
+    var specs = [
+      { key: "T10Y2Y", name: "10Y − 2Y 利差", sub: "市場最關注指標", stData: s2 },
+      { key: "T10Y3M", name: "10Y − 3M 利差", sub: "聯準會衰退模型指標", stData: s3 }
+    ];
+    box.innerHTML = specs.map(function (sp) {
+      var d = sp.stData;
+      if (!d) return '<div class="sp-card"><div class="sp-card-name">' + sp.name + '</div><p class="meta">暫無資料</p></div>';
+      var st = invStatus(d.val);
+      var pos = spClampPct(d.val);
+      var distTxt = d.val < 0
+        ? "已跌破 0% 警戒線 " + Math.abs(d.val).toFixed(2) + "%（連 " + d.invStreak + " 日）"
+        : (d.val <= 0.25 ? "距 0% 倒掛線僅剩 +" + d.val.toFixed(2) + "%" : "距 0% 倒掛線緩衝 +" + d.val.toFixed(2) + "%");
+      var chgCls = d.chg20 < -0.005 ? "near" : (d.chg20 > 0.005 ? "away" : "flat");
+      var chgDir = d.chg20 < -0.005 ? "向危機逼近" : (d.chg20 > 0.005 ? "遠離危機" : "持平");
+      return '<div class="sp-card">' +
+        '<div class="sp-card-head">' +
+          '<div><div class="sp-card-name">' + sp.name + '</div><div class="sp-card-sub">' + sp.sub + '｜FRED ' + sp.key + '（' + esc(d.date) + '）</div></div>' +
+          '<span class="inv-pill ' + st.cls + '"><i></i>' + st.text + '</span>' +
+        '</div>' +
+        '<div class="sp-val-row">' +
+          '<span class="sp-val ' + st.cls + '">' + sg(d.val) + '%</span>' +
+          '<span class="sp-chg ' + chgCls + '">近 20 日 ' + sg(d.chg20) + '%（' + chgDir + '）</span>' +
+        '</div>' +
+        '<div class="sp-gauge-wrap">' +
+          '<div class="sp-gauge" role="img" aria-label="' + sp.name + '目前位於 ' + sg(d.val) + '%">' +
+            '<div class="sp-seg-red"></div><div class="sp-seg-yel"></div><div class="sp-seg-grn"></div>' +
+            '<div class="sp-zero" title="0.00% 倒掛警戒線"></div>' +
+            '<div class="sp-needle ' + st.cls + '" style="left:' + pos.toFixed(1) + '%"></div>' +
+          '</div>' +
+          '<div class="sp-scale"><span>−1.0%</span><span class="z">0% 倒掛線</span><span>+1.5%</span></div>' +
+        '</div>' +
+        '<div class="sp-foot">' +
+          '<span>' + distTxt + '</span>' +
+          '<span>近 1 年 ' + sg(d.lo1y) + '% ～ ' + sg(d.hi1y) + '%</span>' +
+        '</div>' +
+      '</div>';
+    }).join("");
   }
 
   function renderInversionCards() {
@@ -1044,12 +1213,15 @@
 
   getJSON("./data/yield_inversion.json").then(function (d) {
     INV = d;
+    renderSpreadRadar();
     renderInversionCards();
     if (openModalId === "modal-radar") {
       modalRendered["modal-radar"] = false;
       requestAnimationFrame(function () { ensureModalCharts("modal-radar"); });
     }
   }).catch(function (e) {
+    if ($("sp-tot-pill")) { $("sp-tot-pill").className = "sp-tot-pill na"; $("sp-tot-pill").textContent = "載入失敗"; }
+    if ($("sp-tot-desc")) $("sp-tot-desc").textContent = "暫時無法載入美債利差資料（" + (e.message || e) + "）";
     $("inv-date").textContent = "資料尚未更新";
     $("inv-cards").innerHTML = '<p class="err sm:col-span-2">暫時無法載入倒掛利差資料（' + esc(e.message || e) + '）</p>';
     $("inv-chart-wrap").hidden = true;
