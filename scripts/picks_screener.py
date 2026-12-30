@@ -141,6 +141,49 @@ STRATEGIES: list[dict[str, str]] = [
         "tag": "動能健康",
         "rule": "14 日 RSI 介於 55 ～ 75（多方主導且尚未極端過熱），收盤站上月線且近 5 日維持正報酬。",
     },
+    # --- SMC／價格行為（Price Action） ---
+    {
+        "id": "fib_pullback",
+        "name": "費波那契黃金回撤支撐（0.382–0.618）",
+        "group": "價格行為",
+        "tag": "黃金回檔",
+        "rule": "近 40 日由波段低點上漲 ≥ 15% 後回檔至 0.382–0.618 黃金分割支撐區，仍守在季線之上且當日收紅止跌。",
+    },
+    {
+        "id": "fvg_bull",
+        "name": "多頭公允價值缺口（ICT FVG）",
+        "group": "價格行為",
+        "tag": "機構失衡",
+        "rule": "近 5 日內形成多頭 FVG（第 3 根低點 > 第 1 根高點，缺口 ≥ 1%），目前收盤穩守缺口下緣且量能大於月均量。",
+    },
+    {
+        "id": "bos_bull",
+        "name": "多頭結構突破（SMC BOS）",
+        "group": "價格行為",
+        "tag": "趨勢延續",
+        "rule": "中期多頭（收盤 > 50MA 且近期波段低點墊高），當日放量（≥ 1.1 倍）收盤有效突破前 15–40 日波段高點。",
+    },
+    {
+        "id": "choch_bull",
+        "name": "空翻多結構反轉（SMC CHoCH）",
+        "group": "價格行為",
+        "tag": "底部轉折",
+        "rule": "先前處於空頭（近 20 日曾破季線並創 40 日低點），當日帶量（≥ 1.3 倍）收盤突破前一個下降波段高點，出現多空轉折。",
+    },
+    {
+        "id": "demand_zone",
+        "name": "回測機構需求區止跌（Demand Zone）",
+        "group": "價格行為",
+        "tag": "需求支撐",
+        "rule": "前 10–45 日曾出現長紅急漲（≥ +5% 且放量 ≥ 2 倍）留下起漲需求區，回測區間未破下緣且當日收紅止跌。",
+    },
+    {
+        "id": "obv_high",
+        "name": "OBV 能量潮率先創高（量價分析）",
+        "group": "價格行為",
+        "tag": "量先價行",
+        "rule": "累積能量潮（OBV）創近 60 日新高顯示籌碼持續淨流入，收盤站上月線且正乖離 ≤ 10% 尚未過熱。",
+    },
 ]
 
 
@@ -393,6 +436,79 @@ def build_screener(
             rsi = _rsi14(c)
             if rsi is not None and 55.0 <= rsi <= 75.0:
                 matched.append("rsi_strong")
+
+        # 17: 費波那契黃金回撤支撐（0.382–0.618）
+        if n >= 60 and cl > ma60 and v20 >= 150_000:
+            w_l = l[-40:]
+            w_h = h[-40:]
+            idx_lo = int(np.argmin(w_l))
+            idx_hi = int(np.argmax(w_h))
+            sw_lo = float(w_l[idx_lo])
+            sw_hi = float(w_h[idx_hi])
+            if idx_lo < idx_hi < 37 and sw_lo > 0 and sw_hi / sw_lo - 1.0 >= 0.15:
+                retrace = (sw_hi - cl) / (sw_hi - sw_lo)
+                body_up = cl >= float(o[-1]) or pct > 0
+                if 0.35 <= retrace <= 0.65 and body_up:
+                    matched.append("fib_pullback")
+
+        # 18: 多頭公允價值缺口（ICT FVG）
+        if n >= 25 and v20 >= 150_000 and vol_today >= v20:
+            found_fvg = False
+            for k in range(n - 5, n):
+                if k >= 2 and h[k - 2] > 0:
+                    gap = (float(l[k]) - float(h[k - 2])) / float(h[k - 2])
+                    if gap >= 0.01 and cl >= float(h[k - 2]) and float(c[k - 1]) > float(o[k - 1]):
+                        found_fvg = True
+                        break
+            if found_fvg:
+                matched.append("fvg_bull")
+
+        # 19: 多頭結構突破（SMC BOS）
+        if n >= 55 and cl > ma50 and v20 >= 150_000 and vx >= 1.1 and pct > 0:
+            prev_hi = float(h[-40:-5].max())
+            prev_c_max = float(c[-5:-1].max())
+            hl_ok = float(l[-15:].min()) >= float(l[-40:-15].min()) * 0.99
+            if hl_ok and prev_c_max <= prev_hi and cl > prev_hi:
+                matched.append("bos_bull")
+
+        # 20: 空翻多結構反轉（SMC CHoCH）
+        if n >= 65 and v20 >= 150_000 and vx >= 1.3 and pct >= 1.5:
+            was_below_ma60 = bool((c[-21:-1] < ma60).any())
+            lo40 = float(l[-40:-1].min())
+            recent_lo_idx = int(np.argmin(l[-25:-1]))  # 近 24 日內出現波段低點
+            recent_lo = float(l[-25:-1][recent_lo_idx])
+            if was_below_ma60 and recent_lo <= lo40 * 1.02:
+                # 尋找低點前的下降波段高點（Lower High）
+                lh_seg = h[-35:-5]
+                lh = float(lh_seg.max()) if len(lh_seg) else math.inf
+                if cl > lh and float(c[-2]) <= lh:
+                    matched.append("choch_bull")
+
+        # 21: 回測機構需求區止跌（Demand Zone）
+        if n >= 50 and v20 >= 150_000 and (cl >= float(o[-1]) or pct > 0):
+            in_dz = False
+            for k in range(n - 45, n - 9):
+                if k >= 21 and c[k - 1] > 0:
+                    k_pct = (float(c[k]) / float(c[k - 1]) - 1.0) * 100.0
+                    k_v20 = float(v[k - 20:k].mean())
+                    if k_pct >= 5.0 and k_v20 > 0 and float(v[k]) >= k_v20 * 2.0:
+                        dz_lo = float(min(o[k], l[k]))
+                        dz_hi = float(max(o[k], c[k - 1])) * 1.02
+                        if dz_lo * 0.985 <= float(l[-1]) <= dz_hi and cl >= dz_lo:
+                            in_dz = True
+                            break
+            if in_dz:
+                matched.append("demand_zone")
+
+        # 22: OBV 能量潮率先創高（量價分析）
+        if n >= 65 and cl > ma20 and cl <= ma20 * 1.10 and v20 >= 150_000:
+            sub_c = c[-65:]
+            sub_v = v[-65:]
+            dc = np.diff(sub_c)
+            signed_v = np.where(dc > 0, sub_v[1:], np.where(dc < 0, -sub_v[1:], 0.0))
+            obv = np.cumsum(signed_v)
+            if len(obv) >= 60 and obv[-1] > float(obv[-60:-1].max()):
+                matched.append("obv_high")
 
         for sid in matched:
             strat_counts[sid] += 1
