@@ -122,10 +122,13 @@ function togglePane(k) {
 function zoom(d) { S.visCount = Math.max(35, Math.min(180, S.visCount + d)); draw(); }
 function resetPan() { S.panOffset = 0; S.hoverIdx = -1; draw(); }
 
+let _loadSeq = 0;
 async function loadData(spin=false) {
+  const seq = ++_loadSeq, tf = S.tf, session = S.session;
   if (spin) document.getElementById('srcLabel').textContent = '更新中';
   try {
-    const j = await window.DMIIEngine.fetchFutures(S.tf, S.session);
+    const j = await window.DMIIEngine.fetchFutures(tf, session);
+    if (seq !== _loadSeq || tf !== S.tf || session !== S.session) return; // 已切換週期，丟棄舊結果
     S.meta = j; S.bars = j.bars || [];
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
