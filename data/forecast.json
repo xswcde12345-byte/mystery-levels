@@ -1,5 +1,5 @@
 {
-  "updated_at_tst": "2026-12-30 10:06",
+  "updated_at_tst": "2026-12-30 15:37",
   "model": "Kronos-small (24.7M, 20x) + Multi-Factor Ensemble",
   "exogenous_signals": [
     "GammaFlip",
@@ -26,13 +26,9 @@
       "symbol": "^TWII",
       "unit": "pt",
       "last_date": "2026-12-30",
-      "last_close": 38638.31,
-      "is_intraday": true,
+      "last_close": 39075.91,
+      "is_intraday": false,
       "history": [
-        {
-          "date": "2026-11-17",
-          "close": 40092.11
-        },
         {
           "date": "2026-11-18",
           "close": 40194.91
@@ -146,54 +142,58 @@
           "close": 37870.34
         },
         {
+          "date": "2026-12-29",
+          "close": 38774.44
+        },
+        {
           "date": "2026-12-30",
-          "close": 38638.31
+          "close": 39075.91
         }
       ],
       "forecast": [
         {
           "date": "2026-12-31",
-          "low": 37115.68,
-          "mid": 38212.53,
-          "high": 39408.81
+          "low": 37366.18,
+          "mid": 38553.53,
+          "high": 39786.91
         },
         {
           "date": "2027-01-04",
-          "low": 36684.56,
-          "mid": 38337.56,
-          "high": 40058.39
+          "low": 37042.13,
+          "mid": 38603.83,
+          "high": 40401.11
         },
         {
           "date": "2027-01-05",
-          "low": 36082.49,
-          "mid": 38508.49,
-          "high": 41088.98
+          "low": 36724.98,
+          "mid": 38800.1,
+          "high": 41079.36
         },
         {
           "date": "2027-01-06",
-          "low": 35940.71,
-          "mid": 38569.87,
-          "high": 41300.49
+          "low": 36123.72,
+          "mid": 38784.46,
+          "high": 41303.9
         },
         {
           "date": "2027-01-07",
-          "low": 35936.49,
-          "mid": 38613.8,
-          "high": 41695.53
+          "low": 35653.64,
+          "mid": 38781.55,
+          "high": 41499.2
         }
       ],
       "calibration": {
-        "samples": 41,
+        "samples": 46,
         "warmup_target": 10,
-        "hit_rate_80": 0.7667,
+        "hit_rate_80": 0.8333,
         "scale": 1.2155,
         "weights": {
-          "kronos": 0.2484,
-          "momentum_vol": 0.2581,
-          "mean_revert": 0.4935
+          "kronos": 0.2556,
+          "momentum_vol": 0.2715,
+          "mean_revert": 0.4729
         },
         "dominant_model": "均值回歸",
-        "dominant_weight": 0.4935,
+        "dominant_weight": 0.4729,
         "signals": [
           "TSM_ADR",
           "VIX期限",
@@ -947,14 +947,10 @@
       "name": "20年美債 ETF",
       "symbol": "TLT",
       "unit": "$",
-      "last_date": "2026-12-28",
-      "last_close": 79.67,
+      "last_date": "2026-12-29",
+      "last_close": 79.45,
       "is_intraday": false,
       "history": [
-        {
-          "date": "2026-11-13",
-          "close": 79.38
-        },
         {
           "date": "2026-11-16",
           "close": 79.38
@@ -1070,52 +1066,56 @@
         {
           "date": "2026-12-28",
           "close": 79.67
+        },
+        {
+          "date": "2026-12-29",
+          "close": 79.45
         }
       ],
       "forecast": [
         {
-          "date": "2026-12-29",
-          "low": 78.23,
-          "mid": 79.03,
-          "high": 79.7
-        },
-        {
           "date": "2026-12-30",
-          "low": 77.8,
-          "mid": 78.7,
-          "high": 79.65
+          "low": 77.86,
+          "mid": 78.51,
+          "high": 79.44
         },
         {
           "date": "2026-12-31",
-          "low": 77.46,
-          "mid": 78.62,
-          "high": 79.78
+          "low": 77.49,
+          "mid": 78.43,
+          "high": 79.54
         },
         {
           "date": "2027-01-04",
-          "low": 77.37,
-          "mid": 78.71,
-          "high": 79.87
+          "low": 77.07,
+          "mid": 78.34,
+          "high": 79.51
         },
         {
           "date": "2027-01-05",
-          "low": 77.36,
-          "mid": 78.76,
-          "high": 80.04
+          "low": 77.11,
+          "mid": 78.35,
+          "high": 79.5
+        },
+        {
+          "date": "2027-01-06",
+          "low": 76.53,
+          "mid": 78.42,
+          "high": 79.92
         }
       ],
       "calibration": {
-        "samples": 41,
+        "samples": 43,
         "warmup_target": 10,
-        "hit_rate_80": 0.3667,
-        "scale": 1.3401,
+        "hit_rate_80": 0.4,
+        "scale": 1.4071,
         "weights": {
-          "kronos": 0.5657,
-          "momentum_vol": 0.1526,
-          "mean_revert": 0.2817
+          "kronos": 0.5441,
+          "momentum_vol": 0.1703,
+          "mean_revert": 0.2856
         },
         "dominant_model": "Kronos",
-        "dominant_weight": 0.5657,
+        "dominant_weight": 0.5441,
         "signals": [
           "MOVE債市波動",
           "VIX期限",
