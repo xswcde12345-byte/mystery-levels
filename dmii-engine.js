@@ -11,6 +11,7 @@
 
   var GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwlh830hbNVn2CXFv4SyoFlThXbZ6AqrSE3X5SsQ7l_oPbiqeMoRIrfDZODsUkL7Qzx/exec';
   var GH_KLINE_BASE = 'https://raw.githubusercontent.com/xswcde12345-byte/tw-kline-data/main/data/shioaji/TXFR1';
+  var DMII_LIVE_RANKINGS_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/dmii-live/rankings.json';
 
   var _mem = {};
   function _cget(k) {
@@ -462,6 +463,29 @@
       var r = await fetch('/api/rankings?board=' + encodeURIComponent(board));
       return await r.json();
     }
+    // 優先讀取 GitHub Actions 盤中即時好神通八大排行（dmii-live 分支，0.2 秒秒開）
+    try {
+      var livePkg = _cget('dmii_live_rankings');
+      if (!livePkg) {
+        var lr = await fetch(DMII_LIVE_RANKINGS_URL + '?t=' + Math.floor(Date.now() / 30000), { cache: 'no-cache' });
+        if (lr.ok) {
+          var lj = await lr.json();
+          if (lj && lj.boards && lj.boards[board]) {
+            livePkg = _cset('dmii_live_rankings', lj, 30);
+          }
+        }
+      }
+      if (livePkg && livePkg.boards && livePkg.boards[board]) {
+        var bObj = livePkg.boards[board];
+        return {
+          board: board,
+          col_label: bObj.col_label || '指標',
+          updated_at: livePkg.updated_at || _nowTwStr(),
+          items: bObj.items || []
+        };
+      }
+    } catch (e) {}
+
     var hitWg = _cget('wantgoo_rows');
     var trio = await Promise.all([
       hitWg ? Promise.resolve(hitWg) : _fetchGasJson({ op: 'wantgoo' }).then(function (j) {
