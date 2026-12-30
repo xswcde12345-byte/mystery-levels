@@ -181,6 +181,15 @@
     .inv-guide-item p { margin: 0; font-size: .85rem; line-height: 1.6; color: var(--ink-soft); }
     @media (max-width: 720px) { .inv-guide { grid-template-columns: 1fr; } }
     @media (max-width: 600px) { .inv-chart-eq { height: 200px; } .inv-chart-sp { height: 240px; } }
+    .fomc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+    .fomc-box { padding: 12px 14px; }
+    .fomc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .fomc-top h3 { margin: 0; font-size: .96rem; font-weight: 700; }
+    .fomc-pill { font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+    .fomc-row { display: grid; grid-template-columns: 5.8rem 1fr 3.2rem; align-items: center; gap: 8px; font-size: .84rem; margin: 5px 0; font-variant-numeric: tabular-nums; }
+    .fomc-bar { height: 8px; border-radius: 999px; background: var(--bar-bg, rgba(128,128,128,.16)); overflow: hidden; }
+    .fomc-bar i { display: block; height: 100%; border-radius: 999px; }
+    .fomc-bar i.cut { background: var(--g, #1b8a4b); } .fomc-bar i.hold { background: var(--accent, #0071e3); } .fomc-bar i.hike { background: var(--r, #d70015); } .fomc-bar i.other { background: var(--muted); }
     details summary { cursor: pointer; color: var(--accent); font-weight: 650; font-size: .92rem; }
     details ul { margin: 8px 0 0 18px; padding: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.7; }
 
@@ -273,6 +282,15 @@
       </div>
       <p class="sp-desc" id="sp-tot-desc">讀取美債 10Y−2Y 與 10Y−3M 利差資料中…</p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3" id="sp-cards"></div>
+    </section>
+
+    <!-- 核心決策 0.5：下次 FOMC 利率定價機率 -->
+    <section class="card mt-4 p-4 sm:p-5" aria-labelledby="h-fomc" id="fomc-sec" hidden>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="h-fomc" style="margin:0">下次 FOMC 利率定價機率</h2>
+        <span class="meta" id="fomc-meta"></span>
+      </div>
+      <div class="fomc-grid" id="fomc-cards"></div>
     </section>
 
     <!-- 核心決策 1：買債紅綠燈總覽卡 -->
@@ -1193,10 +1211,33 @@
   }
 
   // ---------- Boot & Lifecycle ----------
+  function renderFomc() {
+    var f = D && D.fomc_odds;
+    var sec = $("fomc-sec");
+    if (!sec || !f || !Array.isArray(f.meetings) || !f.meetings.length) { if (sec) sec.hidden = true; return; }
+    $("fomc-meta").textContent = (f.source || "Polymarket") + "｜更新 " + (f.updated_at || "—");
+    $("fomc-cards").innerHTML = f.meetings.map(function (m) {
+      var rows = (m.outcomes || []).filter(function (o) { return o.prob_pct >= 0.5; }).slice(0, 4);
+      var volTxt = m.volume_usd ? "成交量 $" + (m.volume_usd >= 1e6 ? (m.volume_usd / 1e6).toFixed(1) + "M" : Math.round(m.volume_usd / 1e3) + "K") : "";
+      return '<div class="stat fomc-box">' +
+        '<div class="fomc-top"><h3>' + esc(m.title) + ' <span class="meta" style="font-weight:500">(' + esc(m.end_date) + ')</span></h3>' +
+        '<span class="fomc-pill">主流：' + esc(m.top.label) + ' ' + m.top.prob_pct.toFixed(1) + '%</span></div>' +
+        rows.map(function (o) {
+          return '<div class="fomc-row"><span>' + esc(o.label) + '</span>' +
+            '<div class="fomc-bar"><i class="' + esc(o.kind || "other") + '" style="width:' + Math.max(1, Math.min(100, o.prob_pct)) + '%"></i></div>' +
+            '<span style="text-align:right;font-weight:650">' + o.prob_pct.toFixed(1) + '%</span></div>';
+        }).join("") +
+        (volTxt ? '<div class="meta mt-2" style="font-size:.76rem">' + volTxt + '｜市場隱含機率，非官方預測</div>' : '') +
+      '</div>';
+    }).join("");
+    sec.hidden = false;
+  }
+
   function boot(d) {
     D = d;
     var s = d.sources || {}, f = s.fred || {}, a = s.auctions || {};
     $("meta").textContent = "資料更新：" + (d.generated_at || "—") + "｜FRED 利差至 " + (f.T10Y2Y || "—") + "、期限溢價至 " + (f.THREEFYTP10 || "—") + "｜拍賣 10Y " + (a["10Y"] || "—") + " / 30Y " + (a["30Y"] || "—") + "｜ETF 至 " + ((s.etfs && s.etfs.TLT) || "—");
+    renderFomc();
     renderSignals();
     renderAlloc();
     renderEtfs();

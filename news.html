@@ -213,10 +213,14 @@
           <button type="button" id="scope-today" data-scope="today" aria-pressed="true">今日必看</button>
           <button type="button" id="scope-week" data-scope="week" aria-pressed="false">本週總覽</button>
         </div>
-        <button type="button" class="tog" id="imp-toggle" aria-pressed="false">🔴 重大（點此含中等）</button>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <button type="button" class="tog" id="imp-toggle" aria-pressed="false">🔴 重大（點此含中等）</button>
+          <a class="tog" href="http://finviz.com/map.ashx" target="_blank" rel="noopener noreferrer" style="text-decoration:none">美股熱力圖 ↗</a>
+        </div>
       </div>
       <div class="tabs" id="mkt-tabs" role="group" aria-label="市場篩選"></div>
       <div class="hl-bar" id="hl-bar" hidden><b>本週焦點</b><span id="hl-text"></span></div>
+      <div class="hl-bar" id="fomc-bar" hidden><b>FOMC 定價</b><span id="fomc-text"></span></div>
     </section>
 
     <!-- 第一區：今日必看時間軸 -->
@@ -488,6 +492,14 @@
       $("hl-bar").hidden = false;
     } else {
       $("hl-bar").hidden = true;
+    }
+    if (d.fomc_odds && Array.isArray(d.fomc_odds.meetings) && d.fomc_odds.meetings.length) {
+      $("fomc-text").textContent = d.fomc_odds.meetings.map(function (m) {
+        return m.title + "（" + m.end_date + "）：" + m.top.label + " " + m.top.prob_pct.toFixed(1) + "%";
+      }).join(" ｜ ");
+      $("fomc-bar").hidden = false;
+    } else {
+      $("fomc-bar").hidden = true;
     }
     $("src-list").innerHTML = (d.sources || []).map(function (s) {
       return '<li>' + esc(s.name) + '：<span class="' + (s.ok ? "src-ok" : "src-fail") + '">' + (s.ok ? s.count + " 筆" : "暫時失敗") + '</span></li>';

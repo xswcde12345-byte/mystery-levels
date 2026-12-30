@@ -78,6 +78,20 @@
     .b-平靜 { color: #246f9e; } .b-正常 { color: #3d7d36; } .b-緊張 { color: #9c6d0d; } .b-恐慌 { color: #c45616; } .b-極度恐慌 { color: #b82020; }
     .b-極度恐懼 { color: #b82020; } .b-恐懼 { color: #c45616; } .b-中性 { color: #9c6d0d; } .b-貪婪 { color: #3d7d36; } .b-極度貪婪 { color: #156032; }
     .bar.fng { background: linear-gradient(90deg, #c62828 0 25%, #e07b39 25% 47%, #e6b450 47% 55%, #8cc084 55% 76%, #2e7d32 76% 100%); }
+    .us-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 14px 0 18px; }
+    .us-extra-card { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+    .us-extra-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .us-extra-head .t { color: var(--muted); font-size: .9rem; font-weight: 600; }
+    .us-extra-head a { font-size: .82rem; font-weight: 600; text-decoration: none; }
+    .us-extra-big { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 8px; flex-wrap: wrap; }
+    .us-extra-big b { font-size: 2.2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .us-extra-big .pill { font-size: .86rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .us-extra-sub { color: var(--muted); font-size: .86rem; line-height: 1.55; margin-top: 8px; }
+    .cnn-subs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .cnn-sub { font-size: .78rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-soft); }
+    .hdr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .ext-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .86rem; font-weight: 650; padding: 5px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--accent); text-decoration: none; }
+    .ext-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
     @media (prefers-color-scheme: dark) {
       .b-平靜 { color: #84c8f0; } .b-正常 { color: #a7dca0; } .b-緊張 { color: #f4ca76; } .b-恐慌 { color: #f6a36a; } .b-極度恐慌 { color: #ff8585; }
       .b-極度恐懼 { color: #ff8585; } .b-恐懼 { color: #f6a36a; } .b-中性 { color: #f4ca76; } .b-貪婪 { color: #a7dca0; } .b-極度貪婪 { color: #84d6a8; }
@@ -131,7 +145,10 @@
         <a href="ai-market.html">AI 市場追蹤</a>
         <a href="forecast.html">股市未來預測</a>
       </nav>
-      <h1>市場恐慌度</h1>
+      <div class="hdr-row">
+        <h1>市場恐慌度</h1>
+        <a class="ext-chip" href="https://finviz.com/map.ashx" target="_blank" rel="noopener noreferrer">美股熱力圖 ↗</a>
+      </div>
       <div class="scale-guide">
         <div class="scale-card">
           <strong>台股・標普500・納指・費半（收盤後更新）</strong>
@@ -146,6 +163,7 @@
     </header>
 
     <div class="gauges" id="gauges"><p class="note">讀取資料中…</p></div>
+    <div class="us-extra" id="us-extra" hidden></div>
 
     <section class="block" id="comp">
       <div class="tabs" id="tabs" role="group" aria-label="切換市場"></div>
@@ -208,7 +226,8 @@
         <li><strong>美股納指</strong>：比照標普500方法自建（對照網站無納指），使用 Cboe VXN、QQQ 還原權息收盤（Yahoo Finance）與相同金融壓力指數；因無足夠長期的公開 3 個月 VXN，故未納入期限結構。</li>
         <li><strong>費半</strong>：費城半導體指數、那斯達克綜合指數（Yahoo Finance）與 Cboe VXN。</li>
         <li><strong>比特幣</strong>：採用 Alternative.me 官方恐懼與貪婪指數（每日約 UTC 0 時／台北時間上午 8 時更新，含週末），走勢價格取自 Yahoo Finance BTC-USD。本頁已統一反向換算為「100 − 官方值」（0＝極度貪婪／平靜、100＝極度恐慌），與各股市分頁方向一致。</li>
-        <li><strong>未收錄項目</strong>：台指 VIX、選擇權 Put/Call 比、散戶多空比。</li>
+        <li><strong>美股大眾情緒與長線估值對照</strong>：CNN 恐懼與貪婪指數取自 CNN 官方公開介面（同時呈現官方原值與 <code>100 − 原值</code> 恐慌口徑）；標普 500 席勒本益比（Shiller CAPE）取自 Robert Shiller／MacroRadar 月度數據並計算 1881 年以來歷史百分位，僅作長線估值溫度計參考。</li>
+        <li><strong>未收錄項目</strong>：台指 VIX、台股選擇權散戶多空比。</li>
       </ul>
     </section>
 
@@ -505,8 +524,45 @@ function chart() {
   svg.addEventListener('mousemove', move); svg.addEventListener('touchmove', move, {passive: true});
   svg.addEventListener('mouseleave', hideTip); svg.addEventListener('touchend', hideTip); svg.addEventListener('touchcancel', hideTip);
 }
+function renderUsExtra(ex) {
+  const box = $('us-extra');
+  if (!box || !ex || (!ex.cnn_fng && !ex.shiller_cape)) return;
+  const cards = [];
+  if (ex.cnn_fng) {
+    const c = ex.cnn_fng;
+    const sc = c.score != null ? Math.round(c.score) : '–';
+    const fs = c.fear_score != null ? Math.round(c.fear_score) : '–';
+    const hist = [c.prev_close != null && `昨日 ${Math.round(c.prev_close)}`, c.prev_1w != null && `一週前 ${Math.round(c.prev_1w)}`, c.prev_1m != null && `一個月前 ${Math.round(c.prev_1m)}`].filter(Boolean).join(' · ');
+    const subsHtml = (c.subs || []).length ? `<div class="cnn-subs">${c.subs.map(s => `<span class="cnn-sub">${esc(s.name)} <b>${Math.round(s.score)}</b> ${esc(s.rating)}</span>`).join('')}</div>` : '';
+    cards.push(`<div class="us-extra-card">
+      <div class="us-extra-head"><span class="t">CNN 美股恐懼與貪婪指數 · ${ymd(c.asof)}</span><a href="${esc(c.url || 'https://edition.cnn.com/markets/fear-and-greed')}" target="_blank" rel="noopener noreferrer">官方來源 ↗</a></div>
+      <div class="us-extra-big"><b class="b-${esc(c.rating)}">${sc}</b><span class="b-${esc(c.rating)}" style="font-weight:700">${esc(c.rating)}</span><span class="pill">換算恐慌度 ${fs}</span></div>
+      <div class="bar fng"><i style="left:${Math.max(0, Math.min(100, c.score || 0))}%"></i></div>
+      <div class="ticks"><span style="left:0%;transform:none">0 恐懼</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%;transform:translateX(-100%)">100 貪婪</span></div>
+      <div class="us-extra-sub">${hist ? hist + '｜' : ''}對照本頁標普500量化恐慌度，快速察覺大眾情緒與波動風險是否背離。</div>
+      ${subsHtml}
+    </div>`);
+  }
+  if (ex.shiller_cape) {
+    const p = ex.shiller_cape;
+    const pct = p.percentile != null ? p.percentile.toFixed(1) : '–';
+    const bCls = p.percentile >= 90 ? 'b-極度恐慌' : (p.percentile >= 75 ? 'b-恐慌' : (p.percentile >= 50 ? 'b-緊張' : 'b-正常'));
+    const rankTxt = (p.higher_than_all_but != null && p.total_months) ? `自 ${p.since_year || 1881} 年共 ${p.total_months.toLocaleString()} 個月中，僅 ${p.higher_than_all_but} 個月比現在高` : `自 ${p.since_year || 1881} 年以來長期估值百分位`;
+    cards.push(`<div class="us-extra-card">
+      <div class="us-extra-head"><span class="t">標普 500 席勒本益比（Shiller CAPE）· ${ymd(p.asof)}</span><a href="${esc(p.url || 'https://www.macroradar.io/shiller-pe-ratio')}" target="_blank" rel="noopener noreferrer">資料來源 ↗</a></div>
+      <div class="us-extra-big"><b class="${bCls}">${p.value.toFixed(2)}×</b><span class="${bCls}" style="font-weight:700">歷史第 ${pct}% 百分位</span><span class="pill">${esc(p.band)}</span></div>
+      <div class="bar"><i style="left:${Math.max(0, Math.min(100, p.percentile || 0))}%"></i></div>
+      <div class="ticks"><span style="left:0%;transform:none">便宜 0%</span><span style="left:50%">中位 16.6×</span><span style="left:90%;transform:translateX(-75%)">90%</span><span style="left:100%;transform:translateX(-100%)">100%</span></div>
+      <div class="us-extra-sub">${rankTxt}（歷史高點 ${p.record_high || 44.2}×、長期中位數 ${p.median || 16.6}×）。月度慢指標，僅作長線估值溫度計，非短線擇時訊號。</div>
+    </div>`);
+  }
+  if (cards.length) { box.innerHTML = cards.join(''); box.hidden = false; }
+}
 (async () => {
-  await Promise.all(MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = normalizeBtc(await r.json()); } catch (e) {} }));
+  await Promise.all([
+    ...MK.map(async m => { try { const r = await fetch(m.file, {cache: 'no-cache'}); if (r.ok) D[m.key] = normalizeBtc(await r.json()); } catch (e) {} }),
+    (async () => { try { const r = await fetch('data/fear/us_extra.json', {cache: 'no-cache'}); if (r.ok) renderUsExtra(await r.json()); } catch (e) {} })()
+  ]);
   $('tabs').innerHTML = MK.map(m => `<button type="button" data-k="${m.key}">${m.label}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => select(b.dataset.k));
   if (!D[cur]) cur = 'tw';

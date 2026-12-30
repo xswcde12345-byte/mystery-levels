@@ -103,27 +103,9 @@ def cboe(name):
 def fsi():
     path = os.path.join(OUT, "stlfsi4.csv")
     url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=STLFSI4"
-    t = None
-    if not os.environ.get("FEAR_SKIP_FRED"):
-        for i in range(2):
-            try:
-                r = subprocess.run(
-                    [
-                        "curl", "-sSL", "--http1.1", "-m", "30",
-                        "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-                        "-H", "Accept: text/csv,text/plain,*/*",
-                        url,
-                    ],
-                    capture_output=True, timeout=45,
-                )
-                if r.returncode == 0 and r.stdout.strip():
-                    cand = r.stdout.decode("utf-8", "replace")
-                    if "STLFSI4" in cand.splitlines()[0]:
-                        t = cand
-                        break
-            except Exception:
-                pass
-            time.sleep(2 * (i + 1))
+    t = None if os.environ.get("FEAR_SKIP_FRED") else http(url, timeout=30, tries=1)
+    if not (t and "STLFSI4" in t.splitlines()[0]):
+        t = fred_browser(url)
     if t and "STLFSI4" in t.splitlines()[0]:
         os.makedirs(OUT, exist_ok=True)
         open(path, "w").write(t)
@@ -138,6 +120,37 @@ def fsi():
         except Exception:
             pass
     return out
+
+
+def fred_browser(url):
+    """FRED 擋一般 curl；用系統的 Chrome（headless）下載。"""
+    try:
+        import asyncio
+        from playwright.async_api import async_playwright
+    except Exception as e:
+        log(f"playwright not available ({e})")
+        return None
+
+    async def go():
+        async with async_playwright() as p:
+            b = await p.chromium.launch(channel="chrome", headless=True)
+            ctx = await b.new_context(accept_downloads=True)
+            pg = await ctx.new_page()
+            async with pg.expect_download(timeout=60000) as di:
+                try:
+                    await pg.goto(url)
+                except Exception:
+                    pass
+            d = await di.value
+            path = await d.path()
+            txt = open(path).read()
+            await b.close()
+            return txt
+    try:
+        return asyncio.run(go())
+    except Exception as e:
+        log(f"FRED browser download failed: {e}")
+        return None
 
 
 def align(dates, series, ffill=False):
@@ -217,10 +230,216 @@ def main():
         log(f"{k}: {v['asof']} score {v['score']} ({v['score_raw']}) {v['band']} | prev {v['prev']} week {v['week']} month {v['month']}")
         for r in v["components"]:
             log(f"   {r['name']}: {r['value']} pct {r['pct']}")
-    if len(res) < 3:
-        missing = [k for k in ("us", "nasdaq", "sox") if k not in res]
-        print(f"::warning::fear_us skipped incomplete markets due to upstream network error: {missing}", flush=True)
-    return 0
+    update_us_extra()
+    return 0 if len(res) == 3 else 1
+
+
+CNN_RATING_ZH = {
+    "extreme fear": "極度恐懼",
+    "fear": "恐懼",
+    "neutral": "中性",
+    "greed": "貪婪",
+    "extreme greed": "極度貪婪",
+}
+CNN_SUBS = [
+    ("market_momentum_sp500", "標普動能"),
+    ("stock_price_strength", "股價強度"),
+    ("stock_price_breadth", "股價廣度"),
+    ("put_call_options", "選擇權 Put/Call"),
+    ("market_volatility_vix", "市場波動 VIX"),
+    ("safe_haven_demand", "避險需求"),
+    ("junk_bond_demand", "垃圾債需求"),
+]
+
+
+def _fetch_cnn_fng():
+    """抓取 CNN 恐懼與貪婪指數官方公開 JSON（先 curl 瀏覽器標頭，失敗則 Playwright 備援）。"""
+    import re
+    url = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
+    chrome_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    raw = None
+    try:
+        r = subprocess.run(
+            [
+                "curl", "-sSL", "--http1.1", "-m", "25",
+                "-A", chrome_ua,
+                "-H", "Accept: application/json, text/plain, */*",
+                "-H", "Referer: https://edition.cnn.com/",
+                "-H", "Origin: https://edition.cnn.com",
+                url,
+            ],
+            capture_output=True,
+            timeout=35,
+        )
+        if r.returncode == 0 and r.stdout.strip().startswith(b"{"):
+            raw = r.stdout.decode("utf-8", "replace")
+    except Exception:
+        pass
+    if not raw:
+        try:
+            import asyncio
+            from playwright.async_api import async_playwright
+
+            async def _pw():
+                async with async_playwright() as p:
+                    b = await p.chromium.launch(channel="chrome", headless=True)
+                    ctx = await b.new_context(user_agent=chrome_ua)
+                    pg = await ctx.new_page()
+                    resp = await pg.goto(url, wait_until="domcontentloaded", timeout=30000)
+                    txt = await resp.text() if resp and resp.ok else ""
+                    await b.close()
+                    return txt
+
+            cand = asyncio.run(_pw())
+            if cand and cand.strip().startswith("{"):
+                raw = cand
+        except Exception as e:
+            log(f"CNN F&G playwright fallback failed: {e}")
+    if not raw:
+        return None
+    j = json.loads(raw)
+    fg = j.get("fear_and_greed") or {}
+    sc = fg.get("score")
+    if sc is None:
+        return None
+    sc_r = round(float(sc), 1)
+    rating_en = str(fg.get("rating") or "").strip().lower()
+    ts = str(fg.get("timestamp") or "")
+    asof = ts[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", ts) else dt.date.today().isoformat()
+
+    def _num(x):
+        return round(float(x), 1) if x is not None else None
+
+    subs = []
+    for k, label in CNN_SUBS:
+        obj = j.get(k)
+        if isinstance(obj, dict) and obj.get("score") is not None:
+            r_en = str(obj.get("rating") or "").strip().lower()
+            subs.append({
+                "key": k,
+                "name": label,
+                "score": round(float(obj["score"]), 1),
+                "rating": CNN_RATING_ZH.get(r_en, r_en or "—"),
+            })
+    return {
+        "asof": asof,
+        "score": sc_r,
+        "fear_score": round(100.0 - sc_r, 1),
+        "rating": CNN_RATING_ZH.get(rating_en, rating_en or "—"),
+        "prev_close": _num(fg.get("previous_close")),
+        "prev_1w": _num(fg.get("previous_1_week")),
+        "prev_1m": _num(fg.get("previous_1_month")),
+        "prev_1y": _num(fg.get("previous_1_year")),
+        "subs": subs,
+        "source": "CNN Fear & Greed Index",
+        "url": "https://edition.cnn.com/markets/fear-and-greed",
+    }
+
+
+def _fetch_shiller_cape():
+    """抓取標普 500 席勒本益比（Shiller CAPE）與 1881 年以來歷史百分位（MacroRadar 為主、thetrading.tools 備援）。"""
+    import re
+    chrome_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    def _get_text(url):
+        try:
+            r = subprocess.run(["curl", "-sSL", "--http1.1", "-m", "25", "-A", chrome_ua, url], capture_output=True, timeout=35)
+            if r.returncode == 0 and r.stdout:
+                txt = re.sub(r"<[^>]+>", " ", r.stdout.decode("utf-8", "replace"))
+                return re.sub(r"\s+", " ", txt)
+        except Exception:
+            pass
+        return ""
+
+    # Primary: MacroRadar
+    txt = _get_text("https://www.macroradar.io/shiller-pe-ratio")
+    if txt:
+        m_val = re.search(r"latest reading:\s*([0-9]+\.[0-9]+)", txt, re.I) or re.search(r"Shiller PE Ratio \(CAPE\) Today:\s*([0-9]+\.[0-9]+)", txt, re.I)
+        m_dt = re.search(r"Updated\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", txt, re.I)
+        m_rk = re.search(r"Higher than all but\s*(\d+)\s*of\s*(\d+)\s*readings since\s*([0-9]{4})", txt, re.I)
+        if m_val:
+            val = round(float(m_val.group(1)), 2)
+            asof = m_dt.group(1) if m_dt else dt.date.today().isoformat()
+            rank_above = int(m_rk.group(1)) if m_rk else None
+            total_m = int(m_rk.group(2)) if m_rk else None
+            since_y = int(m_rk.group(3)) if m_rk else 1881
+            pct = round((total_m - rank_above) / total_m * 100.0, 1) if (rank_above is not None and total_m) else None
+            band = "高估警戒" if (pct is not None and pct >= 90) else ("偏高" if (pct is not None and pct >= 75) else ("中性偏高" if (pct is not None and pct >= 50) else "合理偏低"))
+            return {
+                "asof": asof,
+                "value": val,
+                "percentile": pct,
+                "higher_than_all_but": rank_above,
+                "total_months": total_m,
+                "since_year": since_y,
+                "median": 16.6,
+                "record_high": 44.2,
+                "band": band,
+                "source": "Robert Shiller / MacroRadar",
+                "url": "https://www.macroradar.io/shiller-pe-ratio",
+            }
+
+    # Fallback: thetrading.tools
+    txt2 = _get_text("https://www.thetrading.tools/shiller-cape")
+    if txt2:
+        m_val = re.search(r"CAPE Ratio Today:\s*([0-9]+\.[0-9]+)", txt2, re.I)
+        m_pct = re.search(r"Above\s*([0-9]+\.[0-9]+)%\s*of months", txt2, re.I)
+        m_dt = re.search(r"Data as of\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", txt2, re.I)
+        if m_val:
+            val = round(float(m_val.group(1)), 2)
+            pct = round(float(m_pct.group(1)), 1) if m_pct else None
+            asof = m_dt.group(1) if m_dt else dt.date.today().isoformat()
+            band = "高估警戒" if (pct is not None and pct >= 90) else ("偏高" if (pct is not None and pct >= 75) else ("中性偏高" if (pct is not None and pct >= 50) else "合理偏低"))
+            return {
+                "asof": asof,
+                "value": val,
+                "percentile": pct,
+                "higher_than_all_but": None,
+                "total_months": None,
+                "since_year": 1881,
+                "median": 16.6,
+                "record_high": 44.2,
+                "band": band,
+                "source": "Robert Shiller / The Trading Tools",
+                "url": "https://www.thetrading.tools/shiller-cape",
+            }
+    return None
+
+
+def update_us_extra():
+    """獨立軟性更新 data/fear/us_extra.json（CNN 恐懼貪婪 + Shiller CAPE）；任一失敗保留舊值，不影響主恐慌模型。"""
+    path = os.path.join(OUT, "us_extra.json")
+    old = {}
+    if os.path.exists(path):
+        try:
+            old = json.load(open(path, "r", encoding="utf-8"))
+        except Exception:
+            old = {}
+    out = dict(old)
+    try:
+        cnn = _fetch_cnn_fng()
+        if cnn:
+            out["cnn_fng"] = cnn
+            log(f"cnn_fng: {cnn['asof']} score={cnn['score']} ({cnn['rating']}) fear={cnn['fear_score']}")
+        else:
+            log("cnn_fng: fetch failed; keeping previous copy")
+    except Exception as e:
+        log(f"cnn_fng error: {e}; keeping previous copy")
+
+    try:
+        cape = _fetch_shiller_cape()
+        if cape:
+            out["shiller_cape"] = cape
+            log(f"shiller_cape: {cape['asof']} value={cape['value']} pct={cape['percentile']}% ({cape['band']})")
+        else:
+            log("shiller_cape: fetch failed; keeping previous copy")
+    except Exception as e:
+        log(f"shiller_cape error: {e}; keeping previous copy")
+
+    if out:
+        out["updated_at"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M") + " (Asia/Taipei)"
+        os.makedirs(OUT, exist_ok=True)
+        json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":

@@ -1044,11 +1044,25 @@ def main() -> int:
     yf_events, yf_src = fetch_yfinance_leaders(today_tst, end_tst, include_us_fallback=not nq_src["ok"])
     struct_events = compute_structural_events(week_start_tst, end_tst)
 
+    fomc_odds = None
+    try:
+        from fomc_odds import fetch_fomc_odds  # noqa: PLC0415
+        fomc_odds = fetch_fomc_odds()
+    except Exception as exc:
+        print(f"::warning::fomc_odds fetch failed: {exc}", file=sys.stderr)
+    if fomc_odds is None and args.prev:
+        try:
+            prev_obj = json.loads(Path(args.prev).read_text(encoding="utf-8"))
+            fomc_odds = prev_obj.get("fomc_odds")
+        except Exception:
+            pass
+
     sources = [
         ff_src,
         nq_src,
         tw_src,
         yf_src,
+        {"id": "fomc_odds", "name": "FOMC 利率定價機率", "ok": bool(fomc_odds), "count": len((fomc_odds or {}).get("meetings", [])), "error": "" if fomc_odds else "fetch failed"},
         {"id": "structural", "name": "固定週期事件推算", "ok": True, "count": len(struct_events), "error": ""},
     ]
     external_ok = sum(1 for s in (ff_src, nq_src, tw_src, yf_src) if s["ok"])
@@ -1119,6 +1133,7 @@ def main() -> int:
         "today_high": today_high,
         "counts_by_market": counts_by_market,
         "weekly_highlights": weekly_highlights,
+        "fomc_odds": fomc_odds,
         "sources": sources,
         "events": all_events,
     }
