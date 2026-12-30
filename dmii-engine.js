@@ -397,7 +397,7 @@
         })
       : [];
 
-    var tfMin = { '3m': 3, '5m': 5, '15m': 15, '1h': 60 }[tf] || 5;
+    var tfMin = { '3m': 3, '5m': 5, '15m': 15, '1h': 60, '60m': 60 }[tf] || 5;
     var liveRes;
     if (tf === '1d') {
       var liveSrc = session === 'day'
@@ -426,7 +426,7 @@
     }
     var keys = Object.keys(map).sort();
     var merged = keys.slice(-360).map(function (k) { return map[k]; });
-    var bars = computeIndicators(merged, session === 'all');
+    var bars = computeIndicators(merged, tf !== '1d' && session === 'all');
     var src = liveRes.length ? ('TAIFEX(' + symName + ')') : (hist.length ? 'GitHub歷史' : '連線中');
     return { tf: tf, session: session, source: src, updated_at: _nowTwStr(), bars: bars };
   }
