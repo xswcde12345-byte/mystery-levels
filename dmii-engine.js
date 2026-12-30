@@ -566,45 +566,7 @@
     });
     return { board: board, col_label: colLabels[board] || '指標', updated_at: _nowTwStr(), items: items };
   }
-  function _fetchJsonp(url, varName, timeoutMs) {
-    return new Promise(function (resolve, reject) {
-      if (typeof document === 'undefined') { reject(new Error('no document')); return; }
-      var done = false, sc = document.createElement('script');
-      var timer = setTimeout(function () { if (done) return; done = true; cleanup(); reject(new Error('jsonp timeout')); }, timeoutMs || 12000);
-      function cleanup() { clearTimeout(timer); if (sc.parentNode) sc.parentNode.removeChild(sc); try { delete window[varName]; } catch (e) { window[varName] = undefined; } }
-      sc.onload = function () { if (done) return; done = true; var data = window[varName]; cleanup(); resolve(data); };
-      sc.onerror = function () { if (done) return; done = true; cleanup(); reject(new Error('jsonp load error')); };
-      sc.src = url; document.head.appendChild(sc);
-    });
-  }
-
-  async function fetchNQ(tf) {
-    var varName = '__nq_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-    var url = 'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20' + varName + '=/GlobalFuturesService.getGlobalFuturesMinLine?symbol=NQ&_=' + Date.now();
-    var obj = await _fetchJsonp(url, varName, 12000);
-    var raw = (obj && Array.isArray(obj.minLine_1d)) ? obj.minLine_1d : [];
-    var bars1m = [];
-    for (var i = 0; i < raw.length; i++) {
-      var r = raw[i];
-      if (!Array.isArray(r) || r.length < 6) continue;
-      var price = Number(r.length >= 10 ? r[5] : r[1]);
-      var ts = String(r[r.length - 1] || '').slice(0, 16);
-      if (!(price > 0) || ts.length < 16) continue;
-      if (bars1m.length && bars1m[bars1m.length - 1].time === ts) {
-        var last = bars1m[bars1m.length - 1];
-        last.high = Math.max(last.high, price); last.low = Math.min(last.low, price); last.close = price;
-      } else {
-        bars1m.push({ time: ts, open: price, high: price, low: price, close: price, volume: 0 });
-      }
-    }
-    var tfMin = { '3m': 3, '5m': 5, '15m': 15, '60m': 60, '1h': 60 }[tf] || 5;
-    var res = bars1m.length ? _resample1m(bars1m, tfMin) : [];
-    var bars = computeIndicators(res.slice(-360), false);
-    return { tf: tf, session: 'all', source: bars.length ? 'NQ即時' : '連線中', updated_at: _nowTwStr(), bars: bars };
-  }
-
   global.DMIIEngine = {
-    fetchNQ: fetchNQ,
     computeIndicators: computeIndicators,
     fetchFutures: fetchFutures,
     fetchStock: fetchStock,
