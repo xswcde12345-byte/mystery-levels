@@ -90,8 +90,14 @@
 </div>
 
 <script>
+function _defaultSession() {
+  try {
+    const h = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour12: false, hour: '2-digit' }).format(new Date()), 10);
+    return (h >= 15 || h < 5) ? 'all' : 'day';
+  } catch (e) { return 'day'; }
+}
 const S = {
-  tf: '3m', session: 'day', bars: [], meta: {},
+  tf: '3m', session: _defaultSession(), bars: [], meta: {},
   show: { k: true, osc: true, mao: true, fkd: true },
   visCount: 85, panOffset: 0, hoverIdx: -1,
   dragging: false, dragX: 0, dragOff: 0,
@@ -420,6 +426,7 @@ cvEl.addEventListener('pointerup', e => {
   }
 });
 window.addEventListener('resize', draw);
+['day','all'].forEach(k => document.getElementById('sess_'+k).classList.toggle('on', k===S.session));
 loadData(true);
 setInterval(() => loadData(false), 15000);
 </script>

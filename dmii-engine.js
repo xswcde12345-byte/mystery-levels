@@ -416,7 +416,8 @@
         }
         src = 'Yahoo+Cnyes';
       }
-    } else if (barsRaw.length >= 2 && barsRaw[barsRaw.length - 2].close > 0) {
+    }
+    if (changePct === null && barsRaw.length >= 2 && barsRaw[barsRaw.length - 2].close > 0) {
       changePct = (barsRaw[barsRaw.length - 1].close - barsRaw[barsRaw.length - 2].close) / barsRaw[barsRaw.length - 2].close * 100.0;
     }
 
@@ -457,17 +458,22 @@
         return rows;
       }).catch(function () { return []; }),
       _loadStaticJson('data/dmii/shares_cache.json', 'shares_cache'),
-      _loadStaticJson('data/dmii/ref5d_cache.json', 'ref5d_cache')
+      _loadStaticJson('data/dmii/ref5d_cache.json', 'ref5d_cache'),
+      _loadStaticJson('data/dmii/prev_vol_cache.json', 'prev_vol_cache')
     ]);
     var rawRows = trio[0] || [];
-    var sharesMap = trio[1] || {};
+    var sharesMap = (trio[1] && trio[1].shares) ? trio[1].shares : (trio[1] || {});
     var ref5dMap = (trio[2] && trio[2].prices) ? trio[2].prices : (trio[2] || {});
+    var prevVolMap = (trio[3] && trio[3].volumes) ? trio[3].volumes : (trio[3] || {});
 
     var rows = [];
     for (var i = 0; i < rawRows.length; i++) {
       var x = rawRows[i];
       var code = x[0], name = x[1], close = Number(x[2]), prev = Number(x[3]), vol = Number(x[4]), prevVol = Number(x[5]);
       if (!(close > 0 && prev > 0)) continue;
+      if ((!(prevVol > 0) || prevVol === vol) && Number(prevVolMap[code] || 0) > 0) {
+        prevVol = Number(prevVolMap[code]);
+      }
       var isEtf = code.indexOf('00') === 0;
       var pct = (close - prev) / prev * 100.0;
       var volRatio = prevVol > 0 ? (vol / prevVol) : 0;
