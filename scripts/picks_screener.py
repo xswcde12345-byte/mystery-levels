@@ -2,12 +2,16 @@
 """全市場台股上市櫃「多策略技術選股掃描器」（輸出 data/picks/screener.json）。
 
 供 picks.html「輸入台股代號 → 立即查看符合哪些技術選股法」使用。
-涵蓋 16 套公開客觀技術選股法：
+涵蓋 32 套公開客觀技術選股法：
 - 本站原有 3 套：第一根大陽線、雲聰嚴選、利弗莫爾關鍵點
 - X (FinTwit) 熱門大師 6 套：Minervini SEPA 第二階段、VCP 波動收縮、口袋支點 Pocket Pivot、
   Weinstein 第二階段突破、Qullamaggie 高動能整理、海龜 20 日突破
 - 台股實戰經典與技術指標 7 套：均線多頭排列、均線糾結帶量突破、布林壓縮突破、
   強勢股量縮回測月線、MACD 黃金交叉、KD 低檔黃金交叉、RSI 強勢動能
+- SMC／價格行為 6 套：費波那契回撤、ICT FVG、SMC BOS、SMC CHoCH、需求區、OBV 創高
+- 2026-12-30 新增 10 套（X／FinTwit 常見而原本未收錄）：Episodic Pivot 事件跳空轉折、
+  O'Neil 杯柄／高窄旗形／平底整理／雙重底／三週緊密、NR7 內包日突破、威科夫彈簧、
+  50／200MA 黃金交叉、一目均衡表雲層突破
 
 可直接由 picks_scan.py 傳入既有 store 呼叫（零額外抓檔），亦可獨立執行補產 screener.json。
 """
@@ -183,6 +187,77 @@ STRATEGIES: list[dict[str, str]] = [
         "group": "價格行為",
         "tag": "量先價行",
         "rule": "累積能量潮（OBV）創近 60 日新高顯示籌碼持續淨流入，收盤站上月線且正乖離 ≤ 10% 尚未過熱。",
+    },
+    # --- 2026-12-30 新增：X／FinTwit 常見型態 ---
+    {
+        "id": "episodic_pivot",
+        "name": "Episodic Pivot 事件跳空轉折",
+        "group": "X 熱門大師",
+        "tag": "事件重估",
+        "rule": "Stockbee／Qullamaggie 核心法（台股漲跌幅適配）：前 3 個月被忽略（漲幅 ≤ 20%），當日跳空開高 ≥ 4%、收漲 ≥ 7% 且收在日內高檔區，量能 ≥ 20 日均量 3 倍。",
+    },
+    {
+        "id": "cup_handle",
+        "name": "杯柄型態突破（Cup with Handle）",
+        "group": "O'Neil 型態",
+        "tag": "經典底型",
+        "rule": "歐尼爾經典：90 日內形成深度 12–35% 的 U 型杯底，右側回到杯緣附近後淺幅整理成柄，當日帶量 ≥ 1.4 倍收盤突破柄部高點。",
+    },
+    {
+        "id": "high_tight_flag",
+        "name": "高窄旗形（High Tight Flag）",
+        "group": "O'Neil 型態",
+        "tag": "飆股旗形",
+        "rule": "歐尼爾最強型態：40 個交易日內漲幅 ≥ 80% 後，近 8–25 日僅回檔 8–25% 且量縮窄幅整理，守穩月線之上蓄勢。",
+    },
+    {
+        "id": "flat_base",
+        "name": "平底整理突破前夕（Flat Base）",
+        "group": "O'Neil 型態",
+        "tag": "平台蓄勢",
+        "rule": "先前上漲 ≥ 20% 後，近 25 日在深度 ≤ 15% 的平台橫盤、量能萎縮，收盤貼近平台高點 5% 內，處於突破前夕。",
+    },
+    {
+        "id": "double_bottom",
+        "name": "雙重底 W 底突破頸線",
+        "group": "O'Neil 型態",
+        "tag": "底部反轉",
+        "rule": "70 日內兩度探底，第二隻腳與第一隻腳相差 −5%～+3%（略破前低洗盤），當日帶量 ≥ 1.3 倍收盤突破兩底之間的頸線高點。",
+    },
+    {
+        "id": "three_weeks_tight",
+        "name": "三週緊密整理（3 Weeks Tight）",
+        "group": "O'Neil 型態",
+        "tag": "籌碼安定",
+        "rule": "強勢上漲 ≥ 15% 後，連續三週週收盤彼此差距 ≤ 1.5% 且量縮，顯示賣壓枯竭、籌碼安定，守穩月線之上。",
+    },
+    {
+        "id": "nr7_inside",
+        "name": "NR7 窄幅內包日突破",
+        "group": "價格行為",
+        "tag": "波動爆發",
+        "rule": "Crabel 經典：前一日振幅為近 7 日最窄且為內包日（高低點皆在前日範圍內），處於多頭（站上 50MA），當日收盤突破該窄幅日高點。",
+    },
+    {
+        "id": "wyckoff_spring",
+        "name": "威科夫彈簧（Wyckoff Spring）",
+        "group": "價格行為",
+        "tag": "假跌破收回",
+        "rule": "45 日整理區間下緣近 3 日被短暫跌破（洗出停損）後，當日帶量 ≥ 1.2 倍收盤站回區間內，假跌破真收回。",
+    },
+    {
+        "id": "golden_cross",
+        "name": "黃金交叉（50MA 上穿 200MA）",
+        "group": "技術指標",
+        "tag": "長線轉多",
+        "rule": "近 5 個交易日內 50 日均線由下往上穿越 200 日均線，收盤站上 50MA 且年線走平翻揚，長線趨勢轉多。",
+    },
+    {
+        "id": "ichimoku_cloud",
+        "name": "一目均衡表雲層突破",
+        "group": "技術指標",
+        "tag": "雲上多頭",
+        "rule": "轉換線（9 日）站上基準線（26 日），當日收盤突破雲層上緣（先行帶 A／B 較高者）且高於 26 日前收盤（遲行帶確認）。",
     },
 ]
 
@@ -509,6 +584,134 @@ def build_screener(
             obv = np.cumsum(signed_v)
             if len(obv) >= 60 and obv[-1] > float(obv[-60:-1].max()):
                 matched.append("obv_high")
+
+        # 23: Episodic Pivot 事件跳空轉折（Stockbee／Qullamaggie，台股適配）
+        if n >= 65 and v20 >= 100_000:
+            prior_gain = float(c[-2]) / float(c[-62]) - 1.0 if float(c[-62]) > 0 else 9.9
+            gap = float(o[-1]) / prev_c - 1.0 if prev_c > 0 else 0.0
+            day_rng = float(h[-1] - l[-1])
+            close_pos = (cl - float(l[-1])) / day_rng if day_rng > 0 else 0.0
+            if prior_gain <= 0.20 and gap >= 0.04 and pct >= 7.0 and vx >= 3.0 and close_pos >= 0.75:
+                matched.append("episodic_pivot")
+
+        # 24: 杯柄型態突破（O'Neil Cup with Handle）
+        if n >= 120 and v20 >= 150_000 and cl > ma50 and vx >= 1.4 and pct > 0:
+            rim = float(h[-90:-10].max())
+            cup_lo = float(l[-75:-10].min())
+            depth = 1.0 - cup_lo / rim if rim > 0 else 0.0
+            handle_hi = float(h[-11:-1].max())
+            handle_lo = float(l[-11:-1].min())
+            right_hi = float(c[-16:-1].max())
+            if (
+                0.12 <= depth <= 0.35 and right_hi >= rim * 0.92
+                and handle_lo >= rim * 0.86 and cl > handle_hi and cl >= rim * 0.97
+            ):
+                matched.append("cup_handle")
+
+        # 25: 高窄旗形（O'Neil High Tight Flag）
+        if n >= 70 and v20 >= 150_000 and cl > ma20:
+            seg_h = h[-30:]
+            pk_i = int(np.argmax(seg_h))
+            pk = float(seg_h[pk_i])
+            pk_abs = n - 30 + pk_i
+            if 8 <= n - 1 - pk_abs <= 25 and pk_abs >= 40:
+                base_lo = float(l[pk_abs - 40:pk_abs + 1].min())
+                pull = 1.0 - cl / pk if pk > 0 else 1.0
+                amp10 = float(h[-10:].max()) / float(l[-10:].min()) - 1.0 if float(l[-10:].min()) > 0 else 9.9
+                v5 = float(v[-5:].mean())
+                v50 = float(v[-50:].mean())
+                if (
+                    base_lo > 0 and pk / base_lo - 1.0 >= 0.80
+                    and 0.08 <= pull <= 0.25 and amp10 <= 0.16 and v5 < v50
+                ):
+                    matched.append("high_tight_flag")
+
+        # 26: 平底整理突破前夕（O'Neil Flat Base）
+        if n >= 95 and v20 >= 150_000 and cl > ma50:
+            base_hi = float(h[-26:-1].max())
+            base_lo = float(l[-26:-1].min())
+            prior_lo = float(l[-90:-26].min())
+            depth = 1.0 - base_lo / base_hi if base_hi > 0 else 1.0
+            v5 = float(v[-5:].mean())
+            v50 = float(v[-50:].mean())
+            if (
+                prior_lo > 0 and base_hi / prior_lo - 1.0 >= 0.20 and depth <= 0.15
+                and base_hi * 0.95 <= cl <= base_hi * 1.03 and v5 < v50 * 0.9
+            ):
+                matched.append("flat_base")
+
+        # 27: 雙重底 W 底突破頸線
+        if n >= 75 and v20 >= 150_000 and vx >= 1.3 and pct > 0:
+            lo1 = float(l[-70:-25].min())
+            lo2 = float(l[-25:-2].min())
+            neck = float(h[-45:-5].max())
+            if (
+                lo1 > 0 and -0.05 <= lo2 / lo1 - 1.0 <= 0.03
+                and neck >= lo1 * 1.12 and cl > neck and prev_c <= neck * 1.02
+            ):
+                matched.append("double_bottom")
+
+        # 28: NR7 窄幅內包日突破（Crabel）
+        if n >= 60 and v20 >= 150_000 and cl > ma50 and pct > 0:
+            rngs = h[-8:-1] - l[-8:-1]
+            if (
+                rngs[-1] == rngs.min()
+                and float(h[-2]) < float(h[-3]) and float(l[-2]) > float(l[-3])
+                and cl > float(h[-2])
+            ):
+                matched.append("nr7_inside")
+
+        # 29: 威科夫彈簧（Wyckoff Spring）
+        if n >= 55 and v20 >= 150_000 and pct > 0 and vx >= 1.2:
+            sup = float(l[-45:-4].min())
+            dip = float(l[-3:].min())
+            range_top = float(h[-45:-4].max())
+            if (
+                sup > 0 and range_top / sup <= 1.30
+                and dip < sup * 0.995 and dip >= sup * 0.94
+                and cl > sup * 1.01 and prev_c <= sup * 1.01
+            ):
+                matched.append("wyckoff_spring")
+
+        # 30: 黃金交叉（50MA 上穿 200MA）
+        if n >= 220 and v20 >= 150_000 and cl > ma50 and not math.isnan(ma200_prev20):
+            crossed = False
+            for back in range(5):
+                end = n - back
+                if float(c[end - 50:end].mean()) > float(c[end - 200:end].mean()) and \
+                        float(c[end - 51:end - 1].mean()) <= float(c[end - 201:end - 1].mean()):
+                    crossed = True
+                    break
+            if crossed and ma200 >= ma200_prev20 * 0.995:
+                matched.append("golden_cross")
+
+        # 31: 一目均衡表雲層突破
+        if n >= 90 and v20 >= 150_000 and pct > 0:
+            def _cloud_top(end: int) -> float:
+                i = end - 26
+                tenkan_i = (float(h[i - 8:i + 1].max()) + float(l[i - 8:i + 1].min())) / 2.0
+                kijun_i = (float(h[i - 25:i + 1].max()) + float(l[i - 25:i + 1].min())) / 2.0
+                senkou_a = (tenkan_i + kijun_i) / 2.0
+                senkou_b = (float(h[i - 51:i + 1].max()) + float(l[i - 51:i + 1].min())) / 2.0
+                return max(senkou_a, senkou_b)
+
+            tenkan = (float(h[-9:].max()) + float(l[-9:].min())) / 2.0
+            kijun = (float(h[-26:].max()) + float(l[-26:].min())) / 2.0
+            if (
+                tenkan > kijun and cl > _cloud_top(n)
+                and prev_c <= _cloud_top(n - 1) * 1.005 and cl > float(c[-26])
+            ):
+                matched.append("ichimoku_cloud")
+
+        # 32: 三週緊密整理（3 Weeks Tight）
+        if n >= 70 and v20 >= 150_000 and cl > ma20:
+            weekly = [float(c[-1]), float(c[-6]), float(c[-11]), float(c[-16])]
+            changes = [abs(weekly[i] / weekly[i + 1] - 1.0) for i in range(3)]
+            prior_gain = float(c[-16]) / float(c[-66]) - 1.0 if float(c[-66]) > 0 else 0.0
+            v5 = float(v[-5:].mean())
+            v50 = float(v[-50:].mean())
+            if max(changes) <= 0.015 and prior_gain >= 0.15 and v5 < v50:
+                matched.append("three_weeks_tight")
 
         for sid in matched:
             strat_counts[sid] += 1
