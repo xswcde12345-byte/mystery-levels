@@ -557,6 +557,82 @@
     return { tf: tf, session: session, source: src, updated_at: _nowTwStr(), bars: bars };
   }
 
+  function _loadStockLocalCache(sym, tf) {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      var raw = localStorage.getItem('dmii_stk_v1_' + sym + '_' + tf);
+      if (!raw) return [];
+      var obj = JSON.parse(raw);
+      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
+      return obj.bars;
+    } catch (e) { return []; }
+  }
+
+  function _saveStockLocalCache(sym, tf, bars) {
+    if (typeof localStorage === 'undefined' || !bars || !bars.length) return;
+    try {
+      var prev = _loadStockLocalCache(sym, tf);
+      var merged = _mergeLayers(tf === '1d' || tf === '1w' ? '1d' : tf, [prev, bars]).slice(-360);
+      localStorage.setItem('dmii_stk_v1_' + sym + '_' + tf, JSON.stringify({ ts: Date.now(), bars: merged }));
+    } catch (e) {}
+  }
+
+  function _normalizeStock15m(bars) {
+    // 合併 Yahoo 每天收盤 13:30 零量尾棒至當日 13:15，對齊筆電版與鉅亨網（每日 18 根 09:00~13:15）
+    var map = {}, order = [];
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      if (!b || !b.time) continue;
+      var t = String(b.time);
+      if (t.length >= 16 && t.slice(11, 16) >= '13:30') {
+        t = t.slice(0, 11) + '13:15';
+      }
+      var cur = map[t];
+      if (!cur) {
+        map[t] = { time: t, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+        order.push(t);
+      } else {
+        cur.high = Math.max(cur.high, b.high);
+        cur.low = Math.min(cur.low, b.low);
+        cur.close = b.close;
+        cur.volume = (cur.volume || 0) + (b.volume || 0);
+      }
+    }
+    order.sort();
+    return order.map(function (k) { return map[k]; });
+  }
+
+  function _weekMondayIso(dateStr) {
+    var d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00Z');
+    var wd = d.getUTCDay(); // 0=Sun..6=Sat
+    var delta = wd === 0 ? -6 : (1 - wd);
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function _normalizeStockWeekly(bars) {
+    // 合併 Yahoo 1wk 同週分裂的兩根週 K（例如本週一與當日分開）為單一週 K
+    var map = {}, order = [];
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      if (!b || !b.time) continue;
+      var wk = _weekMondayIso(b.time);
+      var cur = map[wk];
+      if (!cur) {
+        map[wk] = { time: String(b.time).slice(0, 10), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+        order.push(wk);
+      } else {
+        cur.time = String(b.time).slice(0, 10);
+        cur.high = Math.max(cur.high, b.high);
+        cur.low = Math.min(cur.low, b.low);
+        cur.close = b.close;
+        cur.volume = (cur.volume || 0) + (b.volume || 0);
+      }
+    }
+    order.sort();
+    return order.map(function (k) { return map[k]; });
+  }
+
   async function fetchStock(symbol, tf) {
     if (_useLocalApi()) {
       var r = await fetch('/api/stock?symbol=' + encodeURIComponent(symbol) + '&tf=' + encodeURIComponent(tf));
@@ -571,9 +647,22 @@
     var barsRaw = (yh && Array.isArray(yh.bars))
       ? yh.bars.map(function (x) { return { time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5] || 0 }; })
       : [];
+    if (tf === '15m' && barsRaw.length) barsRaw = _normalizeStock15m(barsRaw);
+    if (tf === '1w' && barsRaw.length) barsRaw = _normalizeStockWeekly(barsRaw);
+
+    // 合併瀏覽器 14 天跨日快取，避免 Yahoo 偶發漏檔或逾時造成斷層／空白
+    var cachedStk = _loadStockLocalCache(sym, tf);
+    if (barsRaw.length) {
+      barsRaw = _mergeLayers(tf === '1d' || tf === '1w' ? '1d' : tf, [cachedStk, barsRaw]).slice(-360);
+      if (tf === '1w') barsRaw = _normalizeStockWeekly(barsRaw);
+      _saveStockLocalCache(sym, tf, barsRaw);
+    } else if (cachedStk.length) {
+      barsRaw = cachedStk.slice(-360);
+    }
+
     var name = (yh && yh.name) ? yh.name : sym;
     var changePct = null;
-    var src = 'Yahoo';
+    var src = (yh && Array.isArray(yh.bars) && yh.bars.length) ? 'Yahoo' : (barsRaw.length ? '快取底圖' : 'Yahoo');
     var live = (cn && cn.live) ? cn.live : null;
     if (live) {
       if (live.name) name = String(live.name);
@@ -586,6 +675,14 @@
         var lastB = barsRaw[barsRaw.length - 1];
         if (tf === '1d') {
           if (lastB.time.indexOf(today) === 0) {
+            lastB.close = live.close;
+            lastB.high = Math.max(lastB.high, hi, live.close);
+            lastB.low = Math.min(lastB.low, lo, live.close);
+          } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
+            barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
+          }
+        } else if (tf === '1w') {
+          if (_weekMondayIso(lastB.time) === _weekMondayIso(today)) {
             lastB.close = live.close;
             lastB.high = Math.max(lastB.high, hi, live.close);
             lastB.low = Math.min(lastB.low, lo, live.close);
