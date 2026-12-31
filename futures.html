@@ -44,6 +44,9 @@
   .tag-hot { background: #421730; color: #f48fb1; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
   .tag-long { background: #0c3354; color: #38bdf8; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
   .tag-short { background: #452809; color: #fbbf24; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-sqz-on { background: #452305; color: #ff9800; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-sqz-long { background: #4c1116; color: #ff4d4f; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
+  .tag-sqz-short { background: #08381d; color: #00e676; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
   .chart-wrap { flex: 1; position: relative; width: 100%; overflow: hidden; touch-action: none; }
   canvas { display: block; width: 100%; height: 100%; }
   .zoom-tools { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; }
@@ -76,6 +79,7 @@
     <button class="btn on" id="tog_osc" onclick="togglePane('osc')">OSC</button>
     <button class="btn on" id="tog_mao" onclick="togglePane('mao')">MAO</button>
     <button class="btn on" id="tog_fkd" onclick="togglePane('fkd')">FKD</button>
+    <button class="btn on" id="tog_sqz" onclick="togglePane('sqz')">SQZ</button>
     <div class="zoom-tools">
       <button onclick="zoom(-16)">+</button>
       <button onclick="zoom(16)">−</button>
@@ -99,10 +103,75 @@ function _defaultSession() {
 }
 const S = {
   tf: '3m', session: _defaultSession(), bars: [], meta: {},
-  show: { k: true, osc: true, mao: true, fkd: true },
+  show: { k: true, osc: true, mao: true, fkd: true, sqz: true },
   visCount: 85, panOffset: 0, hoverIdx: -1,
   dragging: false, dragX: 0, dragOff: 0,
 };
+
+function computeSqz(bars) {
+  const N = 20, len = bars.length;
+  if (!len) return;
+  const tr = new Array(len);
+  const mom = new Array(len).fill(null);
+  const xMean = (N - 1) / 2;
+  const xDenom = N * (N * N - 1) / 12; // sum((x - xMean)^2) = 665 for N=20
+
+  for (let i = 0; i < len; i++) {
+    const b = bars[i];
+    const h = b.high, l = b.low, c = b.close;
+    if (i === 0) {
+      tr[i] = h - l;
+    } else {
+      const pc = bars[i - 1].close;
+      tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+    }
+    b.sqz_on = false;
+    b.sqz_val = null;
+    b.sqz_prev = null;
+    b.sqz_sig = null;
+
+    if (i >= N - 1) {
+      let sumC = 0, sumTR = 0, hh = -Infinity, ll = Infinity;
+      for (let j = i - N + 1; j <= i; j++) {
+        sumC += bars[j].close;
+        sumTR += tr[j];
+        if (bars[j].high > hh) hh = bars[j].high;
+        if (bars[j].low < ll) ll = bars[j].low;
+      }
+      const mid = sumC / N;
+      let sumSq = 0;
+      for (let j = i - N + 1; j <= i; j++) {
+        const d = bars[j].close - mid;
+        sumSq += d * d;
+      }
+      const sd = Math.sqrt(sumSq / N);
+      const bbUp = mid + 2 * sd, bbDn = mid - 2 * sd;
+      const atrv = sumTR / N;
+      const kcUp = mid + 1.5 * atrv, kcDn = mid - 1.5 * atrv;
+      b.sqz_on = (bbUp < kcUp) && (bbDn > kcDn);
+      mom[i] = c - (((hh + ll) / 2) + mid) / 2;
+
+      if (i >= 2 * N - 2) {
+        let sumY = 0;
+        for (let k = 0; k < N; k++) sumY += mom[i - N + 1 + k];
+        const yMean = sumY / N;
+        let num = 0;
+        for (let k = 0; k < N; k++) num += (k - xMean) * (mom[i - N + 1 + k] - yMean);
+        const slope = num / xDenom;
+        b.sqz_val = yMean + slope * xMean; // LinReg(mom, 20, 0)
+      }
+    }
+
+    if (i > 0) {
+      const prev = bars[i - 1];
+      b.sqz_prev = prev.sqz_val;
+      if (prev.sqz_on === true && b.sqz_on === false && b.sqz_val != null && prev.sqz_val != null) {
+        if (b.sqz_val > 0 && b.sqz_val > prev.sqz_val) b.sqz_sig = 'long';
+        else if (b.sqz_val < 0 && b.sqz_val < prev.sqz_val) b.sqz_sig = 'short';
+      }
+    }
+  }
+}
 
 function setTf(t) {
   S.tf = t; S.panOffset = 0;
@@ -130,6 +199,7 @@ async function loadData(spin=false) {
     const j = await window.DMIIEngine.fetchFutures(tf, session);
     if (seq !== _loadSeq || tf !== S.tf || session !== S.session) return; // 已切換週期，丟棄舊結果
     S.meta = j; S.bars = j.bars || [];
+    computeSqz(S.bars);
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
   } catch (e) {
@@ -154,6 +224,9 @@ function updateHud(d) {
   if (d.bb_state === 'hot' && d.bb_bw_pct != null) bb += `<span class="tag-hot">BW過熱(p${Math.round(d.bb_bw_pct)})</span>`;
   if (d.bb_breakout === 'long') bb += `<span class="tag-long">▲突破多</span>`;
   if (d.bb_breakout === 'short') bb += `<span class="tag-short">▼突破空</span>`;
+  if (d.sqz_on) bb += `<span class="tag-sqz-on">SQZ擠壓</span>`;
+  if (d.sqz_sig === 'long') bb += `<span class="tag-sqz-long">▲SQZ多</span>`;
+  if (d.sqz_sig === 'short') bb += `<span class="tag-sqz-short">▼SQZ空</span>`;
   el.innerHTML = `
     <span style="color:#9ca3af;">${d.time.slice(5)}</span>
     <span class="${d.close>=d.open?'up':'dn'}" style="font-weight:800;font-size:13px;">收:${d.close.toFixed(0)}</span>
@@ -196,11 +269,12 @@ function draw() {
   const xOf = i => padL + (i + 0.5) * step;
 
   const active = [];
-  if (S.show.k) active.push(['k', 0.34]);
-  active.push(['st', 0.22]);
-  if (S.show.osc) active.push(['osc', 0.16]);
-  if (S.show.mao) active.push(['mao', 0.14]);
-  if (S.show.fkd) active.push(['fkd', 0.14]);
+  if (S.show.k) active.push(['k', 0.30]);
+  active.push(['st', 0.19]);
+  if (S.show.osc) active.push(['osc', 0.14]);
+  if (S.show.mao) active.push(['mao', 0.12]);
+  if (S.show.fkd) active.push(['fkd', 0.12]);
+  if (S.show.sqz) active.push(['sqz', 0.13]);
   const wSum = active.reduce((a, b) => a + b[1], 0);
   const P = {};
   let yCur = padT;
@@ -395,6 +469,72 @@ function draw() {
     ctx.fillText(`Fast%K(5):${cur.fast_k.toFixed(1)} Fast%D(3):${cur.fast_d.toFixed(1)}`, padL+2, top+1);
     const last = vis[n-1];
     rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yF(last.fast_k))), last.fast_k.toFixed(1), '#f0f2f5', '#111317');
+  }
+
+  // 6) Squeeze Momentum [LazyBear] (SQZ)
+  if (P.sqz) {
+    const { top, h } = P.sqz, it = top + 12, ih = Math.max(14, h - 15);
+    ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
+    let qMin = 0, qMax = 0;
+    for (const d of vis) {
+      if (d.sqz_val != null) { qMin = Math.min(qMin, d.sqz_val); qMax = Math.max(qMax, d.sqz_val); }
+    }
+    const sp = Math.max(2, qMax - qMin); qMin -= sp * 0.18; qMax += sp * 0.18;
+    const yQ = v => it + ih * (1 - (v - qMin) / (qMax - qMin));
+    const y0 = yQ(0);
+    ctx.strokeStyle = '#343b48'; ctx.setLineDash([3, 3]); ctx.beginPath();
+    ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke(); ctx.setLineDash([]);
+
+    const bw = Math.max(1.4, Math.min(6, step * 0.6));
+    for (let i = 0; i < n; i++) {
+      const d = vis[i];
+      if (d.sqz_val == null) continue;
+      const v = d.sqz_val, pv = d.sqz_prev != null ? d.sqz_prev : v;
+      let col;
+      if (v >= 0) col = v >= pv ? '#ff4d4f' : '#7f2a2d';
+      else col = v <= pv ? '#00c853' : '#1b5e3a';
+      const yv = yQ(v);
+      ctx.fillStyle = col;
+      ctx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
+    }
+
+    // 0 軸擠壓圓點：sqz_on 亮橘 #ff9800，釋放灰 #5c6578
+    const dotR = Math.max(1.5, Math.min(2.6, step * 0.25));
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = vis[i].sqz_on ? '#ff9800' : '#5c6578';
+      ctx.beginPath(); ctx.arc(xOf(i), y0, dotR, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 擠壓釋放多空箭頭 ▲ / ▼
+    const aw = Math.max(3.8, Math.min(5.5, step * 0.42)), ah = aw * 1.45;
+    for (let i = 0; i < n; i++) {
+      const sig = vis[i].sqz_sig;
+      if (!sig) continue;
+      const x = xOf(i);
+      ctx.beginPath();
+      if (sig === 'long') {
+        const ty = Math.min(it + ih - ah - 1, Math.max(it + 2, y0 + 3));
+        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty + ah); ctx.lineTo(x + aw, ty + ah); ctx.closePath();
+        ctx.fillStyle = '#ff4d4f'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+      } else {
+        const ty = Math.max(it + ah + 1, Math.min(it + ih - 2, y0 - 3));
+        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty - ah); ctx.lineTo(x + aw, ty - ah); ctx.closePath();
+        ctx.fillStyle = '#00e676'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+
+    const curValTxt = cur.sqz_val != null ? ((cur.sqz_val >= 0 ? '+' : '') + cur.sqz_val.toFixed(1)) : '-';
+    const curStateTxt = cur.sqz_on ? '擠壓中' : (cur.sqz_sig === 'long' ? '▲釋放多' : cur.sqz_sig === 'short' ? '▼釋放空' : '釋放');
+    ctx.fillStyle = cur.sqz_on ? '#ff9800' : (cur.sqz_sig === 'long' ? '#ff4d4f' : cur.sqz_sig === 'short' ? '#00e676' : '#8c93a3');
+    ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`SQZ(20,1.5) 動能:${curValTxt} ${curStateTxt}`, padL + 2, top + 1);
+
+    const last = vis[n - 1];
+    if (last.sqz_val != null) {
+      rTag(ctx, W - padR + 2, Math.max(it + 8, Math.min(it + ih - 8, yQ(last.sqz_val))),
+        (last.sqz_val >= 0 ? '+' : '') + last.sqz_val.toFixed(1),
+        last.sqz_val >= 0 ? '#ff4d4f' : '#00c853', '#fff');
+    }
   }
 
   // Time axis & Crosshair
