@@ -12,6 +12,7 @@
   var GAS_PROXY_URL = 'https://script.google.com/macros/s/AKfycbwlh830hbNVn2CXFv4SyoFlThXbZ6AqrSE3X5SsQ7l_oPbiqeMoRIrfDZODsUkL7Qzx/exec';
   var GH_KLINE_BASE = 'https://raw.githubusercontent.com/xswcde12345-byte/tw-kline-data/main/data/shioaji/TXFR1';
   var DMII_LIVE_RANKINGS_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/dmii-live/rankings.json';
+  var TAIFEX_LIVE_BRIDGE_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/dmii-live/taifex_1m.json';
 
   var _mem = {};
   function _cget(k) {
@@ -279,6 +280,12 @@
     return out;
   }
 
+  function _barEndToStart(ts) {
+    var d = new Date(ts.slice(0, 10) + 'T' + ts.slice(11, 16) + ':00Z');
+    d.setUTCMinutes(d.getUTCMinutes() - 1);
+    return d.toISOString().slice(0, 16).replace('T', ' ');
+  }
+
   function _resample1m(bars1m, minutes) {
     if (minutes <= 1) return bars1m;
     var buckets = {}, order = [];
@@ -287,12 +294,19 @@
       var ts = b.time;
       if (!ts || ts.length < 16) continue;
       // 期交所/GAS 1分K 時間戳為 Bar END，先減 1 分鐘對齊 Bar START（同本機 dmii_overlay.py）
-      var d = new Date(ts.slice(0, 10) + 'T' + ts.slice(11, 16) + ':00Z');
-      d.setUTCMinutes(d.getUTCMinutes() - 1);
-      var start = d.toISOString().slice(0, 16).replace('T', ' ');
+      var start = _barEndToStart(ts);
+      var hh = parseInt(start.slice(11, 13), 10);
       var mm = parseInt(start.slice(14, 16), 10);
-      var mBucket = Math.floor(mm / minutes) * minutes;
-      var key = start.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
+      var key;
+      if (minutes === 60 && (hh * 60 + mm) >= (8 * 60 + 45) && (hh * 60 + mm) < (13 * 60 + 45)) {
+        // 日盤 60m 對齊 Shioaji CSV 桶位：08:45 / 09:45 / 10:45 / 11:45 / 12:45
+        var bMins = (8 * 60 + 45) + Math.floor(((hh * 60 + mm) - (8 * 60 + 45)) / 60) * 60;
+        var bh = Math.floor(bMins / 60), bm = bMins % 60;
+        key = start.slice(0, 11) + (bh < 10 ? '0' + bh : '' + bh) + ':' + (bm < 10 ? '0' + bm : '' + bm);
+      } else {
+        var mBucket = Math.floor(mm / minutes) * minutes;
+        key = start.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
+      }
       if (!buckets[key]) {
         buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
         order.push(key);
@@ -304,6 +318,7 @@
         cur.volume += (b.volume || 0);
       }
     }
+    order.sort();
     return order.map(function (k) { return buckets[k]; });
   }
 
@@ -402,55 +417,123 @@
     return await r.json();
   }
 
+  function _mergeLayers(tf, layers) {
+    var map = {};
+    for (var l = 0; l < layers.length; l++) {
+      var arr = layers[l] || [];
+      for (var i = 0; i < arr.length; i++) {
+        var b = arr[i];
+        if (!b || !b.time) continue;
+        var prev = map[b.time];
+        if (tf === '1d' && prev) {
+          map[b.time] = {
+            time: b.time,
+            open: prev.open,
+            high: Math.max(prev.high, b.high),
+            low: Math.min(prev.low, b.low),
+            close: b.close,
+            volume: Math.max(prev.volume || 0, b.volume || 0)
+          };
+        } else {
+          map[b.time] = {
+            time: b.time, open: b.open, high: b.high, low: b.low,
+            close: b.close, volume: b.volume || 0
+          };
+        }
+      }
+    }
+    var keys = Object.keys(map).sort();
+    return keys.map(function (k) { return map[k]; });
+  }
+
+  function _loadFutLocalCache(tf, session) {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      var raw = localStorage.getItem('dmii_fut_v2_' + tf + '_' + session);
+      if (!raw) return [];
+      var obj = JSON.parse(raw);
+      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 3 * 86400 * 1000) return [];
+      return obj.bars;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function _saveFutLocalCache(tf, session, bars) {
+    if (typeof localStorage === 'undefined' || !bars || !bars.length) return;
+    try {
+      var prev = _loadFutLocalCache(tf, session);
+      var merged = _mergeLayers(tf, [prev, bars]).slice(-240);
+      localStorage.setItem('dmii_fut_v2_' + tf + '_' + session, JSON.stringify({ ts: Date.now(), bars: merged }));
+    } catch (e) {}
+  }
+
+  async function _fetchTaifexLiveBridge() {
+    var hit = _cget('taifex_bridge_1m');
+    if (hit) return hit;
+    try {
+      var r = await fetch(TAIFEX_LIVE_BRIDGE_URL + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
+      if (!r.ok) return null;
+      var j = await r.json();
+      if (j && Array.isArray(j.bars_1m) && j.bars_1m.length) {
+        return _cset('taifex_bridge_1m', j, 60);
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function fetchFutures(tf, session) {
     if (_useLocalApi()) {
       var r = await fetch('/api/futures?tf=' + encodeURIComponent(tf) + '&session=' + encodeURIComponent(session));
       return await r.json();
     }
-    var pair = await Promise.all([
+    var trio = await Promise.all([
       _fetchFuturesHistory(tf, session),
+      _fetchTaifexLiveBridge().catch(function () { return null; }),
       _fetchGasJson({ op: 'taifex' }).catch(function () { return null; })
     ]);
-    var hist = pair[0] || [];
-    var liveResObj = pair[1];
-    var symName = (liveResObj && liveResObj.name) ? liveResObj.name : '';
-    var live1m = (liveResObj && Array.isArray(liveResObj.bars_1m))
-      ? liveResObj.bars_1m.map(function (x) {
-          return { time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5] || 0 };
-        })
-      : [];
+    var hist = trio[0] || [];
+    var bridgeObj = trio[1];
+    var liveResObj = trio[2];
+    var symName = (liveResObj && liveResObj.name) ? liveResObj.name : ((bridgeObj && bridgeObj.name) ? bridgeObj.name : '');
+
+    // 合併雙盤 1 分 K 橋接快照（含日盤＋前一夜盤）與 GAS 15 秒即時 1 分 K
+    var live1mMap = {};
+    var bridgeArr = (bridgeObj && Array.isArray(bridgeObj.bars_1m)) ? bridgeObj.bars_1m : [];
+    for (var bi = 0; bi < bridgeArr.length; bi++) {
+      var bx = bridgeArr[bi];
+      if (bx && bx[0]) live1mMap[bx[0]] = { time: bx[0], open: bx[1], high: bx[2], low: bx[3], close: bx[4], volume: bx[5] || 0 };
+    }
+    var gasArr = (liveResObj && Array.isArray(liveResObj.bars_1m)) ? liveResObj.bars_1m : [];
+    for (var gi = 0; gi < gasArr.length; gi++) {
+      var gx = gasArr[gi];
+      if (gx && gx[0]) live1mMap[gx[0]] = { time: gx[0], open: gx[1], high: gx[2], low: gx[3], close: gx[4], volume: gx[5] || 0 };
+    }
+    var live1mKeys = Object.keys(live1mMap).sort();
+    var live1m = live1mKeys.map(function (k) { return live1mMap[k]; });
 
     var tfMin = { '3m': 3, '5m': 5, '15m': 15, '1h': 60, '60m': 60 }[tf] || 5;
     var liveRes;
     if (tf === '1d') {
+      var start1m = live1m.map(function (b) {
+        return { time: _barEndToStart(b.time), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+      });
       var liveSrc = session === 'day'
-        ? live1m.filter(function (b) { return _isDaySession(b.time); })
-        : live1m;
+        ? start1m.filter(function (b) { return _isDaySession(b.time); })
+        : start1m;
       liveRes = liveSrc.length ? _aggregateDaily(liveSrc, session) : [];
     } else {
       liveRes = live1m.length ? _resample1m(live1m, tfMin) : [];
       if (session === 'day') liveRes = liveRes.filter(function (b) { return _isDaySession(b.time); });
     }
 
-    var map = {};
-    for (var i = 0; i < hist.length; i++) map[hist[i].time] = hist[i];
-    for (var j = 0; j < liveRes.length; j++) {
-      var lb = liveRes[j], hb = map[lb.time];
-      if (tf === '1d' && hb) {
-        // 即時資料可能只涵蓋當日一部分，與歷史日K合併高低價，收盤以即時為準
-        map[lb.time] = {
-          time: lb.time, open: hb.open,
-          high: Math.max(hb.high, lb.high), low: Math.min(hb.low, lb.low),
-          close: lb.close, volume: Math.max(hb.volume || 0, lb.volume || 0)
-        };
-      } else {
-        map[lb.time] = lb;
-      }
-    }
-    var keys = Object.keys(map).sort();
-    var merged = keys.slice(-360).map(function (k) { return map[k]; });
+    var localCache = _loadFutLocalCache(tf, session);
+    if (liveRes.length) _saveFutLocalCache(tf, session, liveRes);
+
+    // 三層無縫合併：GitHub 歷史 → localStorage 跨盤快取 → 雙盤即時合併
+    var merged = _mergeLayers(tf, [hist, localCache, liveRes]).slice(-360);
     var bars = computeIndicators(merged, tf !== '1d' && session === 'all');
-    var src = liveRes.length ? ('TAIFEX(' + symName + ')') : (hist.length ? 'GitHub歷史' : '連線中');
+    var src = gasArr.length ? ('TAIFEX(' + symName + ')') : (bridgeArr.length ? ('TAIFEX快照(' + symName + ')') : (hist.length ? 'GitHub歷史' : '連線中'));
     return { tf: tf, session: session, source: src, updated_at: _nowTwStr(), bars: bars };
   }
 
@@ -477,6 +560,9 @@
       if (live.close > 0 && live.prev > 0) changePct = (live.close - live.prev) / live.prev * 100.0;
       if (live.close > 0 && barsRaw.length) {
         var today = _todayTwIso();
+        var twDay = new Date(today + 'T00:00:00Z').getUTCDay();
+        var isWeekend = (twDay === 0 || twDay === 6);
+        var nowHm = _nowTwStr().slice(0, 5);
         var hi = live.high || live.close, lo = live.low || live.close, op = live.open || live.close;
         var lastB = barsRaw[barsRaw.length - 1];
         if (tf === '1d') {
@@ -484,10 +570,10 @@
             lastB.close = live.close;
             lastB.high = Math.max(lastB.high, hi, live.close);
             lastB.low = Math.min(lastB.low, lo, live.close);
-          } else {
+          } else if (!isWeekend && nowHm >= '09:00') {
             barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
           }
-        } else {
+        } else if (!isWeekend && lastB.time.indexOf(today) === 0) {
           lastB.close = live.close;
           lastB.high = Math.max(lastB.high, live.close);
           lastB.low = Math.min(lastB.low, live.close);

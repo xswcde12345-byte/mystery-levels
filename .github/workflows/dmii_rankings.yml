@@ -40,6 +40,7 @@ jobs:
           mkdir -p out
           if git fetch --depth=1 origin dmii-live 2>/dev/null; then
             git show FETCH_HEAD:close_hist.json > out/close_hist.json 2>/dev/null || rm -f out/close_hist.json
+            git show FETCH_HEAD:taifex_1m.json > out/taifex_1m.json 2>/dev/null || rm -f out/taifex_1m.json
           else
             echo "no dmii-live branch yet"
           fi
@@ -53,9 +54,14 @@ jobs:
           test -s out/rankings.json
           export GIT_AUTHOR_NAME="dmii-bot" GIT_AUTHOR_EMAIL="dmii-bot@users.noreply.github.com"
           export GIT_COMMITTER_NAME="dmii-bot" GIT_COMMITTER_EMAIL="dmii-bot@users.noreply.github.com"
-          RBLOB=$(git hash-object -w out/rankings.json)
-          HBLOB=$(git hash-object -w out/close_hist.json)
-          TREE=$(printf '100644 blob %s\tclose_hist.json\n100644 blob %s\trankings.json\n' "$HBLOB" "$RBLOB" | git mktree)
+          ENTRIES=""
+          for f in close_hist.json rankings.json taifex_1m.json; do
+            if [ -s "out/$f" ]; then
+              BLOB=$(git hash-object -w "out/$f")
+              ENTRIES="${ENTRIES}100644 blob ${BLOB}\t${f}\n"
+            fi
+          done
+          TREE=$(printf '%b' "$ENTRIES" | git mktree)
           COMMIT=$(git commit-tree "$TREE" -m "dmii-live $(TZ=Asia/Taipei date +%Y-%m-%dT%H:%M+08:00)")
           for attempt in 1 2 3; do
             if git push --force origin "$COMMIT":refs/heads/dmii-live; then
