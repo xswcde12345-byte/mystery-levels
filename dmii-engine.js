@@ -272,9 +272,13 @@
       var b = bars1m[i];
       var ts = b.time;
       if (!ts || ts.length < 16) continue;
-      var mm = parseInt(ts.slice(14, 16), 10);
+      // 期交所/GAS 1分K 時間戳為 Bar END，先減 1 分鐘對齊 Bar START（同本機 dmii_overlay.py）
+      var d = new Date(ts.slice(0, 10) + 'T' + ts.slice(11, 16) + ':00Z');
+      d.setUTCMinutes(d.getUTCMinutes() - 1);
+      var start = d.toISOString().slice(0, 16).replace('T', ' ');
+      var mm = parseInt(start.slice(14, 16), 10);
       var mBucket = Math.floor(mm / minutes) * minutes;
-      var key = ts.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
+      var key = start.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
       if (!buckets[key]) {
         buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
         order.push(key);
