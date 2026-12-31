@@ -69,12 +69,25 @@
     return out;
   }
 
+  function _rma(vals, period) {
+    if (!vals.length) return [];
+    var alpha = 1.0 / period;
+    var out = [vals[0]];
+    for (var i = 1; i < vals.length; i++) {
+      out.push(alpha * vals[i] + (1.0 - alpha) * out[i - 1]);
+    }
+    return out;
+  }
+
   function _isDaySession(tsStr) {
     if (!tsStr || tsStr.length < 16) return true;
     var hhmm = tsStr.slice(11, 16);
     return hhmm >= '08:45' && hhmm <= '13:45';
   }
 
+  // 指標核心 1 比 1 對齊本機 dmii_overlay.py compute_dmii（2026-12-31 統一）
+  // DMII EMA(11,11)、OSC SIG EMA5、M3BS=MA3-BBI、ST(10,2.5,Wilder RMA)、
+  // FastKD(5,3) Fast%D=SMA3、布林帶寬 pct<=25 壓縮 / >=85 過熱。
   function computeIndicators(bars, splitBwSession) {
     var n = bars.length;
     if (!n) return [];
@@ -82,154 +95,144 @@
     var highs = bars.map(function (b) { return Number(b.high); });
     var lows = bars.map(function (b) { return Number(b.low); });
     var closes = bars.map(function (b) { return Number(b.close); });
-    var ma5 = _sma(closes, 5);
-    var ma20 = _sma(closes, 20);
 
-    // 1) DMII (Wilder 14) + ADX(14) + ADXR(14)
-    var p = 14;
-    var tr = new Array(n).fill(0), pdm = new Array(n).fill(0), mdm = new Array(n).fill(0);
+    // 1) DMII (N=11, MM=11)：TR/DMP/DMM 用 EMA11，ADX/ADXR 用 EMA11
+    var trRaw = new Array(n), dmpRaw = new Array(n), dmmRaw = new Array(n);
     for (var i = 0; i < n; i++) {
       if (i === 0) {
-        tr[i] = highs[i] - lows[i];
+        trRaw[i] = highs[i] - lows[i];
+        dmpRaw[i] = 0;
+        dmmRaw[i] = 0;
       } else {
-        tr[i] = Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1]));
-        var up = highs[i] - highs[i - 1];
-        var dn = lows[i - 1] - lows[i];
-        pdm[i] = (up > dn && up > 0) ? up : 0;
-        mdm[i] = (dn > up && dn > 0) ? dn : 0;
+        trRaw[i] = Math.max(highs[i] - lows[i],
+          Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1]));
+        var hd = highs[i] - highs[i - 1];
+        var ld = lows[i - 1] - lows[i];
+        dmpRaw[i] = (hd > 0 && hd > ld) ? hd : 0;
+        dmmRaw[i] = (ld > 0 && ld > hd) ? ld : 0;
       }
     }
-
-    var atr14 = new Array(n).fill(0), spdm = new Array(n).fill(0), smdm = new Array(n).fill(0);
-    var pdi = new Array(n).fill(0), mdi = new Array(n).fill(0), dx = new Array(n).fill(0);
-    var adx = new Array(n).fill(0), adxr = new Array(n).fill(0);
+    var tr1 = _ema(trRaw, 11), dmp = _ema(dmpRaw, 11), dmm = _ema(dmmRaw, 11);
+    var pdi = new Array(n), mdi = new Array(n), dx = new Array(n);
     for (var i = 0; i < n; i++) {
-      if (i === 0) {
-        atr14[i] = tr[i]; spdm[i] = pdm[i]; smdm[i] = mdm[i];
-      } else if (i < p) {
-        atr14[i] = atr14[i - 1] + tr[i]; spdm[i] = spdm[i - 1] + pdm[i]; smdm[i] = smdm[i - 1] + mdm[i];
-      } else if (i === p) {
-        atr14[i] = (atr14[i - 1] + tr[i]) / p; spdm[i] = (spdm[i - 1] + pdm[i]) / p; smdm[i] = (smdm[i - 1] + mdm[i]) / p;
+      if (tr1[i] > 0) {
+        pdi[i] = dmp[i] * 100.0 / tr1[i];
+        mdi[i] = dmm[i] * 100.0 / tr1[i];
       } else {
-        atr14[i] = (atr14[i - 1] * (p - 1) + tr[i]) / p;
-        spdm[i] = (spdm[i - 1] * (p - 1) + pdm[i]) / p;
-        smdm[i] = (smdm[i - 1] * (p - 1) + mdm[i]) / p;
+        pdi[i] = 0;
+        mdi[i] = 0;
       }
-      var denom = atr14[i] > 1e-9 ? atr14[i] : 1e-9;
-      pdi[i] = 100.0 * spdm[i] / denom;
-      mdi[i] = 100.0 * smdm[i] / denom;
-      var sdi = pdi[i] + mdi[i];
-      dx[i] = sdi > 1e-9 ? 100.0 * Math.abs(pdi[i] - mdi[i]) / sdi : 0;
-      if (i === 0) adx[i] = dx[i];
-      else if (i < p) adx[i] = (adx[i - 1] * i + dx[i]) / (i + 1);
-      else adx[i] = (adx[i - 1] * (p - 1) + dx[i]) / p;
-      adxr[i] = (adx[i] + adx[Math.max(0, i - p)]) * 0.5;
+      var denom = mdi[i] + pdi[i];
+      dx[i] = denom > 0 ? Math.abs(mdi[i] - pdi[i]) / denom * 100.0 : 0;
     }
+    var adx = _ema(dx, 11);
+    var adxr = _ema(adx, 11);
 
-    // 2) DMIIOSC & Signal (EMA 9)
+    // 2) DMII_OSC & Signal (EMA 5)
     var osc = pdi.map(function (v, idx) { return v - mdi[idx]; });
-    var oscSig = _ema(osc, 9);
+    var oscSig = _ema(osc, 5);
 
-    // 3) MAO(5,20) + M3BS
+    // 3) MAO(5,20) + M3BS = MA3 - BBI(3,6,12,24)，暖機不足為 0
+    var ma3 = _sma(closes, 3), ma5 = _sma(closes, 5), ma6 = _sma(closes, 6);
+    var ma12 = _sma(closes, 12), ma20 = _sma(closes, 20), ma24 = _sma(closes, 24);
     var mao = new Array(n).fill(0), m3bs = new Array(n).fill(0);
     for (var i = 0; i < n; i++) {
-      var m5 = ma5[i] !== null ? ma5[i] : closes[i];
-      var m20 = ma20[i] !== null ? ma20[i] : closes[i];
-      mao[i] = m5 - m20;
-      m3bs[i] = closes[i] - m20;
+      mao[i] = (ma5[i] !== null && ma20[i] !== null) ? ma5[i] - ma20[i] : 0;
+      if (ma3[i] !== null && ma6[i] !== null && ma12[i] !== null && ma24[i] !== null) {
+        m3bs[i] = ma3[i] - (ma3[i] + ma6[i] + ma12[i] + ma24[i]) / 4.0;
+      }
     }
 
-    // 4) SuperTrend(10, 2.5)
-    var stP = 10, stM = 2.5;
-    var atr10 = new Array(n).fill(0);
+    // 4) FastKD(5, 3)：Fast%K 5根 RSV，Fast%D = SMA(Fast%K,3)，暖機用 Fast%K
+    var fastK = new Array(n), fastD = new Array(n);
     for (var i = 0; i < n; i++) {
-      if (i === 0) atr10[i] = tr[i];
-      else if (i < stP) atr10[i] = (atr10[i - 1] * i + tr[i]) / (i + 1);
-      else atr10[i] = (atr10[i - 1] * (stP - 1) + tr[i]) / stP;
+      var w0 = Math.max(0, i - 4);
+      var hh = highs[w0], ll = lows[w0];
+      for (var j = w0 + 1; j <= i; j++) {
+        if (highs[j] > hh) hh = highs[j];
+        if (lows[j] < ll) ll = lows[j];
+      }
+      var span = hh - ll;
+      var fk = span > 0 ? (closes[i] - ll) / span * 100.0 : 0;
+      fastK[i] = Math.max(0, Math.min(100, fk));
     }
-    var upper = new Array(n).fill(0), lower = new Array(n).fill(0);
-    var stVal = new Array(n).fill(0), stBull = new Array(n).fill(true);
+    var fastDRaw = _sma(fastK, 3);
+    for (var i = 0; i < n; i++) fastD[i] = fastDRaw[i] !== null ? fastDRaw[i] : fastK[i];
+
+    // 5) SuperTrend(10, 2.5)，ATR 用 Wilder RMA10
+    var stAtr = _rma(trRaw, 10), stM = 2.5;
+    var upper = new Array(n), lower = new Array(n);
+    var stVal = new Array(n), stBull = new Array(n);
     for (var i = 0; i < n; i++) {
-      var hl2 = 0.5 * (highs[i] + lows[i]);
-      var bu = hl2 + stM * atr10[i], bl = hl2 - stM * atr10[i];
+      var midP = (highs[i] + lows[i]) * 0.5;
+      var bu = midP + stM * stAtr[i], bl = midP - stM * stAtr[i];
       if (i === 0) {
         upper[i] = bu; lower[i] = bl; stBull[i] = true; stVal[i] = bl;
       } else {
         upper[i] = (bu < upper[i - 1] || closes[i - 1] > upper[i - 1]) ? bu : upper[i - 1];
         lower[i] = (bl > lower[i - 1] || closes[i - 1] < lower[i - 1]) ? bl : lower[i - 1];
-        if (stBull[i - 1]) {
-          if (closes[i] < lower[i]) { stBull[i] = false; stVal[i] = upper[i]; }
-          else { stBull[i] = true; stVal[i] = lower[i]; }
-        } else {
-          if (closes[i] > upper[i]) { stBull[i] = true; stVal[i] = lower[i]; }
-          else { stBull[i] = false; stVal[i] = upper[i]; }
-        }
+        if (stBull[i - 1]) stBull[i] = closes[i] < lower[i] ? false : true;
+        else stBull[i] = closes[i] > upper[i] ? true : false;
+        stVal[i] = stBull[i] ? lower[i] : upper[i];
       }
     }
 
-    // 5) FastKD(5, 3) + 防呆
-    var fastK = new Array(n).fill(50), fastD = new Array(n).fill(50), fkdGuard = new Array(n).fill('');
-    for (var i = 0; i < n; i++) {
-      var w0 = Math.max(0, i - 4);
-      var hh = highs[w0], ll = lows[w0];
-      for (var j = w0 + 1; j <= i; j++) { if (highs[j] > hh) hh = highs[j]; if (lows[j] < ll) ll = lows[j]; }
-      fastK[i] = (hh - ll) > 1e-9 ? 100.0 * (closes[i] - ll) / (hh - ll) : 50.0;
-    }
-    for (var i = 0; i < n; i++) {
-      var w0 = Math.max(0, i - 2), s = 0;
-      for (var j = w0; j <= i; j++) s += fastK[j];
-      fastD[i] = s / (i - w0 + 1);
-    }
-    for (var i = 1; i < n; i++) {
-      if (fastK[i] > 80 && stBull[i] && osc[i] > 0) fkdGuard[i] = 'ob_trap';
-      else if (fastK[i] < 20 && !stBull[i] && osc[i] < 0) fkdGuard[i] = 'os_trap';
-      else if (fastK[i - 1] < 20 && fastK[i] >= 20 && stBull[i]) fkdGuard[i] = 'bull_ok';
-      else if (fastK[i - 1] > 80 && fastK[i] <= 80 && !stBull[i]) fkdGuard[i] = 'bear_ok';
-    }
-
-    // 6) Bollinger Bandwidth (20, 2.0, ddof=0) + 100根分位 + 突破
-    var bbUp = new Array(n).fill(null), bbLo = new Array(n).fill(null), bbBw = new Array(n).fill(null);
+    // 6) 布林帶寬 (20, 2.0, ddof=0)，近100根 pct<=25 壓縮 / >=85 過熱
+    var bbBw = new Array(n).fill(null);
     for (var i = 19; i < n; i++) {
       var sum = 0;
       for (var j = i - 19; j <= i; j++) sum += closes[j];
-      var mean = sum / 20.0, vsum = 0;
-      for (var j = i - 19; j <= i; j++) { var d = closes[j] - mean; vsum += d * d; }
-      var sd = Math.sqrt(vsum / 20.0);
-      bbUp[i] = mean + 2.0 * sd;
-      bbLo[i] = mean - 2.0 * sd;
-      bbBw[i] = Math.abs(mean) > 1e-9 ? (4.0 * sd / mean * 100.0) : null;
-    }
-
-    var bbState = new Array(n).fill(''), bbBwPct = new Array(n).fill(null);
-    var dayHist = [], nightHist = [], allHist = [];
-    for (var i = 0; i < n; i++) {
-      var bw = bbBw[i];
-      if (bw === null) continue;
-      var bucket = splitBwSession ? (_isDaySession(String(bars[i].time)) ? dayHist : nightHist) : allHist;
-      bucket.push(bw);
-      if (bucket.length > 100) bucket.shift();
-      if (bucket.length >= 20) {
-        var cnt = 0;
-        for (var j = 0; j < bucket.length; j++) if (bucket[j] <= bw) cnt++;
-        var rank = cnt / bucket.length * 100.0;
-        bbBwPct[i] = Math.round(rank * 10) / 10;
-        if (rank <= 20.0) bbState[i] = 'squeeze';
-        else if (rank >= 80.0) bbState[i] = 'hot';
+      var mean = sum / 20.0;
+      if (mean > 0) {
+        var vsum = 0;
+        for (var j = i - 19; j <= i; j++) { var d = closes[j] - mean; vsum += d * d; }
+        bbBw[i] = 4.0 * Math.sqrt(vsum / 20.0) / mean * 100.0;
       }
     }
 
-    var bbBreakout = new Array(n).fill('');
-    for (var i = 20; i < n; i++) {
-      if (bbUp[i] === null || bbLo[i] === null) continue;
-      var hadSq = false;
-      for (var j = Math.max(0, i - 10); j < i; j++) { if (bbState[j] === 'squeeze') { hadSq = true; break; } }
-      if (!hadSq) continue;
-      if (closes[i] > bbUp[i] && closes[i - 1] <= (bbUp[i - 1] != null ? bbUp[i - 1] : closes[i - 1])) bbBreakout[i] = 'long';
-      else if (closes[i] < bbLo[i] && closes[i - 1] >= (bbLo[i - 1] != null ? bbLo[i - 1] : closes[i - 1])) bbBreakout[i] = 'short';
-    }
-
     var out = new Array(n);
+    var dayHist = [], nightHist = [], allHist = [];
+    var lastSqIdx = -999, lastSqIsDay = null, lastBoSqIdx = -999;
     for (var i = 0; i < n; i++) {
+      // FastKD 防呆（對齊本機：金叉/死叉 + ST + 紅黑K + OSC 是否擴大）
+      var curOsc = osc[i], prevOsc = i > 0 ? osc[i - 1] : curOsc;
+      var curK = fastK[i], curD = fastD[i];
+      var prevK = i > 0 ? fastK[i - 1] : curK;
+      var prevD = i > 0 ? fastD[i - 1] : curD;
+      var oscGreenExpanding = curOsc < 0 && i > 0 && curOsc <= prevOsc;
+      var oscRedExpanding = curOsc > 0 && i > 0 && curOsc >= prevOsc;
+      var kdGoldLow = i > 0 && prevK <= prevD && curK > curD && Math.min(prevK, curK) < 40;
+      var kdDeadHigh = i > 0 && prevK >= prevD && curK < curD && Math.max(prevK, curK) > 60;
+      var fkdGuard = '';
+      if (kdGoldLow && stBull[i] && closes[i] > opens[i] && !oscGreenExpanding) fkdGuard = 'bull_ok';
+      else if (kdDeadHigh && !stBull[i] && closes[i] < opens[i] && !oscRedExpanding) fkdGuard = 'bear_ok';
+      else if ((curK < 20 || kdGoldLow) && oscGreenExpanding) fkdGuard = 'os_trap';
+      else if ((curK > 80 || kdDeadHigh) && oscRedExpanding) fkdGuard = 'ob_trap';
+
+      var isDay = _isDaySession(String(bars[i].time || ''));
+      var bwPct = null, bbState = '';
+      if (bbBw[i] !== null) {
+        var hist = splitBwSession ? (isDay ? dayHist : nightHist) : allHist;
+        hist.push(bbBw[i]);
+        var win = hist.slice(-100);
+        if (win.length >= 20) {
+          var cnt = 0;
+          for (var j = 0; j < win.length; j++) if (win[j] <= bbBw[i]) cnt++;
+          bwPct = cnt / win.length * 100.0;
+          if (bwPct <= 25.0) bbState = 'squeeze';
+          else if (bwPct >= 85.0) bbState = 'hot';
+        }
+      }
+      if (bbState === 'squeeze') { lastSqIdx = i; lastSqIsDay = isDay; }
+      var bbBreakout = '';
+      if (bbState === '' && lastSqIsDay === isDay &&
+          i - lastSqIdx > 0 && i - lastSqIdx <= 6 && lastBoSqIdx !== lastSqIdx) {
+        var stFlipBull = i > 0 && stBull[i] && !stBull[i - 1];
+        var stFlipBear = i > 0 && !stBull[i] && stBull[i - 1];
+        if (stFlipBull || fkdGuard === 'bull_ok') { bbBreakout = 'long'; lastBoSqIdx = lastSqIdx; }
+        else if (stFlipBear || fkdGuard === 'bear_ok') { bbBreakout = 'short'; lastBoSqIdx = lastSqIdx; }
+      }
+
       out[i] = {
         time: String(bars[i].time),
         open: _round2(opens[i]),
@@ -243,6 +246,7 @@
         mdi: _round2(mdi[i]),
         a1: _round2(adx[i]),
         a2: _round2(adxr[i]),
+        bull: pdi[i] >= mdi[i],
         osc: _round2(osc[i]),
         osc_sig: _round2(oscSig[i]),
         mao: _round2(mao[i]),
@@ -251,10 +255,11 @@
         st_bull: !!stBull[i],
         fast_k: _round2(fastK[i]),
         fast_d: _round2(fastD[i]),
-        fkd_guard: fkdGuard[i],
-        bb_state: bbState[i],
-        bb_bw_pct: bbBwPct[i],
-        bb_breakout: bbBreakout[i]
+        fkd_guard: fkdGuard,
+        bb_bw: bbBw[i] !== null ? _round2(bbBw[i]) : null,
+        bb_state: bbState,
+        bb_bw_pct: bwPct !== null ? Math.round(bwPct * 10) / 10 : null,
+        bb_breakout: bbBreakout
       };
     }
     return out;
