@@ -62,9 +62,27 @@ def _parse_cdate(raw: Any) -> dt.date | None:
     return None
 
 
+_TW_HOLIDAYS = {
+    dt.date(2026, 12, 25),
+    dt.date(2027, 1, 1),
+    dt.date(2027, 2, 2), dt.date(2027, 2, 3), dt.date(2027, 2, 4), dt.date(2027, 2, 5),
+    dt.date(2027, 2, 8), dt.date(2027, 2, 9), dt.date(2027, 2, 10),
+    dt.date(2027, 3, 1),
+    dt.date(2027, 4, 5), dt.date(2027, 4, 6), dt.date(2027, 4, 30),
+    dt.date(2027, 6, 9),
+    dt.date(2027, 9, 15), dt.date(2027, 9, 28),
+    dt.date(2027, 10, 11), dt.date(2027, 10, 25),
+    dt.date(2027, 12, 24), dt.date(2027, 12, 31),
+}
+
+
+def _is_tw_trading_day(d: dt.date) -> bool:
+    return d.weekday() < 5 and d not in _TW_HOLIDAYS
+
+
 def _prev_weekday(d: dt.date) -> dt.date:
     cur = d - dt.timedelta(days=1)
-    while cur.weekday() >= 5:
+    while not _is_tw_trading_day(cur):
         cur -= dt.timedelta(days=1)
     return cur
 
@@ -148,7 +166,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
     if mtype == "0":
         if quote_date is not None:
             day_bar_date = quote_date
-        elif today.weekday() >= 5 or hhmm_now < 845:
+        elif not _is_tw_trading_day(today) or hhmm_now < 845:
             day_bar_date = _prev_weekday(today)
         else:
             day_bar_date = today
@@ -165,23 +183,11 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
                 night_pm_date = quote_date
                 night_am_date = quote_date + dt.timedelta(days=1)
         else:
-            if hhmm_now >= 1500 and today.weekday() < 5:
+            if hhmm_now >= 1500 and _is_tw_trading_day(today):
                 night_pm_date = today
-                night_am_date = today + dt.timedelta(days=1)
             else:
-                wd = today.weekday()
-                if wd == 0:
-                    night_pm_date = today - dt.timedelta(days=3)
-                    night_am_date = today - dt.timedelta(days=2)
-                elif wd == 6:
-                    night_pm_date = today - dt.timedelta(days=2)
-                    night_am_date = today - dt.timedelta(days=1)
-                elif wd == 5:
-                    night_pm_date = today - dt.timedelta(days=1)
-                    night_am_date = today
-                else:
-                    night_pm_date = today - dt.timedelta(days=1)
-                    night_am_date = today
+                night_pm_date = _prev_weekday(today)
+            night_am_date = night_pm_date + dt.timedelta(days=1)
 
     out: list[list[Any]] = []
     for hh, mm, o_v, h_v, l_v, c_v, v_v in parsed:
@@ -238,8 +244,8 @@ def main() -> int:
         print("::warning::update_taifex_1m: no bars available", file=sys.stderr)
         return 1
 
-    # 僅保留最近 5 個日曆日、最多 3600 根 1 分 K（約 3 個完整交易日全盤）
-    cutoff = (now - dt.timedelta(days=5)).strftime("%Y-%m-%d %H:%M")
+    # 保留最近 14 個日曆日（涵蓋春節長假）、最多 3600 根 1 分 K
+    cutoff = (now - dt.timedelta(days=14)).strftime("%Y-%m-%d %H:%M")
     merged = [by_ts[k] for k in sorted(by_ts.keys()) if k >= cutoff][-3600:]
     sym_name = (night_name if in_night else day_name) or day_name or night_name or "TXF"
 

@@ -322,15 +322,35 @@
     return order.map(function (k) { return buckets[k]; });
   }
 
+  // 台灣期貨／台股平日休市日（證交所／期交所公告，2026 年底～2027 年底，每年需更新）
+  var TW_HOLIDAYS = {
+    '2026-12-25': 1,
+    '2027-01-01': 1,
+    '2027-02-02': 1, '2027-02-03': 1, '2027-02-04': 1, '2027-02-05': 1,
+    '2027-02-08': 1, '2027-02-09': 1, '2027-02-10': 1,
+    '2027-03-01': 1,
+    '2027-04-05': 1, '2027-04-06': 1, '2027-04-30': 1,
+    '2027-06-09': 1,
+    '2027-09-15': 1, '2027-09-28': 1,
+    '2027-10-11': 1, '2027-10-25': 1,
+    '2027-12-24': 1, '2027-12-31': 1
+  };
+
+  function _isTwTradingDate(dtObj) {
+    var wd = dtObj.getUTCDay();
+    if (wd === 0 || wd === 6) return false;
+    return !TW_HOLIDAYS[dtObj.toISOString().slice(0, 10)];
+  }
+
   // 日線聚合：日盤以日曆日為一根；全盤以交易日為一根
-  // （15:00 後的夜盤與隔日凌晨歸入下一個交易日，週五夜盤歸週一）
+  // （15:00 後的夜盤與休市日凌晨歸入下一個交易日，自動跳過週末與國定假日）
   function _tradingDate(ts, session) {
     var d = String(ts).slice(0, 10);
     if (session !== 'all') return d;
     var hh = parseInt(String(ts).slice(11, 13), 10);
     var dt = new Date(d + 'T00:00:00Z');
     if (hh >= 15) dt.setUTCDate(dt.getUTCDate() + 1);
-    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 1);
+    while (!_isTwTradingDate(dt)) dt.setUTCDate(dt.getUTCDate() + 1);
     return dt.toISOString().slice(0, 10);
   }
 
@@ -449,10 +469,10 @@
   function _loadFutLocalCache(tf, session) {
     if (typeof localStorage === 'undefined') return [];
     try {
-      var raw = localStorage.getItem('dmii_fut_v2_' + tf + '_' + session);
+      var raw = localStorage.getItem('dmii_fut_v3_' + tf + '_' + session);
       if (!raw) return [];
       var obj = JSON.parse(raw);
-      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 3 * 86400 * 1000) return [];
+      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
       return obj.bars;
     } catch (e) {
       return [];
@@ -464,7 +484,7 @@
     try {
       var prev = _loadFutLocalCache(tf, session);
       var merged = _mergeLayers(tf, [prev, bars]).slice(-240);
-      localStorage.setItem('dmii_fut_v2_' + tf + '_' + session, JSON.stringify({ ts: Date.now(), bars: merged }));
+      localStorage.setItem('dmii_fut_v3_' + tf + '_' + session, JSON.stringify({ ts: Date.now(), bars: merged }));
     } catch (e) {}
   }
 
@@ -560,8 +580,7 @@
       if (live.close > 0 && live.prev > 0) changePct = (live.close - live.prev) / live.prev * 100.0;
       if (live.close > 0 && barsRaw.length) {
         var today = _todayTwIso();
-        var twDay = new Date(today + 'T00:00:00Z').getUTCDay();
-        var isWeekend = (twDay === 0 || twDay === 6);
+        var isHolidayOrWeekend = !_isTwTradingDate(new Date(today + 'T00:00:00Z'));
         var nowHm = _nowTwStr().slice(0, 5);
         var hi = live.high || live.close, lo = live.low || live.close, op = live.open || live.close;
         var lastB = barsRaw[barsRaw.length - 1];
@@ -570,10 +589,10 @@
             lastB.close = live.close;
             lastB.high = Math.max(lastB.high, hi, live.close);
             lastB.low = Math.min(lastB.low, lo, live.close);
-          } else if (!isWeekend && nowHm >= '09:00') {
+          } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
             barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
           }
-        } else if (!isWeekend && lastB.time.indexOf(today) === 0) {
+        } else if (!isHolidayOrWeekend && lastB.time.indexOf(today) === 0) {
           lastB.close = live.close;
           lastB.high = Math.max(lastB.high, live.close);
           lastB.low = Math.min(lastB.low, live.close);
