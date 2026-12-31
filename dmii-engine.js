@@ -95,6 +95,10 @@
     var highs = bars.map(function (b) { return Number(b.high); });
     var lows = bars.map(function (b) { return Number(b.low); });
     var closes = bars.map(function (b) { return Number(b.close); });
+    var gmmaFastP = [3, 5, 8, 10, 12, 15];
+    var gmmaSlowP = [30, 35, 40, 45, 50, 60];
+    var gmmaFastSeries = gmmaFastP.map(function (p) { return _ema(closes, p); });
+    var gmmaSlowSeries = gmmaSlowP.map(function (p) { return _ema(closes, p); });
 
     // 1) DMII (N=11, MM=11)：TR/DMP/DMM 用 EMA11，ADX/ADXR 用 EMA11
     var trRaw = new Array(n), dmpRaw = new Array(n), dmmRaw = new Array(n);
@@ -259,7 +263,17 @@
         bb_bw: bbBw[i] !== null ? _round2(bbBw[i]) : null,
         bb_state: bbState,
         bb_bw_pct: bwPct !== null ? Math.round(bwPct * 10) / 10 : null,
-        bb_breakout: bbBreakout
+        bb_breakout: bbBreakout,
+        gmma_fast: gmmaFastSeries.map(function (s) { return _round2(s[i]); }),
+        gmma_slow: gmmaSlowSeries.map(function (s) { return _round2(s[i]); }),
+        gmma_state: (function () {
+          var fMin = Infinity, fMax = -Infinity, sMin = Infinity, sMax = -Infinity;
+          for (var g = 0; g < gmmaFastSeries.length; g++) { var v = gmmaFastSeries[g][i]; if (v < fMin) fMin = v; if (v > fMax) fMax = v; }
+          for (var g = 0; g < gmmaSlowSeries.length; g++) { var v = gmmaSlowSeries[g][i]; if (v < sMin) sMin = v; if (v > sMax) sMax = v; }
+          if (fMin > sMax) return 'bull';
+          if (fMax < sMin) return 'bear';
+          return 'tangle';
+        })()
       };
     }
     return out;
