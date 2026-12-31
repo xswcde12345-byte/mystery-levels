@@ -84,7 +84,7 @@
   .d-body { flex: 1; overflow-y: auto; }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20261231d"></script>
+  <script src="dmii-engine.js?v=20261231e"></script>
 </head>
 <body>
 <header>
@@ -298,6 +298,8 @@ function draw() {
       pMin = Math.min(pMin, d.low); pMax = Math.max(pMax, d.high);
       if (d.ma5 != null) { pMin = Math.min(pMin, d.ma5); pMax = Math.max(pMax, d.ma5); }
       if (d.ma20 != null) { pMin = Math.min(pMin, d.ma20); pMax = Math.max(pMax, d.ma20); }
+      if (d.gmma_fast) { for (const gv of d.gmma_fast) { pMin = Math.min(pMin, gv); pMax = Math.max(pMax, gv); } }
+      if (d.gmma_slow) { for (const gv of d.gmma_slow) { pMin = Math.min(pMin, gv); pMax = Math.max(pMax, gv); } }
     }
     const sp = Math.max(0.5, pMax - pMin); pMin -= sp*0.07; pMax += sp*0.07;
     const yK = v => it + ih * (1 - (v - pMin) / (pMax - pMin));
@@ -317,6 +319,19 @@ function draw() {
         rs = sn; r0 = i;
       }
     }
+    const drawGmmaGroup = (key, count, col) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 1;
+      for (let j = 0; j < count; j++) {
+        ctx.beginPath(); let ok = false;
+        for (let i = 0; i < n; i++) {
+          const arr = vis[i][key]; if (!arr || arr[j] == null) continue;
+          ok ? ctx.lineTo(xOf(i), yK(arr[j])) : ctx.moveTo(xOf(i), yK(arr[j])); ok = true;
+        }
+        ctx.stroke();
+      }
+    };
+    drawGmmaGroup('gmma_slow', 6, '#ef5350');
+    drawGmmaGroup('gmma_fast', 6, '#26a69a');
     const kw = Math.max(1.4, Math.min(7, step * 0.65));
     for (let i = 0; i < n; i++) {
       const d = vis[i], x = xOf(i), col = d.close >= d.open ? '#ff4d4f' : '#00c853';
@@ -347,7 +362,9 @@ function draw() {
       }
     }
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`K線 O:${cur.open} H:${cur.high} L:${cur.low} C:${cur.close} MA5:${cur.ma5??'-'} MA20:${cur.ma20??'-'}`, padL+2, top+1);
+    const gMap = { bull: '顧比:多', bear: '顧比:空', tangle: '顧比:纏' };
+    const gTxt = cur.gmma_state && gMap[cur.gmma_state] ? ` ${gMap[cur.gmma_state]}` : '';
+    ctx.fillText(`K線 O:${cur.open} H:${cur.high} L:${cur.low} C:${cur.close} MA5:${cur.ma5??'-'} MA20:${cur.ma20??'-'}${gTxt}`, padL+2, top+1);
     const last = vis[n-1];
     rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(1), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
   }
