@@ -80,6 +80,8 @@
     <button class="btn on" id="tog_mao" onclick="togglePane('mao')">MAO</button>
     <button class="btn on" id="tog_fkd" onclick="togglePane('fkd')">FKD</button>
     <button class="btn on" id="tog_sqz" onclick="togglePane('sqz')">SQZ</button>
+    <button class="btn on" id="tog_gmma" onclick="togglePane('gmma')">GMMA</button>
+    <button class="btn on" id="tog_sig" onclick="togglePane('sig')">訊號</button>
     <div class="zoom-tools">
       <button onclick="zoom(-16)">+</button>
       <button onclick="zoom(16)">−</button>
@@ -103,7 +105,7 @@ function _defaultSession() {
 }
 const S = {
   tf: '3m', session: _defaultSession(), bars: [], meta: {},
-  show: { k: true, osc: true, mao: true, fkd: true, sqz: true },
+  show: { k: true, osc: true, mao: true, fkd: true, sqz: true, gmma: true, sig: true },
   visCount: 85, panOffset: 0, hoverIdx: -1,
   dragging: false, dragX: 0, dragOff: 0,
 };
@@ -191,6 +193,81 @@ function togglePane(k) {
 function zoom(d) { S.visCount = Math.max(35, Math.min(180, S.visCount + d)); draw(); }
 function resetPan() { S.panOffset = 0; S.hoverIdx = -1; draw(); }
 
+const GMMA_FAST_PERIODS = [3, 5, 8, 10, 12, 15];
+const GMMA_SLOW_PERIODS = [30, 35, 40, 45, 50, 60];
+
+function computeGmmaSignals(bars, tf) {
+  const len = bars.length;
+  if (!len) return;
+  const closes = bars.map(b => Number(b.close));
+  const emaSeries = (period) => {
+    const alpha = 2.0 / (period + 1.0);
+    const out = new Array(len);
+    out[0] = closes[0];
+    for (let i = 1; i < len; i++) out[i] = closes[i] * alpha + out[i - 1] * (1.0 - alpha);
+    return out;
+  };
+  const fastLines = GMMA_FAST_PERIODS.map(emaSeries);
+  const slowLines = GMMA_SLOW_PERIODS.map(emaSeries);
+  const allowTouch = (tf === '15m' || tf === '60m' || tf === '1d');
+
+  for (let i = 0; i < len; i++) {
+    bars[i].gmma_f = fastLines.map(l => l[i]);
+    bars[i].gmma_s = slowLines.map(l => l[i]);
+    bars[i].gmma_sig = '';
+    bars[i].gmma_label = '';
+  }
+
+  let pos = 0;
+  for (let i = 61; i < len; i++) {
+    const d = bars[i], prev = bars[i - 1];
+    const gf = d.gmma_f, gs = d.gmma_s, pgf = prev.gmma_f, pgs = prev.gmma_s;
+    const fMax = Math.max(...gf), fMin = Math.min(...gf);
+    const fMid = gf.reduce((a, b) => a + b, 0) / 6.0;
+    const sMax = Math.max(...gs), sMin = Math.min(...gs);
+    const sMid = gs.reduce((a, b) => a + b, 0) / 6.0;
+    const pfMax = Math.max(...pgf), pfMin = Math.min(...pgf);
+    const psMax = Math.max(...pgs), psMin = Math.min(...pgs);
+    const psMid = pgs.reduce((a, b) => a + b, 0) / 6.0;
+    const sSlope = sMid - psMid;
+
+    const pdi = Number(d.pdi || 0), mdi = Number(d.mdi || 0);
+    const adx = Number(d.a1 || 0), osc = Number(d.osc || 0);
+    const ma20 = d.ma20;
+    const ppdi = Number(prev.pdi || 0), pmdi = Number(prev.mdi || 0);
+
+    const sqzOn = Boolean(d.sqz_on), psqzOn = Boolean(prev.sqz_on);
+    const sqzV = d.sqz_val, psqzV = prev.sqz_val;
+    const sqzPos = (sqzV != null) && (Number(sqzV) > 0);
+    const sqzNeg = (sqzV != null) && (Number(sqzV) < 0);
+    const sqzTurnPos = sqzPos && (psqzV != null) && (Number(psqzV) <= 0);
+    const sqzTurnNeg = sqzNeg && (psqzV != null) && (Number(psqzV) >= 0);
+    const sqzRel = psqzOn && !sqzOn;
+
+    const baseLong = (pdi > mdi) && (adx >= 22.0) && sqzPos && ((ppdi <= pmdi) || sqzRel || sqzTurnPos);
+    const baseShort = (pdi < mdi) && (adx >= 22.0) && sqzNeg && ((ppdi >= pmdi) || sqzRel || sqzTurnNeg);
+    const trendLong = (fMid > sMid) && (sSlope > 0) && (fMax > sMax);
+    const trendShort = (fMid < sMid) && (sSlope < 0) && (fMin < sMin);
+    const touchLong = allowTouch && (pfMax < psMin) && (fMax >= sMin) && (pdi > mdi) && sqzPos;
+    const touchShort = allowTouch && (pfMin > psMax) && (fMin <= sMax) && (pdi < mdi) && sqzNeg;
+
+    if (pos === 0) {
+      if (touchLong) { d.gmma_sig = 'long'; d.gmma_label = '首碰多'; pos = 1; }
+      else if (touchShort) { d.gmma_sig = 'short'; d.gmma_label = '首碰空'; pos = -1; }
+      else if (baseLong && trendLong) { d.gmma_sig = 'long'; d.gmma_label = '順勢多'; pos = 1; }
+      else if (baseShort && trendShort) { d.gmma_sig = 'short'; d.gmma_label = '順勢空'; pos = -1; }
+    } else if (pos === 1) {
+      if (ma20 != null && Number(d.close) < Number(ma20) && osc < 0) {
+        d.gmma_sig = 'exit_long'; d.gmma_label = '平多'; pos = 0;
+      }
+    } else if (pos === -1) {
+      if (ma20 != null && Number(d.close) > Number(ma20) && osc > 0) {
+        d.gmma_sig = 'exit_short'; d.gmma_label = '平空'; pos = 0;
+      }
+    }
+  }
+}
+
 let _loadSeq = 0;
 async function loadData(spin=false) {
   const seq = ++_loadSeq, tf = S.tf, session = S.session;
@@ -200,6 +277,7 @@ async function loadData(spin=false) {
     if (seq !== _loadSeq || tf !== S.tf || session !== S.session) return; // 已切換週期，丟棄舊結果
     S.meta = j; S.bars = j.bars || [];
     computeSqz(S.bars);
+    computeGmmaSignals(S.bars, tf);
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
   } catch (e) {
@@ -290,10 +368,16 @@ function draw() {
     let pMin = Infinity, pMax = -Infinity;
     for (const d of vis) {
       pMin = Math.min(pMin, d.low); pMax = Math.max(pMax, d.high);
-      if (d.ma5 != null) { pMin = Math.min(pMin, d.ma5); pMax = Math.max(pMax, d.ma5); }
-      if (d.ma20 != null) { pMin = Math.min(pMin, d.ma20); pMax = Math.max(pMax, d.ma20); }
+      if (S.show.gmma) {
+        if (d.gmma_f) { for (const v of d.gmma_f) { pMin = Math.min(pMin, v); pMax = Math.max(pMax, v); } }
+        if (d.gmma_s) { for (const v of d.gmma_s) { pMin = Math.min(pMin, v); pMax = Math.max(pMax, v); } }
+      } else {
+        if (d.ma5 != null) { pMin = Math.min(pMin, d.ma5); pMax = Math.max(pMax, d.ma5); }
+        if (d.ma20 != null) { pMin = Math.min(pMin, d.ma20); pMax = Math.max(pMax, d.ma20); }
+      }
     }
-    const sp = Math.max(10, pMax - pMin); pMin -= sp*0.07; pMax += sp*0.07;
+    const padR_k = S.show.sig ? 0.10 : 0.07;
+    const sp = Math.max(10, pMax - pMin); pMin -= sp*padR_k; pMax += sp*padR_k;
     const yK = v => it + ih * (1 - (v - pMin) / (pMax - pMin));
 
     // BW zones
@@ -321,6 +405,25 @@ function draw() {
     ctx.strokeStyle = '#343b48'; ctx.setLineDash([3,4]); ctx.beginPath();
     ctx.moveTo(padL, it + ih/2); ctx.lineTo(W - padR, it + ih/2); ctx.stroke(); ctx.setLineDash([]);
 
+    // 顧比 12 條均線雲帶（繪於 K 棒底層）
+    if (S.show.gmma) {
+      const drawRibbon = (key, count, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 1.0;
+        for (let gi = 0; gi < count; gi++) {
+          ctx.beginPath(); let ok = false;
+          for (let i = 0; i < n; i++) {
+            const arr = vis[i][key];
+            if (!arr || arr[gi] == null) continue;
+            const px = xOf(i), py = yK(arr[gi]);
+            ok ? ctx.lineTo(px, py) : ctx.moveTo(px, py); ok = true;
+          }
+          ctx.stroke();
+        }
+      };
+      drawRibbon('gmma_s', 6, 'rgba(239, 83, 80, 0.52)');
+      drawRibbon('gmma_f', 6, 'rgba(38, 166, 154, 0.52)');
+    }
+
     const kw = Math.max(1.4, Math.min(7, step * 0.65));
     for (let i = 0; i < n; i++) {
       const d = vis[i], x = xOf(i), col = d.close >= d.open ? '#ff4d4f' : '#00c853';
@@ -329,13 +432,46 @@ function draw() {
       const yo = yK(d.open), yc = yK(d.close);
       ctx.fillStyle = col; ctx.fillRect(x - kw/2, Math.min(yo, yc), kw, Math.max(1.4, Math.abs(yc - yo)));
     }
-    const ln = (k, col, w) => {
-      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
-      let ok = false;
-      for (let i = 0; i < n; i++) { if (vis[i][k] == null) continue; ok ? ctx.lineTo(xOf(i), yK(vis[i][k])) : ctx.moveTo(xOf(i), yK(vis[i][k])); ok = true; }
-      ctx.stroke();
-    };
-    ln('ma5', '#ffd54f', 1.2); ln('ma20', '#90caf9', 1.2);
+    if (!S.show.gmma) {
+      const ln = (k, col, w) => {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        let ok = false;
+        for (let i = 0; i < n; i++) { if (vis[i][k] == null) continue; ok ? ctx.lineTo(xOf(i), yK(vis[i][k])) : ctx.moveTo(xOf(i), yK(vis[i][k])); ok = true; }
+        ctx.stroke();
+      };
+      ln('ma5', '#ffd54f', 1.2); ln('ma20', '#90caf9', 1.2);
+    }
+
+    // 顧比多空進出點位（首碰多/順勢多/首碰空/順勢空/平多/平空）
+    if (S.show.sig) {
+      const sw = Math.max(4.0, Math.min(6.0, step * 0.45)), sh = Math.max(6.5, Math.min(9.0, sw * 1.5));
+      const xr = Math.max(2.8, Math.min(4.2, step * 0.32));
+      for (let i = 0; i < n; i++) {
+        const gsig = vis[i].gmma_sig; if (!gsig) continue;
+        const glbl = vis[i].gmma_label || '', x = xOf(i);
+        if (gsig === 'long') {
+          const ty = Math.min(it + ih - sh - 12, Math.max(it + 2, yK(vis[i].low) + 4));
+          ctx.beginPath(); ctx.moveTo(x, ty); ctx.lineTo(x - sw, ty + sh); ctx.lineTo(x + sw, ty + sh); ctx.closePath();
+          ctx.fillStyle = '#ff4d4f'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+          if (glbl) { ctx.fillStyle = '#ff8a80'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(glbl, x, ty + sh + 2); }
+        } else if (gsig === 'short') {
+          const ty = Math.max(it + sh + 12, Math.min(it + ih - 2, yK(vis[i].high) - 4));
+          ctx.beginPath(); ctx.moveTo(x, ty); ctx.lineTo(x - sw, ty - sh); ctx.lineTo(x + sw, ty - sh); ctx.closePath();
+          ctx.fillStyle = '#00e676'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+          if (glbl) { ctx.fillStyle = '#69f0ae'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(glbl, x, ty - sh - 2); }
+        } else if (gsig === 'exit_long') {
+          const cy = Math.max(it + xr + 2, Math.min(it + ih - xr - 2, yK(vis[i].high) - 7));
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6; ctx.beginPath();
+          ctx.moveTo(x - xr, cy - xr); ctx.lineTo(x + xr, cy + xr); ctx.moveTo(x - xr, cy + xr); ctx.lineTo(x + xr, cy - xr); ctx.stroke();
+          if (step >= 5 && glbl) { ctx.fillStyle = '#c084fc'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(glbl, x, cy - xr - 1); }
+        } else if (gsig === 'exit_short') {
+          const cy = Math.min(it + ih - xr - 2, Math.max(it + xr + 2, yK(vis[i].low) + 7));
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.beginPath();
+          ctx.moveTo(x - xr, cy - xr); ctx.lineTo(x + xr, cy + xr); ctx.moveTo(x - xr, cy + xr); ctx.lineTo(x + xr, cy - xr); ctx.stroke();
+          if (step >= 5 && glbl) { ctx.fillStyle = '#38bdf8'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(glbl, x, cy + xr + 1); }
+        }
+      }
+    }
 
     // Breakout arrows ▲ / ▼
     const aw = Math.max(4, Math.min(6, step*0.45)), ah = aw * 1.5;
