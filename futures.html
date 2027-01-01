@@ -56,7 +56,7 @@
   }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20270101c"></script>
+  <script src="dmii-engine.js?v=20270101d"></script>
 </head>
 <body>
 <header>
@@ -175,19 +175,29 @@ function computeSqz(bars) {
   }
 }
 
+function syncKDepBtns() {
+  const onK = S.show.k;
+  ['gmma', 'sig'].forEach(id => {
+    const el = document.getElementById('tog_' + id);
+    if (!el) return;
+    el.style.opacity = onK ? '1' : '0.38';
+    el.title = onK ? '' : '需開啟K線主圖';
+  });
+}
 function setTf(t) {
-  S.tf = t; S.panOffset = 0;
+  S.tf = t; S.panOffset = 0; S.hoverIdx = -1;
   ['3m','5m','15m','60m','1d'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===t));
   loadData(true);
 }
 function setSess(ss) {
-  S.session = ss; S.panOffset = 0;
+  S.session = ss; S.panOffset = 0; S.hoverIdx = -1;
   ['day','all'].forEach(k => document.getElementById('sess_'+k).classList.toggle('on', k===ss));
   loadData(true);
 }
 function togglePane(k) {
   S.show[k] = !S.show[k];
   document.getElementById('tog_'+k).classList.toggle('on', S.show[k]);
+  syncKDepBtns();
   draw();
 }
 function zoom(d) { S.visCount = Math.max(35, Math.min(180, S.visCount + d)); draw(); }
@@ -289,6 +299,7 @@ async function loadData(spin=false) {
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
   } catch (e) {
+    if (seq !== _loadSeq) return;
     document.getElementById('srcLabel').textContent = '重試中';
   }
 }
@@ -455,47 +466,54 @@ function draw() {
       ln('ma5', '#ffd54f', 1.2); ln('ma20', '#90caf9', 1.2);
     }
 
-    // 顧比多空進出點位（首碰多/順勢多/首碰空/順勢空/平多/平空；含邊界 clamp 與防疊字）
-    if (S.show.sig) {
-      const sw = Math.max(4.0, Math.min(6.0, step * 0.45)), sh = Math.max(6.5, Math.min(9.0, sw * 1.5));
+    // 顧比多空進出點位（首碰多/順勢多/首碰空/順勢空/平多/平空；含安全邊界 clamp 與防疊字）
+    const clampY = (v, lo, hi) => lo > hi ? (lo + hi) * 0.5 : Math.max(lo, Math.min(hi, v));
+    const plotRight = W - padR;
+    if (S.show.sig && ih >= 22) {
+      const sw = Math.max(3.8, Math.min(6.0, step * 0.45)), sh = Math.max(6.0, Math.min(9.0, sw * 1.5));
       const xr = Math.max(2.8, Math.min(4.2, step * 0.32));
+      const showSigTxt = ih >= 40;
       let lastTopLblX = -999, lastBotLblX = -999;
       const minLblGap = 28;
-      const plotRight = W - padR;
       for (let i = 0; i < n; i++) {
         const gsig = vis[i].gmma_sig; if (!gsig) continue;
         const glbl = vis[i].gmma_label || '', x = xOf(i);
+        const sx = Math.max(padL + sw, Math.min(plotRight - sw, x));
         const halfLbl = glbl.length >= 3 ? 16 : 12;
         const tx = Math.max(padL + halfLbl, Math.min(plotRight - halfLbl, x));
         if (gsig === 'long') {
-          const ty = Math.min(it + ih - sh - 13, Math.max(it + 2, yK(vis[i].low) + 4));
-          ctx.beginPath(); ctx.moveTo(x, ty); ctx.lineTo(x - sw, ty + sh); ctx.lineTo(x + sw, ty + sh); ctx.closePath();
+          const padB = showSigTxt ? (sh + 13) : (sh + 2);
+          const ty = clampY(yK(vis[i].low) + 4, it + 2, it + ih - padB);
+          ctx.beginPath(); ctx.moveTo(sx, ty); ctx.lineTo(sx - sw, ty + sh); ctx.lineTo(sx + sw, ty + sh); ctx.closePath();
           ctx.fillStyle = '#ff4d4f'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-          if (glbl && (tx - lastBotLblX) >= minLblGap) {
+          if (showSigTxt && glbl && (tx - lastBotLblX) >= minLblGap) {
             ctx.fillStyle = '#ff8a80'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
             ctx.fillText(glbl, tx, ty + sh + 2); lastBotLblX = tx;
           }
         } else if (gsig === 'short') {
-          const ty = Math.max(it + sh + 14, Math.min(it + ih - 2, yK(vis[i].high) - 4));
-          ctx.beginPath(); ctx.moveTo(x, ty); ctx.lineTo(x - sw, ty - sh); ctx.lineTo(x + sw, ty - sh); ctx.closePath();
+          const padT = showSigTxt ? (sh + 14) : (sh + 2);
+          const ty = clampY(yK(vis[i].high) - 4, it + padT, it + ih - 2);
+          ctx.beginPath(); ctx.moveTo(sx, ty); ctx.lineTo(sx - sw, ty - sh); ctx.lineTo(sx + sw, ty - sh); ctx.closePath();
           ctx.fillStyle = '#00e676'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-          if (glbl && (tx - lastTopLblX) >= minLblGap) {
+          if (showSigTxt && glbl && (tx - lastTopLblX) >= minLblGap) {
             ctx.fillStyle = '#69f0ae'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
             ctx.fillText(glbl, tx, ty - sh - 2); lastTopLblX = tx;
           }
         } else if (gsig === 'exit_long') {
-          const cy = Math.max(it + xr + 13, Math.min(it + ih - xr - 2, yK(vis[i].high) - 7));
+          const padT = showSigTxt ? (xr + 13) : (xr + 2);
+          const cy = clampY(yK(vis[i].high) - 7, it + padT, it + ih - xr - 2);
           ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6; ctx.beginPath();
-          ctx.moveTo(x - xr, cy - xr); ctx.lineTo(x + xr, cy + xr); ctx.moveTo(x - xr, cy + xr); ctx.lineTo(x + xr, cy - xr); ctx.stroke();
-          if (step >= 5 && glbl && (tx - lastTopLblX) >= minLblGap) {
+          ctx.moveTo(sx - xr, cy - xr); ctx.lineTo(sx + xr, cy + xr); ctx.moveTo(sx - xr, cy + xr); ctx.lineTo(sx + xr, cy - xr); ctx.stroke();
+          if (showSigTxt && glbl && (tx - lastTopLblX) >= minLblGap) {
             ctx.fillStyle = '#c084fc'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
             ctx.fillText(glbl, tx, cy - xr - 1); lastTopLblX = tx;
           }
         } else if (gsig === 'exit_short') {
-          const cy = Math.min(it + ih - xr - 13, Math.max(it + xr + 2, yK(vis[i].low) + 7));
+          const padB = showSigTxt ? (xr + 13) : (xr + 2);
+          const cy = clampY(yK(vis[i].low) + 7, it + xr + 2, it + ih - padB);
           ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.beginPath();
-          ctx.moveTo(x - xr, cy - xr); ctx.lineTo(x + xr, cy + xr); ctx.moveTo(x - xr, cy + xr); ctx.lineTo(x + xr, cy - xr); ctx.stroke();
-          if (step >= 5 && glbl && (tx - lastBotLblX) >= minLblGap) {
+          ctx.moveTo(sx - xr, cy - xr); ctx.lineTo(sx + xr, cy + xr); ctx.moveTo(sx - xr, cy + xr); ctx.lineTo(sx + xr, cy - xr); ctx.stroke();
+          if (showSigTxt && glbl && (tx - lastBotLblX) >= minLblGap) {
             ctx.fillStyle = '#38bdf8'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
             ctx.fillText(glbl, tx, cy + xr + 1); lastBotLblX = tx;
           }
@@ -503,29 +521,35 @@ function draw() {
       }
     }
 
-    // Breakout arrows ▲ / ▼（若同根有同向 GMMA 訊號則自動垂直錯開防重疊）
+    // Breakout arrows ▲ / ▼（同側有進場或平倉 GMMA 標記時皆垂直錯開防重疊）
     const aw = Math.max(4, Math.min(6, step*0.45)), ah = aw * 1.5;
-    for (let i = 0; i < n; i++) {
-      const bo = vis[i].bb_breakout; if (!bo) continue;
-      const x = xOf(i);
-      const sameGmma = S.show.sig && vis[i].gmma_sig === bo;
-      const extraOff = sameGmma ? (ah + 14) : 0;
-      ctx.beginPath();
-      if (bo === 'long') {
-        const ty = Math.min(it + ih - ah - 2, Math.max(it + 2, yK(vis[i].low) + 3 + extraOff));
-        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty + ah); ctx.lineTo(x + aw, ty + ah); ctx.closePath();
-        ctx.fillStyle = '#38bdf8'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-      } else {
-        const ty = Math.max(it + ah + 2, Math.min(it + ih - 2, yK(vis[i].high) - 3 - extraOff));
-        ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty - ah); ctx.lineTo(x + aw, ty - ah); ctx.closePath();
-        ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+    if (ih >= 22) {
+      for (let i = 0; i < n; i++) {
+        const bo = vis[i].bb_breakout; if (!bo) continue;
+        const x = Math.max(padL + aw, Math.min(plotRight - aw, xOf(i)));
+        const gs = vis[i].gmma_sig || '';
+        const sameSideGmma = S.show.sig && ((bo === 'long' && (gs === 'long' || gs === 'exit_short')) || (bo === 'short' && (gs === 'short' || gs === 'exit_long')));
+        const extraOff = sameSideGmma ? (ah + 14) : 0;
+        ctx.beginPath();
+        if (bo === 'long') {
+          const ty = clampY(yK(vis[i].low) + 3 + extraOff, it + 2, it + ih - ah - 2);
+          ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty + ah); ctx.lineTo(x + aw, ty + ah); ctx.closePath();
+          ctx.fillStyle = '#38bdf8'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+        } else {
+          const ty = clampY(yK(vis[i].high) - 3 - extraOff, it + ah + 2, it + ih - 2);
+          ctx.moveTo(x, ty); ctx.lineTo(x - aw, ty - ah); ctx.lineTo(x + aw, ty - ah); ctx.closePath();
+          ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+        }
       }
     }
-    const gSigTxt = (S.show.sig && cur.gmma_label)
-      ? ` | ${cur.gmma_sig==='long'?'▲':(cur.gmma_sig==='short'?'▼':'×')}${cur.gmma_label}`
+    const gSigHead = (S.show.sig && cur.gmma_label)
+      ? ` ${cur.gmma_sig==='long'?'▲':(cur.gmma_sig==='short'?'▼':'×')}${cur.gmma_label}`
       : '';
+    const kHdr = W < 460
+      ? `K線${gSigHead} C:${cur.close.toFixed(0)} H:${cur.high.toFixed(0)} L:${cur.low.toFixed(0)} M20:${cur.ma20!=null?cur.ma20.toFixed(0):'-'}`
+      : `K線${gSigHead} O:${cur.open.toFixed(0)} H:${cur.high.toFixed(0)} L:${cur.low.toFixed(0)} C:${cur.close.toFixed(0)} MA5:${cur.ma5!=null?cur.ma5.toFixed(0):'-'} MA20:${cur.ma20!=null?cur.ma20.toFixed(0):'-'}`;
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`K線 O:${cur.open.toFixed(0)} H:${cur.high.toFixed(0)} L:${cur.low.toFixed(0)} C:${cur.close.toFixed(0)} MA5:${cur.ma5!=null?cur.ma5.toFixed(0):'-'} MA20:${cur.ma20!=null?cur.ma20.toFixed(0):'-'}${gSigTxt}`, padL+2, top+1);
+    ctx.fillText(kHdr, padL+2, top+1, Math.max(80, plotRight - padL - 6));
     const last = vis[n-1];
     rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(0), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
   }

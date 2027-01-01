@@ -477,7 +477,7 @@
         });
       }
       if (tf === '1d') rows = _aggregateDaily(rows, session);
-      return _cset(ckey, rows.slice(-500), 300);
+      return _cset(ckey, rows.slice(-700), 300);
     } catch (e) {
       return [];
     }
@@ -634,7 +634,7 @@
     if (liveRes.length) _saveFutLocalCache(tf, session, liveRes);
 
     // 三層無縫合併：GitHub 歷史 → localStorage 跨盤快取 → 雙盤即時合併
-    var merged = _mergeLayers(tf, [hist, localCache, liveRes]).slice(-360);
+    var merged = _mergeLayers(tf, [hist, localCache, liveRes]).slice(-600);
     var bars = computeIndicators(merged, tf !== '1d' && session === 'all');
     var src = gasArr.length ? ('TAIFEX(' + symName + ')') : (bridgeArr.length ? ('TAIFEX快照(' + symName + ')') : (hist.length ? 'GitHub歷史' : '連線中'));
     return { tf: tf, session: session, source: src, updated_at: _nowTwStr(), bars: bars };
