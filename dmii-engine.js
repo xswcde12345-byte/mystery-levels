@@ -537,15 +537,32 @@
   function _loadFutLocalCache(tf, session) {
     if (typeof localStorage === 'undefined') return [];
     try {
-      var raw = localStorage.getItem('dmii_fut_v3_' + tf + '_' + session);
+      var v4Key = 'dmii_fut_v4_' + tf + '_' + session;
+      var raw = localStorage.getItem(v4Key);
+      var migrated = false;
+      if (!raw) {
+        // 自動遷移舊版 dmii_fut_v3_ 快取並清理舊鍵，避免無 last_ts 舊快取殘留
+        var legacyKey = 'dmii_fut_v3_' + tf + '_' + session;
+        raw = localStorage.getItem(legacyKey);
+        if (raw) {
+          migrated = true;
+          try { localStorage.removeItem(legacyKey); } catch (e0) {}
+        }
+      }
       if (!raw) return [];
       var obj = JSON.parse(raw);
-      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
+      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) {
+        try { localStorage.removeItem(v4Key); } catch (e1) {}
+        return [];
+      }
       // 不拿存檔時間偽造 bar 的 last_ts，僅逐根驗證 OHLC 合法性
       var out = [];
       for (var i = 0; i < obj.bars.length; i++) {
         var sb = _sanitizeRawBar(obj.bars[i]);
         if (sb) out.push(sb);
+      }
+      if (migrated && out.length) {
+        try { localStorage.setItem(v4Key, JSON.stringify({ v: 4, ts: Number(obj.ts || Date.now()), bars: out.slice(-240) })); } catch (e2) {}
       }
       return out;
     } catch (e) {
@@ -558,7 +575,7 @@
     try {
       var prev = _loadFutLocalCache(tf, session);
       var merged = _mergeLayers(tf, [prev, bars]).slice(-240);
-      localStorage.setItem('dmii_fut_v3_' + tf + '_' + session, JSON.stringify({ ts: Date.now(), bars: merged }));
+      localStorage.setItem('dmii_fut_v4_' + tf + '_' + session, JSON.stringify({ v: 4, ts: Date.now(), bars: merged }));
     } catch (e) {}
   }
 
@@ -643,14 +660,33 @@
   function _loadStockLocalCache(sym, tf) {
     if (typeof localStorage === 'undefined') return [];
     try {
-      var raw = localStorage.getItem('dmii_stk_v1_' + sym + '_' + tf);
+      var v2Key = 'dmii_stk_v2_' + sym + '_' + tf;
+      var raw = localStorage.getItem(v2Key);
+      var migrated = false;
+      if (!raw) {
+        // 自動遷移舊版 dmii_stk_v1_ 快取並正規化 15m/1w 殘留尾棒後移除舊鍵
+        var legacyKey = 'dmii_stk_v1_' + sym + '_' + tf;
+        raw = localStorage.getItem(legacyKey);
+        if (raw) {
+          migrated = true;
+          try { localStorage.removeItem(legacyKey); } catch (e0) {}
+        }
+      }
       if (!raw) return [];
       var obj = JSON.parse(raw);
-      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
+      if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) {
+        try { localStorage.removeItem(v2Key); } catch (e1) {}
+        return [];
+      }
       var out = [];
       for (var i = 0; i < obj.bars.length; i++) {
         var sb = _sanitizeRawBar(obj.bars[i]);
         if (sb) out.push(sb);
+      }
+      if (migrated && out.length) {
+        if (tf === '15m') out = _normalizeStock15m(out);
+        else if (tf === '1w') out = _normalizeStockWeekly(out);
+        try { localStorage.setItem(v2Key, JSON.stringify({ v: 2, ts: Number(obj.ts || Date.now()), bars: out.slice(-360) })); } catch (e2) {}
       }
       return out;
     } catch (e) { return []; }
@@ -661,7 +697,7 @@
     try {
       var prev = _loadStockLocalCache(sym, tf);
       var merged = _mergeLayers(tf === '1d' || tf === '1w' ? '1d' : tf, [prev, bars]).slice(-360);
-      localStorage.setItem('dmii_stk_v1_' + sym + '_' + tf, JSON.stringify({ ts: Date.now(), bars: merged }));
+      localStorage.setItem('dmii_stk_v2_' + sym + '_' + tf, JSON.stringify({ v: 2, ts: Date.now(), bars: merged }));
     } catch (e) {}
   }
 

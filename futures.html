@@ -56,7 +56,7 @@
   }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20270101e"></script>
+  <script src="dmii-engine.js?v=20270101f"></script>
 </head>
 <body>
 <header>
@@ -180,7 +180,9 @@ function syncKDepBtns() {
   ['gmma', 'sig'].forEach(id => {
     const el = document.getElementById('tog_' + id);
     if (!el) return;
+    el.disabled = !onK;
     el.style.opacity = onK ? '1' : '0.38';
+    el.style.cursor = onK ? 'pointer' : 'not-allowed';
     el.title = onK ? '' : '需開啟K線主圖';
   });
 }
@@ -195,6 +197,7 @@ function setSess(ss) {
   loadData(true);
 }
 function togglePane(k) {
+  if (!S.show.k && (k === 'gmma' || k === 'sig')) return;
   S.show[k] = !S.show[k];
   document.getElementById('tog_'+k).classList.toggle('on', S.show[k]);
   syncKDepBtns();
