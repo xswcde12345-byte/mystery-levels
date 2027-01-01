@@ -282,6 +282,14 @@
         bb_breakout: bbBreakout,
         gmma_fast: gmmaFastSeries.map(function (s) { return _round2(s[i]); }),
         gmma_slow: gmmaSlowSeries.map(function (s) { return _round2(s[i]); }),
+        _raw: {
+          close: closes[i],
+          ma20: ma20[i],
+          pdi: pdi[i],
+          mdi: mdi[i],
+          a1: adx[i],
+          osc: osc[i]
+        },
         gmma_state: (function () {
           var fMin = Infinity, fMax = -Infinity, sMin = Infinity, sMax = -Infinity;
           for (var g = 0; g < gmmaFastSeries.length; g++) { var v = gmmaFastSeries[g][i]; if (v < fMin) fMin = v; if (v > fMax) fMax = v; }
