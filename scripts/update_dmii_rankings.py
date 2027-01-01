@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import ssl
 import sys
 import time
@@ -108,7 +109,7 @@ def _parse_float(raw: Any) -> float | None:
         return None
     try:
         v = float(s)
-        return v if v == v else None  # exclude NaN
+        return v if math.isfinite(v) else None  # exclude NaN/Inf
     except Exception:
         return None
 
@@ -531,8 +532,10 @@ def _gmma_first_touch_indices(closes: list[float]) -> list[int]:
 
 def _fetch_yahoo_chart_closes(
     yahoo_sym: str, rng: str, interval: str, adjusted: bool = False
-) -> list[tuple[str, float]]:
-    """抓 Yahoo Chart 收盤序列（1d 採用 adjclose 還原權息並去重；15m 合併 13:30 零量尾棒至 13:15，與電腦版 1:1 對齊）。"""
+) -> tuple[list[tuple[str, float]], float]:
+    """抓 Yahoo Chart 收盤序列（1d 採用 adjclose 還原權息並禁止與原始價混排；15m 合併 13:30 零量尾棒至 13:15）。
+    回傳 (points, last_adj_ratio)，其中 last_adj_ratio 供縫合即時價時同步縮放。
+    """
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}"
         f"?range={rng}&interval={interval}&includePrePost=false"
@@ -549,7 +552,7 @@ def _fetch_yahoo_chart_closes(
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
         res = (data.get("chart") or {}).get("result") or []
         if not res:
-            return []
+            return [], 1.0
         r0 = res[0]
         ts_list = r0.get("timestamp") or []
         q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
@@ -559,18 +562,49 @@ def _fetch_yahoo_chart_closes(
             adj_blocks = (r0.get("indicators") or {}).get("adjclose") or []
             if adj_blocks and isinstance(adj_blocks[0], dict):
                 adj_list = adj_blocks[0].get("adjclose")
+
+        first_valid_ratio: float | None = None
+        if adj_list is not None:
+            for idx_r in range(min(len(closes), len(adj_list))):
+                rc = closes[idx_r]
+                ra = adj_list[idx_r]
+                if rc is not None and ra is not None:
+                    try:
+                        rc_f, ra_f = float(rc), float(ra)
+                        if math.isfinite(rc_f) and math.isfinite(ra_f) and rc_f > 0.0 and ra_f > 0.0:
+                            rr = ra_f / rc_f
+                            if 0.05 < rr < 20.0:
+                                first_valid_ratio = rr
+                                break
+                    except Exception:
+                        pass
+        use_adj = first_valid_ratio is not None
+        last_valid_ratio = first_valid_ratio if first_valid_ratio is not None else 1.0
+
         out: list[tuple[str, float]] = []
         seen: dict[str, int] = {}
         for idx, ts in enumerate(ts_list):
             if ts is None or idx >= len(closes) or closes[idx] is None:
                 continue
-            c = float(closes[idx])
-            if c <= 0:
+            try:
+                c = float(closes[idx])
+            except Exception:
                 continue
-            if adj_list is not None and idx < len(adj_list) and adj_list[idx] is not None:
-                ac = float(adj_list[idx])
-                if ac > 0 and (0.05 < (ac / c) < 20.0):
-                    c = ac
+            if not math.isfinite(c) or c <= 0.0:
+                continue
+            if use_adj:
+                cur_ratio = last_valid_ratio
+                if adj_list is not None and idx < len(adj_list) and adj_list[idx] is not None:
+                    try:
+                        ac = float(adj_list[idx])
+                        if math.isfinite(ac) and ac > 0.0:
+                            rr = ac / c
+                            if 0.05 < rr < 20.0:
+                                cur_ratio = rr
+                                last_valid_ratio = rr
+                    except Exception:
+                        pass
+                c *= cur_ratio
             d_local = dt.datetime.fromtimestamp(int(ts), TST)
             if interval == "1d":
                 t_key = d_local.strftime("%Y-%m-%d")
@@ -583,9 +617,9 @@ def _fetch_yahoo_chart_closes(
             else:
                 seen[t_key] = len(out)
                 out.append((t_key, c))
-        return out
+        return out, (last_valid_ratio if use_adj else 1.0)
     except Exception:
-        return []
+        return [], 1.0
 
 
 def _aggregate_weekly_closes(daily_pts: list[tuple[str, float]]) -> list[float]:
@@ -600,23 +634,30 @@ def _aggregate_weekly_closes(daily_pts: list[tuple[str, float]]) -> list[float]:
     return [weeks[wk] for wk in order]
 
 
-def _check_gmma_touch_one(row: dict[str, Any], market: str, data_date: str) -> dict[str, Any] | None:
+def _check_gmma_touch_one(
+    row: dict[str, Any], market: str, data_date: str
+) -> tuple[dict[str, Any] | None, bool]:
     code = row["code"]
     live_px = float(row.get("close") or 0.0)
+    if not math.isfinite(live_px):
+        live_px = 0.0
     suffix = ".TWO" if market == "otc" else ".TW"
     ysym = f"{code}{suffix}"
     tfs: list[str] = []
     t15 = ""
 
     # 1d & 1w from a single 3y/1d adjusted fetch (aligned 1:1 with desktop)
-    daily_pts = _fetch_yahoo_chart_closes(ysym, "3y", "1d", adjusted=True)
+    daily_pts, adj_ratio = _fetch_yahoo_chart_closes(ysym, "3y", "1d", adjusted=True)
+    fetched_ok = bool(daily_pts)
     if daily_pts and live_px > 0 and data_date:
+        r_use = adj_ratio if (math.isfinite(adj_ratio) and 0.05 < adj_ratio < 20.0) else 1.0
+        adj_live_px = live_px * r_use
         if daily_pts[-1][0] == data_date:
-            daily_pts[-1] = (data_date, live_px)
+            daily_pts[-1] = (data_date, adj_live_px)
         elif daily_pts[-1][0] < data_date:
             try:
                 if _is_tw_trading_day(dt.date.fromisoformat(data_date)):
-                    daily_pts.append((data_date, live_px))
+                    daily_pts.append((data_date, adj_live_px))
             except Exception:
                 pass
     if len(daily_pts) >= 62:
@@ -630,40 +671,46 @@ def _check_gmma_touch_one(row: dict[str, Any], market: str, data_date: str) -> d
             if w_hits and w_hits[-1] == len(w_closes) - 1:
                 tfs.append("1w")
 
-    # 15m from 1mo/15m fetch: first touch on latest trading day & still touching at latest bar
-    m15_pts = _fetch_yahoo_chart_closes(ysym, "1mo", "15m", adjusted=False)
+    # 15m from 1mo/15m fetch: first touch on data_date & still touching at latest bar
+    m15_pts, _ = _fetch_yahoo_chart_closes(ysym, "1mo", "15m", adjusted=False)
+    if m15_pts:
+        fetched_ok = True
     if m15_pts and live_px > 0 and data_date and m15_pts[-1][0][:10] == data_date:
         m15_pts[-1] = (m15_pts[-1][0], live_px)
     if len(m15_pts) >= 62:
-        m_closes = [c for _, c in m15_pts]
-        fast_max, slow_min = _gmma_bands(m_closes)
-        if fast_max[-1] >= slow_min[-1]:
-            last_day = m15_pts[-1][0][:10]
-            for i in range(1, len(m_closes)):
-                if fast_max[i - 1] < slow_min[i - 1] and fast_max[i] >= slow_min[i]:
-                    bar_day = m15_pts[i][0][:10]
-                    if bar_day == last_day:
-                        tfs.insert(0, "15m")
-                        t15 = m15_pts[i][0][11:16] if len(m15_pts[i][0]) >= 16 else m15_pts[i][0]
-                        break
+        last_day = m15_pts[-1][0][:10]
+        if (not data_date) or (last_day == data_date):
+            m_closes = [c for _, c in m15_pts]
+            fast_max, slow_min = _gmma_bands(m_closes)
+            if fast_max[-1] >= slow_min[-1]:
+                for i in range(1, len(m_closes)):
+                    if fast_max[i - 1] < slow_min[i - 1] and fast_max[i] >= slow_min[i]:
+                        bar_day = m15_pts[i][0][:10]
+                        if bar_day == last_day:
+                            tfs.insert(0, "15m")
+                            t15 = m15_pts[i][0][11:16] if len(m15_pts[i][0]) >= 16 else m15_pts[i][0]
+                            break
 
     if not tfs:
-        return None
+        return None, fetched_ok
     label_map = {"15m": "15分", "1d": "日線", "1w": "週線"}
-    return {
-        "code": code,
-        "name": row["name"],
-        "close": _fmt_price(row["close"]),
-        "pct": round(row["pct"], 2),
-        "metric": "+".join(label_map[t] for t in tfs),
-        "tfs": tfs,
-        "t15": t15,
-        "_sort": (
-            len(tfs),
-            row["pct"],
-            row["vol"],
-        ),
-    }
+    return (
+        {
+            "code": code,
+            "name": row["name"],
+            "close": _fmt_price(row["close"]),
+            "pct": round(row["pct"], 2),
+            "metric": "+".join(label_map[t] for t in tfs),
+            "tfs": tfs,
+            "t15": t15,
+            "_sort": (
+                len(tfs),
+                row["pct"],
+                row["vol"],
+            ),
+        },
+        fetched_ok,
+    )
 
 
 def _scan_gmma_touch(
@@ -671,7 +718,7 @@ def _scan_gmma_touch(
     markets: dict[str, str],
     data_date: str = "",
     max_candidates: int = 120,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], int, int]:
     pool = [r for r in rows if not r["is_etf"] and r["vol"] >= 1000 and r["pct"] >= -0.5]
     if len(pool) < max_candidates:
         seen = {r["code"] for r in pool}
@@ -684,11 +731,14 @@ def _scan_gmma_touch(
     )[:max_candidates]
 
     hits: list[dict[str, Any]] = []
+    ok_count = 0
     with ThreadPoolExecutor(max_workers=10) as ex:
         futs = [ex.submit(_check_gmma_touch_one, r, markets.get(r["code"], "tse"), data_date) for r in candidates]
         for fut in as_completed(futs):
             try:
-                res = fut.result()
+                res, ok = fut.result()
+                if ok:
+                    ok_count += 1
                 if res:
                     hits.append(res)
             except Exception:
@@ -696,13 +746,15 @@ def _scan_gmma_touch(
     hits.sort(key=lambda x: x["_sort"], reverse=True)
     for h in hits:
         h.pop("_sort", None)
-    return hits[:50]
+    # 輸出全量命中清單（上限本就 <=120），由前端依週期先計數篩選再截前 50，與電腦版 1:1 對齊
+    return hits, ok_count, len(candidates)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="更新 DMII 好神通八大排行 JSON")
     ap.add_argument("--out", required=True, help="輸出 rankings.json 路徑")
     ap.add_argument("--hist", required=True, help="歷史收盤與成交量滾動檔 close_hist.json 路徑")
+    ap.add_argument("--prev-rankings", default="", help="上一版 rankings.json 路徑（Yahoo 全失敗時保留舊 gmma_touch）")
     ap.add_argument(
         "--mode",
         choices=("auto", "intraday", "eod"),
@@ -936,6 +988,19 @@ def main() -> int:
         key=lambda r: (r["pct_5d"], -r["vol"]),
     )
 
+    gmma_items, gmma_ok, gmma_total = _scan_gmma_touch(rows, markets, data_date=data_date, max_candidates=120)
+    gmma_board: dict[str, Any] = {"col_label": "觸發週期", "items": gmma_items}
+    if gmma_total > 0 and gmma_ok == 0:
+        gmma_board["stale"] = True
+        gmma_board["error"] = "Yahoo 掃描全數失敗"
+        prev_rk_path = Path(args.prev_rankings) if args.prev_rankings else None
+        if prev_rk_path and prev_rk_path.is_file():
+            prev_rk = _load_json(prev_rk_path)
+            prev_gmma = ((prev_rk.get("boards") or {}).get("gmma_touch") or {}).get("items")
+            if isinstance(prev_gmma, list) and prev_gmma:
+                gmma_board["items"] = prev_gmma
+                print("::warning::gmma_touch Yahoo scan failed completely; preserved previous items", file=sys.stderr)
+
     boards = {
         "vol_ratio": {"col_label": "量比", "items": pack(b_vol_ratio, lambda r: f"{r['vol_ratio']:.2f}x")},
         "turnover": {"col_label": "周轉率%", "items": pack(b_turnover, lambda r: f"{r['turnover']:.2f}%")},
@@ -945,7 +1010,7 @@ def main() -> int:
         "weak": {"col_label": "成交張數", "items": pack(b_weak, lambda r: f"{r['vol']:,}")},
         "strong_5d": {"col_label": "5日漲跌", "items": pack(b_strong_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
         "weak_5d": {"col_label": "5日漲跌", "items": pack(b_weak_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
-        "gmma_touch": {"col_label": "觸發週期", "items": _scan_gmma_touch(rows, markets, data_date=data_date, max_candidates=120)},
+        "gmma_touch": gmma_board,
     }
 
     now_hm = now.strftime("%H:%M:%S")

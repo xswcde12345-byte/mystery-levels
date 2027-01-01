@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import sys
 import time
 import urllib.request
@@ -87,7 +88,7 @@ def _prev_weekday(d: dt.date) -> dt.date:
     return cur
 
 
-def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: bool) -> tuple[list[list[Any]], str]:
+def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: bool) -> tuple[list[list[Any]], str, str]:
     try:
         q = _taifex_post(
             "https://mis.taifex.com.tw/futures/api/getQuoteList",
@@ -106,7 +107,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
         items = q.get("RtData", {}).get("QuoteList", [])
     except Exception as exc:
         print(f"::warning::TAIFEX getQuoteList mtype={mtype} failed: {exc}", file=sys.stderr)
-        return [], ""
+        return [], "", ""
 
     sym_id = ""
     sym_name = ""
@@ -117,7 +118,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
             sym_name = str(it.get("DispCName") or sid)
             break
     if not sym_id:
-        return [], ""
+        return [], "", ""
 
     try:
         ch = _taifex_post(
@@ -128,10 +129,10 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
         ticks = rt.get("Ticks") or []
     except Exception as exc:
         print(f"::warning::TAIFEX getChartData1M {sym_id} failed: {exc}", file=sys.stderr)
-        return [], sym_name
+        return [], sym_name, sym_id
 
     if not ticks:
-        return [], sym_name
+        return [], sym_name, sym_id
 
     q_info = rt.get("Quote") or {}
     quote_date = _parse_cdate(q_info.get("CDate"))
@@ -154,6 +155,8 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
             v_v = int(round(float(row[5]))) if len(row) >= 6 else 0
         except Exception:
             continue
+        if not (math.isfinite(o_v) and math.isfinite(h_v) and math.isfinite(l_v) and math.isfinite(c_v)):
+            continue
         if o_v <= 0 or c_v <= 0 or not (0 <= hh <= 24 and 0 <= mm <= 60):
             continue
         if h_v <= 0:
@@ -167,7 +170,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
         parsed.append((hh, mm, o_v, h_v, l_v, c_v, v_v))
 
     if not parsed:
-        return [], sym_name
+        return [], sym_name, sym_id
 
     if mtype == "0":
         if quote_date is not None:
@@ -205,7 +208,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
     if out and apply_last_price:
         try:
             last_px = float(q_info.get("CLastPrice") or 0)
-            if last_px > 0:
+            if math.isfinite(last_px) and last_px > 0:
                 out[-1][4] = round(last_px, 2)
                 if last_px > out[-1][2]:
                     out[-1][2] = round(last_px, 2)
@@ -214,7 +217,7 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
         except Exception:
             pass
 
-    return out, sym_name
+    return out, sym_name, sym_id
 
 
 def main() -> int:
@@ -231,26 +234,34 @@ def main() -> int:
         _is_tw_trading_day(today - dt.timedelta(days=1)) and hhmm <= 505
     )
 
-    day_bars, day_name = _fetch_session_1m("TXF", "0", now, apply_last_price=in_day)
-    night_bars, night_name = _fetch_session_1m("TXF", "1", now, apply_last_price=in_night)
+    day_bars, day_name, day_sid = _fetch_session_1m("TXF", "0", now, apply_last_price=in_day)
+    night_bars, night_name, night_sid = _fetch_session_1m("TXF", "1", now, apply_last_price=in_night)
 
     by_ts: dict[str, list[Any]] = {}
     prev_name = ""
+    prev_sid = ""
+    prev_updated_tst = ""
     prev_path = Path(args.prev) if args.prev else Path(args.out)
     if prev_path.is_file():
         try:
             prev_obj = json.loads(prev_path.read_text(encoding="utf-8"))
             prev_name = str(prev_obj.get("name") or "")
+            prev_sid = str(prev_obj.get("symbol_id") or "")
+            prev_updated_tst = str(prev_obj.get("updated_tst") or "")
             for row in prev_obj.get("bars_1m") or []:
                 if isinstance(row, list) and len(row) >= 5 and isinstance(row[0], str):
                     by_ts[row[0]] = row
         except Exception:
             pass
 
-    for row in day_bars:
-        by_ts[row[0]] = row
-    for row in night_bars:
-        by_ts[row[0]] = row
+    # 結算換月合約保護：若新抓合約代碼與既有合約不同，不覆寫舊合約同時間戳歷史
+    prev_ts_set = set(by_ts.keys())
+    for sess_bars, sess_sid in ((day_bars, day_sid), (night_bars, night_sid)):
+        is_contract_switch = bool(prev_sid and sess_sid and prev_sid != sess_sid)
+        for row in sess_bars:
+            if is_contract_switch and row[0] in prev_ts_set:
+                continue
+            by_ts[row[0]] = row
 
     if not by_ts:
         print("::warning::update_taifex_1m: no bars available", file=sys.stderr)
@@ -260,11 +271,16 @@ def main() -> int:
     cutoff = (now - dt.timedelta(days=14)).strftime("%Y-%m-%d %H:%M")
     merged = [by_ts[k] for k in sorted(by_ts.keys()) if k >= cutoff][-3600:]
     sym_name = (night_name if in_night else day_name) or day_name or night_name or prev_name or "TXF"
+    cur_sid = (night_sid if in_night else day_sid) or day_sid or night_sid or prev_sid
+    # 雙盤皆抓失敗時保留原 updated_tst，不偽造為 now
+    has_fresh = bool(day_bars or night_bars)
+    updated_tst = now.strftime("%Y-%m-%d %H:%M") if (has_fresh or not prev_updated_tst) else prev_updated_tst
 
     payload = {
         "schema": "taifex-1m-v1",
-        "updated_tst": now.strftime("%Y-%m-%d %H:%M"),
+        "updated_tst": updated_tst,
         "name": sym_name,
+        "symbol_id": cur_sid,
         "day_count": len(day_bars),
         "night_count": len(night_bars),
         "bars_1m": merged,

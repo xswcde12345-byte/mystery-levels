@@ -295,6 +295,35 @@
     return out;
   }
 
+  function _normTs(s) {
+    var str = String(s || '').trim().replace('T', ' ').replace(/\//g, '-');
+    if (str.length >= 16) return str.slice(0, 16);
+    if (str.length >= 10) return str.slice(0, 10);
+    return '';
+  }
+
+  function _canOverwriteTs(curTs, newTs) {
+    if (curTs && !newTs) return false; // 缺 last_ts 不得覆寫有戳者
+    if (curTs && newTs && newTs < curTs) return false; // 較舊不得覆寫較新
+    return true;
+  }
+
+  function _sanitizeRawBar(b) {
+    if (!b || !b.time) return null;
+    var t = _normTs(b.time);
+    if (!t) return null;
+    var c = Number(b.close);
+    if (!Number.isFinite(c) || c <= 0) return null;
+    var o = Number(b.open); if (!Number.isFinite(o) || o <= 0) o = c;
+    var h = Number(b.high); if (!Number.isFinite(h) || h <= 0) h = Math.max(o, c);
+    var l = Number(b.low); if (!Number.isFinite(l) || l <= 0) l = Math.min(o, c);
+    h = Math.max(h, o, c);
+    l = Math.min(l, o, c);
+    var v = Number(b.volume || 0);
+    if (!Number.isFinite(v) || v < 0) v = 0;
+    return { time: t, open: o, high: h, low: l, close: c, volume: v, last_ts: _normTs(b.last_ts) };
+  }
+
   function _barEndToStart(ts) {
     var d = new Date(ts.slice(0, 10) + 'T' + ts.slice(11, 16) + ':00Z');
     d.setUTCMinutes(d.getUTCMinutes() - 1);
@@ -323,7 +352,7 @@
         key = start.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
       }
       if (!buckets[key]) {
-        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: String(b.time) };
+        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: _normTs(start) };
         order.push(key);
       } else {
         var cur = buckets[key];
@@ -331,7 +360,8 @@
         if (b.low < cur.low) cur.low = b.low;
         cur.close = b.close;
         cur.volume += (b.volume || 0);
-        if (String(b.time) >= (cur.last_ts || '')) cur.last_ts = String(b.time);
+        var stNorm = _normTs(start);
+        if (stNorm && stNorm >= (cur.last_ts || '')) cur.last_ts = stNorm;
       }
     }
     order.sort();
@@ -377,7 +407,7 @@
       if (!b.time || String(b.time).length < 10) continue;
       var key = _tradingDate(b.time, session);
       if (!buckets[key]) {
-        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: String(b.time) };
+        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: _normTs(b.time) };
         order.push(key);
       } else {
         var cur = buckets[key];
@@ -385,7 +415,8 @@
         if (b.low < cur.low) cur.low = b.low;
         cur.close = b.close;
         cur.volume += (b.volume || 0);
-        if (String(b.time) >= (cur.last_ts || '')) cur.last_ts = String(b.time);
+        var btNorm = _normTs(b.time);
+        if (btNorm && btNorm >= (cur.last_ts || '')) cur.last_ts = btNorm;
       }
     }
     order.sort();
@@ -459,28 +490,35 @@
     for (var l = 0; l < layers.length; l++) {
       var arr = layers[l] || [];
       for (var i = 0; i < arr.length; i++) {
-        var b = arr[i];
-        if (!b || !b.time) continue;
-        var prev = map[b.time];
-        if (tf === '1d' && prev) {
-          var prevTs = String(prev.last_ts || '');
-          var curTs = String(b.last_ts || '');
-          var useNewClose = (!prevTs || !curTs || curTs >= prevTs);
-          map[b.time] = {
-            time: b.time,
-            open: prev.open,
-            high: Math.max(prev.high, b.high),
-            low: Math.min(prev.low, b.low),
-            close: useNewClose ? b.close : prev.close,
-            volume: Math.max(prev.volume || 0, b.volume || 0),
-            last_ts: useNewClose ? (curTs || prevTs) : prevTs
-          };
+        var b = _sanitizeRawBar(arr[i]);
+        if (!b) continue;
+        var key = tf === '1d' ? b.time.slice(0, 10) : b.time;
+        b.time = key;
+        var prev = map[key];
+        if (prev) {
+          var prevTs = _normTs(prev.last_ts);
+          var curTs = _normTs(b.last_ts);
+          // 全週期統一套用嚴格 last_ts 防倒退裁決（OHLC 與 volume 同套）
+          if (!_canOverwriteTs(prevTs, curTs)) continue;
+          if (tf === '1d') {
+            map[key] = {
+              time: key,
+              open: prev.open,
+              high: Math.max(prev.high, b.high),
+              low: Math.min(prev.low, b.low),
+              close: b.close,
+              volume: Math.max(prev.volume || 0, b.volume || 0),
+              last_ts: curTs || prevTs
+            };
+          } else {
+            map[key] = {
+              time: key, open: b.open, high: b.high, low: b.low,
+              close: b.close, volume: b.volume || 0,
+              last_ts: curTs || prevTs
+            };
+          }
         } else {
-          map[b.time] = {
-            time: b.time, open: b.open, high: b.high, low: b.low,
-            close: b.close, volume: b.volume || 0,
-            last_ts: b.last_ts || ''
-          };
+          map[key] = b;
         }
       }
     }
@@ -495,13 +533,13 @@
       if (!raw) return [];
       var obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
-      var fallbackTs = obj.ts ? new Date(Number(obj.ts) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
-      return obj.bars.map(function (b) {
-        if (tf === '1d' && b && !b.last_ts && fallbackTs) {
-          return Object.assign({}, b, { last_ts: fallbackTs });
-        }
-        return b;
-      });
+      // 不拿存檔時間偽造 bar 的 last_ts，僅逐根驗證 OHLC 合法性
+      var out = [];
+      for (var i = 0; i < obj.bars.length; i++) {
+        var sb = _sanitizeRawBar(obj.bars[i]);
+        if (sb) out.push(sb);
+      }
+      return out;
     } catch (e) {
       return [];
     }
@@ -545,17 +583,26 @@
     var liveResObj = trio[2];
     var symName = (liveResObj && liveResObj.name) ? liveResObj.name : ((bridgeObj && bridgeObj.name) ? bridgeObj.name : '');
 
-    // 合併雙盤 1 分 K 橋接快照（含日盤＋前一夜盤）與 GAS 15 秒即時 1 分 K
+    // 合併雙盤 1 分 K 橋接快照（含日盤＋前一夜盤）與 GAS 15 秒即時 1 分 K（含結算換月合約保護與 null 過濾）
     var live1mMap = {};
+    var bridgeSid = String((bridgeObj && (bridgeObj.symbol_id || bridgeObj.symbol)) || '');
+    var gasSid = String((liveResObj && (liveResObj.symbol_id || liveResObj.symbol)) || '');
+    var isContractSwitch = !!(bridgeSid && gasSid && bridgeSid !== gasSid);
     var bridgeArr = (bridgeObj && Array.isArray(bridgeObj.bars_1m)) ? bridgeObj.bars_1m : [];
     for (var bi = 0; bi < bridgeArr.length; bi++) {
       var bx = bridgeArr[bi];
-      if (bx && bx[0]) live1mMap[bx[0]] = { time: bx[0], open: bx[1], high: bx[2], low: bx[3], close: bx[4], volume: bx[5] || 0 };
+      if (!Array.isArray(bx) || bx.length < 5 || !bx[0]) continue;
+      var sb1 = _sanitizeRawBar({ time: bx[0], open: bx[1], high: bx[2], low: bx[3], close: bx[4], volume: bx[5] || 0 });
+      if (sb1) live1mMap[sb1.time] = sb1;
     }
     var gasArr = (liveResObj && Array.isArray(liveResObj.bars_1m)) ? liveResObj.bars_1m : [];
     for (var gi = 0; gi < gasArr.length; gi++) {
       var gx = gasArr[gi];
-      if (gx && gx[0]) live1mMap[gx[0]] = { time: gx[0], open: gx[1], high: gx[2], low: gx[3], close: gx[4], volume: gx[5] || 0 };
+      if (!Array.isArray(gx) || gx.length < 5 || !gx[0]) continue;
+      var sb2 = _sanitizeRawBar({ time: gx[0], open: gx[1], high: gx[2], low: gx[3], close: gx[4], volume: gx[5] || 0 });
+      if (!sb2) continue;
+      if (isContractSwitch && live1mMap[sb2.time]) continue; // 合約不同時不覆寫舊合約同時間戳歷史
+      live1mMap[sb2.time] = sb2;
     }
     var live1mKeys = Object.keys(live1mMap).sort();
     var live1m = live1mKeys.map(function (k) { return live1mMap[k]; });
@@ -592,13 +639,12 @@
       if (!raw) return [];
       var obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
-      var fallbackTs = obj.ts ? new Date(Number(obj.ts) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
-      return obj.bars.map(function (b) {
-        if (tf === '1d' && b && !b.last_ts && fallbackTs) {
-          return Object.assign({}, b, { last_ts: fallbackTs });
-        }
-        return b;
-      });
+      var out = [];
+      for (var i = 0; i < obj.bars.length; i++) {
+        var sb = _sanitizeRawBar(obj.bars[i]);
+        if (sb) out.push(sb);
+      }
+      return out;
     } catch (e) { return []; }
   }
 
@@ -678,9 +724,15 @@
       _fetchGasJson({ op: 'cnyes', symbol: sym }).catch(function () { return null; })
     ]);
     var yh = pair[0], cn = pair[1];
-    var barsRaw = (yh && Array.isArray(yh.bars))
-      ? yh.bars.map(function (x) { return { time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5] || 0 }; })
-      : [];
+    var barsRaw = [];
+    if (yh && Array.isArray(yh.bars)) {
+      for (var yi = 0; yi < yh.bars.length; yi++) {
+        var x = yh.bars[yi];
+        if (!Array.isArray(x) || x.length < 5 || !x[0]) continue;
+        var sb = _sanitizeRawBar({ time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5] || 0 });
+        if (sb) barsRaw.push(sb);
+      }
+    }
     if (tf === '15m' && barsRaw.length) barsRaw = _normalizeStock15m(barsRaw);
     if (tf === '1w' && barsRaw.length) barsRaw = _normalizeStockWeekly(barsRaw);
 
@@ -804,17 +856,31 @@
       }
       if (livePkg && livePkg.boards && livePkg.boards[board]) {
         var bObj = livePkg.boards[board];
+        var rawItems = Array.isArray(bObj.items) ? bObj.items : [];
+        var safeItems = rawItems.filter(function (it) { return it && typeof it === 'object' && it.code; }).map(function (it) {
+          var p = Number(it.pct);
+          return Object.assign({}, it, { pct: Number.isFinite(p) ? p : 0 });
+        });
         return {
           board: board,
           col_label: bObj.col_label || '指標',
           updated_at: livePkg.updated_at || _nowTwStr(),
-          items: bObj.items || []
+          stale: !!bObj.stale,
+          error: bObj.error || '',
+          items: safeItems
         };
       }
     } catch (e) {}
 
     if (board === 'gmma_touch') {
-      return { board: board, col_label: '觸發週期', updated_at: _nowTwStr(), items: [] };
+      return {
+        board: board,
+        col_label: '觸發週期',
+        updated_at: _nowTwStr(),
+        stale: true,
+        error: '無法連線至排行資料源',
+        items: []
+      };
     }
 
     var hitWg = _cget('wantgoo_rows');
