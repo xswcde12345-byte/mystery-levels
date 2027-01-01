@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>個股雲帶｜台股四合一＋八大排行</title>
+<title>個股雲帶｜台股四合一＋九大排行</title>
 <style>
   :root {
     --bg: #111317; --bar: #1a1d24; --btn: #272c36; --btn-on: #3a6ea5;
@@ -73,6 +73,12 @@
   .d-head { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
   .d-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
   .d-tabs .btn { text-align: center; padding: 5px 4px; font-size: 12px; }
+  .btn.gmma-tab { background: #13352f; border-color: #26a69a; color: #5eead4; }
+  .btn.gmma-tab.on { background: #0f766e; border-color: #5eead4; color: #fff; }
+  .d-gtf { display: none; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .d-gtf.show { display: grid; }
+  .d-gtf .btn { text-align: center; padding: 4px 2px; font-size: 11px; }
+  .d-gtf .btn.on { background: #0f766e; border-color: #5eead4; color: #fff; }
   .r-row {
     display: grid; grid-template-columns: 58px 1fr 68px 66px 76px;
     align-items: center; padding: 9px 10px; border-bottom: 1px solid #222834;
@@ -137,6 +143,15 @@
         <button class="btn" data-b="strong_5d" onclick="loadRank('strong_5d',this)">五日強勢股</button>
         <button class="btn" data-b="weak_5d" onclick="loadRank('weak_5d',this)">五日弱勢股</button>
       </div>
+      <div class="d-tabs" style="grid-template-columns:1fr;">
+        <button class="btn gmma-tab" data-b="gmma_touch" onclick="loadRank('gmma_touch',this)">綠雲首碰紅雲（15分／日線／週線）</button>
+      </div>
+      <div class="d-gtf" id="gmmaTfBar">
+        <button class="btn on" data-gtf="all" onclick="setGmmaTf('all',this)">全部</button>
+        <button class="btn" data-gtf="15m" onclick="setGmmaTf('15m',this)">15分</button>
+        <button class="btn" data-gtf="1d" onclick="setGmmaTf('1d',this)">日線</button>
+        <button class="btn" data-gtf="1w" onclick="setGmmaTf('1w',this)">週線</button>
+      </div>
     </div>
     <div class="r-row r-head">
       <div>代號</div><div>名稱</div><div class="num">現價</div><div class="num">漲跌幅</div><div class="num" id="colMetric">指標</div>
@@ -197,14 +212,68 @@ function openRank() {
   loadRank(active ? active.dataset.b : 'vol_ratio', active);
 }
 function closeRank() { document.getElementById('rankModal').classList.remove('open'); }
+let _gmmaItems = [], _gmmaTf = 'all';
+function pickRankSym(sym, tf) {
+  closeRank();
+  if (tf && ['15m', '1d', '1w'].includes(tf) && S.tf !== tf) {
+    S.tf = tf;
+    ['15m','1d','1w'].forEach(k => document.getElementById('tf_'+k).classList.toggle('on', k===tf));
+  }
+  pickSym(sym);
+}
+function setGmmaTf(tf, btn) {
+  _gmmaTf = tf;
+  document.querySelectorAll('#gmmaTfBar [data-gtf]').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  renderGmmaList();
+}
+function renderGmmaList() {
+  const body = document.getElementById('rankBody');
+  const cAll = _gmmaItems.length;
+  const c15 = _gmmaItems.filter(it => Array.isArray(it.tfs) && it.tfs.includes('15m')).length;
+  const c1d = _gmmaItems.filter(it => Array.isArray(it.tfs) && it.tfs.includes('1d')).length;
+  const c1w = _gmmaItems.filter(it => Array.isArray(it.tfs) && it.tfs.includes('1w')).length;
+  const mapCnt = { all: `全部(${cAll})`, '15m': `15分(${c15})`, '1d': `日線(${c1d})`, '1w': `週線(${c1w})` };
+  document.querySelectorAll('#gmmaTfBar [data-gtf]').forEach(b => {
+    const k = b.dataset.gtf;
+    if (mapCnt[k]) b.textContent = mapCnt[k];
+  });
+  const list = _gmmaTf === 'all'
+    ? _gmmaItems
+    : _gmmaItems.filter(it => Array.isArray(it.tfs) && it.tfs.includes(_gmmaTf));
+  if (!list.length) {
+    body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">此週期今日暫無綠雲首碰紅雲個股</div>';
+    return;
+  }
+  body.innerHTML = list.map(it => {
+    const cls = it.pct >= 0 ? 'up' : 'dn';
+    const sg = it.pct > 0 ? '+' : '';
+    const metric = (_gmmaTf === '15m' && it.t15) ? `15分(${it.t15})` : (it.metric || '');
+    const clickTf = _gmmaTf !== 'all' ? _gmmaTf : (Array.isArray(it.tfs) && it.tfs.length ? it.tfs[0] : '');
+    return `<div class="r-row" onclick="pickRankSym('${it.code}','${clickTf}')">
+      <div style="font-weight:700;color:#5eead4;">${it.code}</div>
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.name}</div>
+      <div class="num ${cls}">${it.close}</div>
+      <div class="num ${cls}">${sg}${it.pct.toFixed(2)}%</div>
+      <div class="num" style="color:#5eead4;font-size:12px;">${metric}</div>
+    </div>`;
+  }).join('');
+}
 async function loadRank(board, btn) {
   document.querySelectorAll('#rankModal [data-b]').forEach(b => b.classList.remove('on'));
   if (btn) btn.classList.add('on');
+  const gtfBar = document.getElementById('gmmaTfBar');
+  if (gtfBar) gtfBar.classList.toggle('show', board === 'gmma_touch');
   const body = document.getElementById('rankBody');
   body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">讀取排行中...</div>';
   try {
     const j = await window.DMIIEngine.fetchRankings(board);
     document.getElementById('colMetric').textContent = j.col_label || '指標';
+    if (board === 'gmma_touch') {
+      _gmmaItems = j.items || [];
+      renderGmmaList();
+      return;
+    }
     if (!j.items || !j.items.length) {
       body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">暫無資料</div>'; return;
     }
