@@ -37,6 +37,7 @@ import ssl
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -485,6 +486,173 @@ def _fmt_price(v: float) -> str:
     return s.rstrip("0").rstrip(".")
 
 
+
+GMMA_FAST_PERIODS = (3, 5, 8, 10, 12, 15)
+GMMA_SLOW_PERIODS = (30, 35, 40, 45, 50, 60)
+
+
+def _ema_series(closes: list[float], period: int) -> list[float]:
+    if not closes:
+        return []
+    k = 2.0 / (period + 1.0)
+    out = [closes[0]]
+    prev = closes[0]
+    for c in closes[1:]:
+        prev = c * k + prev * (1.0 - k)
+        out.append(prev)
+    return out
+
+
+def _gmma_bands(closes: list[float]) -> tuple[list[float], list[float]]:
+    fast_all = [_ema_series(closes, p) for p in GMMA_FAST_PERIODS]
+    slow_all = [_ema_series(closes, p) for p in GMMA_SLOW_PERIODS]
+    n = len(closes)
+    fast_max = [max(s[i] for s in fast_all) for i in range(n)]
+    slow_min = [min(s[i] for s in slow_all) for i in range(n)]
+    return fast_max, slow_min
+
+
+def _gmma_first_touch_indices(closes: list[float]) -> list[int]:
+    n = len(closes)
+    if n < 62:
+        return []
+    fast_max, slow_min = _gmma_bands(closes)
+    hits: list[int] = []
+    for i in range(1, n):
+        if fast_max[i - 1] < slow_min[i - 1] and fast_max[i] >= slow_min[i]:
+            hits.append(i)
+    return hits
+
+
+def _fetch_yahoo_chart_closes(yahoo_sym: str, rng: str, interval: str) -> list[tuple[int, float]]:
+    url = (
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}"
+        f"?range={rng}&interval={interval}"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        res = (data.get("chart") or {}).get("result") or []
+        if not res:
+            return []
+        r0 = res[0]
+        ts_list = r0.get("timestamp") or []
+        q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+        closes = q0.get("close") or []
+        out: list[tuple[int, float]] = []
+        for ts, c in zip(ts_list, closes):
+            if ts is not None and c is not None and c > 0:
+                out.append((int(ts), float(c)))
+        return out
+    except Exception:
+        return []
+
+
+def _aggregate_weekly_closes(daily_pts: list[tuple[int, float]]) -> list[float]:
+    weeks: dict[tuple[int, int], float] = {}
+    order: list[tuple[int, int]] = []
+    for ts, c in daily_pts:
+        iso = dt.datetime.fromtimestamp(ts, TST).isocalendar()
+        wk = (iso[0], iso[1])
+        if wk not in weeks:
+            order.append(wk)
+        weeks[wk] = c
+    return [weeks[wk] for wk in order]
+
+
+def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | None:
+    code = row["code"]
+    suffix = ".TWO" if market == "otc" else ".TW"
+    ysym = f"{code}{suffix}"
+    tfs: list[str] = []
+    t15 = ""
+
+    # 1d & 1w from a single 2y/1d fetch
+    daily_pts = _fetch_yahoo_chart_closes(ysym, "2y", "1d")
+    if len(daily_pts) >= 62:
+        d_closes = [c for _, c in daily_pts]
+        d_hits = _gmma_first_touch_indices(d_closes)
+        if d_hits and d_hits[-1] == len(d_closes) - 1:
+            tfs.append("1d")
+        w_closes = _aggregate_weekly_closes(daily_pts)
+        if len(w_closes) >= 62:
+            w_hits = _gmma_first_touch_indices(w_closes)
+            if w_hits and w_hits[-1] == len(w_closes) - 1:
+                tfs.append("1w")
+
+    # 15m from 1mo/15m fetch: first touch on latest trading day & still touching at latest bar
+    m15_pts = _fetch_yahoo_chart_closes(ysym, "1mo", "15m")
+    if len(m15_pts) >= 62:
+        m_closes = [c for _, c in m15_pts]
+        fast_max, slow_min = _gmma_bands(m_closes)
+        if fast_max[-1] >= slow_min[-1]:
+            last_day = dt.datetime.fromtimestamp(m15_pts[-1][0], TST).strftime("%Y-%m-%d")
+            for i in range(1, len(m_closes)):
+                if fast_max[i - 1] < slow_min[i - 1] and fast_max[i] >= slow_min[i]:
+                    bar_day = dt.datetime.fromtimestamp(m15_pts[i][0], TST).strftime("%Y-%m-%d")
+                    if bar_day == last_day:
+                        tfs.insert(0, "15m")
+                        t15 = dt.datetime.fromtimestamp(m15_pts[i][0], TST).strftime("%H:%M")
+                        break
+
+    if not tfs:
+        return None
+    label_map = {"15m": "15分", "1d": "日線", "1w": "週線"}
+    return {
+        "code": code,
+        "name": row["name"],
+        "close": _fmt_price(row["close"]),
+        "pct": round(row["pct"], 2),
+        "metric": "+".join(label_map[t] for t in tfs),
+        "tfs": tfs,
+        "t15": t15,
+        "_sort": (
+            len(tfs),
+            1 if "1d" in tfs else 0,
+            1 if "1w" in tfs else 0,
+            row["pct"],
+            row["vol"],
+        ),
+    }
+
+
+def _scan_gmma_touch(
+    rows: list[dict[str, Any]],
+    markets: dict[str, str],
+    max_candidates: int = 120,
+) -> list[dict[str, Any]]:
+    active = [r for r in rows if not r["is_etf"] and r["vol"] >= 500]
+    primary = sorted([r for r in active if r["pct"] >= -0.5], key=lambda r: r["vol"], reverse=True)
+    if len(primary) < max_candidates:
+        seen = {r["code"] for r in primary}
+        extra = sorted([r for r in active if r["code"] not in seen], key=lambda r: r["vol"], reverse=True)
+        candidates = (primary + extra)[:max_candidates]
+    else:
+        candidates = primary[:max_candidates]
+
+    hits: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        futs = [ex.submit(_check_gmma_touch_one, r, markets.get(r["code"], "tse")) for r in candidates]
+        for fut in as_completed(futs):
+            try:
+                res = fut.result()
+                if res:
+                    hits.append(res)
+            except Exception:
+                pass
+    hits.sort(key=lambda x: x["_sort"], reverse=True)
+    for h in hits:
+        h.pop("_sort", None)
+    return hits[:50]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="更新 DMII 好神通八大排行 JSON")
     ap.add_argument("--out", required=True, help="輸出 rankings.json 路徑")
@@ -724,6 +892,7 @@ def main() -> int:
         "weak": {"col_label": "成交張數", "items": pack(b_weak, lambda r: f"{r['vol']:,}")},
         "strong_5d": {"col_label": "5日漲跌", "items": pack(b_strong_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
         "weak_5d": {"col_label": "5日漲跌", "items": pack(b_weak_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
+        "gmma_touch": {"col_label": "觸發週期", "items": _scan_gmma_touch(rows, markets, max_candidates=120)},
     }
 
     now_hm = now.strftime("%H:%M:%S")
