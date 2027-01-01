@@ -90,12 +90,27 @@
   // DMII EMA(11,11)、OSC SIG EMA5、M3BS=MA3-BBI、ST(10,2.5,Wilder RMA)、
   // FastKD(5,3) Fast%D=SMA3、布林帶寬 pct<=25 壓縮 / >=85 過熱。
   function computeIndicators(bars, splitBwSession) {
+    if (!Array.isArray(bars) || !bars.length) return [];
+    var cleanBars = [];
+    for (var ci = 0; ci < bars.length; ci++) {
+      var cb = bars[ci];
+      if (!cb) continue;
+      var cc = Number(cb.close);
+      if (!Number.isFinite(cc) || cc <= 0) continue;
+      var co = Number(cb.open); if (!Number.isFinite(co) || co <= 0) co = cc;
+      var ch = Number(cb.high); if (!Number.isFinite(ch) || ch <= 0) ch = Math.max(co, cc);
+      var cl = Number(cb.low); if (!Number.isFinite(cl) || cl <= 0) cl = Math.min(co, cc);
+      ch = Math.max(ch, co, cc);
+      cl = Math.min(cl, co, cc);
+      cleanBars.push({ time: String(cb.time || ''), open: co, high: ch, low: cl, close: cc, volume: Number(cb.volume || 0) });
+    }
+    bars = cleanBars;
     var n = bars.length;
     if (!n) return [];
-    var opens = bars.map(function (b) { return Number(b.open); });
-    var highs = bars.map(function (b) { return Number(b.high); });
-    var lows = bars.map(function (b) { return Number(b.low); });
-    var closes = bars.map(function (b) { return Number(b.close); });
+    var opens = bars.map(function (b) { return b.open; });
+    var highs = bars.map(function (b) { return b.high; });
+    var lows = bars.map(function (b) { return b.low; });
+    var closes = bars.map(function (b) { return b.close; });
     var gmmaFastP = [3, 5, 8, 10, 12, 15];
     var gmmaSlowP = [30, 35, 40, 45, 50, 60];
     var gmmaFastSeries = gmmaFastP.map(function (p) { return _ema(closes, p); });
@@ -308,7 +323,7 @@
         key = start.slice(0, 14) + (mBucket < 10 ? '0' + mBucket : '' + mBucket);
       }
       if (!buckets[key]) {
-        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: String(b.time) };
         order.push(key);
       } else {
         var cur = buckets[key];
@@ -316,6 +331,7 @@
         if (b.low < cur.low) cur.low = b.low;
         cur.close = b.close;
         cur.volume += (b.volume || 0);
+        if (String(b.time) >= (cur.last_ts || '')) cur.last_ts = String(b.time);
       }
     }
     order.sort();
@@ -361,7 +377,7 @@
       if (!b.time || String(b.time).length < 10) continue;
       var key = _tradingDate(b.time, session);
       if (!buckets[key]) {
-        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 };
+        buckets[key] = { time: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, last_ts: String(b.time) };
         order.push(key);
       } else {
         var cur = buckets[key];
@@ -369,6 +385,7 @@
         if (b.low < cur.low) cur.low = b.low;
         cur.close = b.close;
         cur.volume += (b.volume || 0);
+        if (String(b.time) >= (cur.last_ts || '')) cur.last_ts = String(b.time);
       }
     }
     order.sort();
@@ -446,18 +463,23 @@
         if (!b || !b.time) continue;
         var prev = map[b.time];
         if (tf === '1d' && prev) {
+          var prevTs = String(prev.last_ts || '');
+          var curTs = String(b.last_ts || '');
+          var useNewClose = (!prevTs || !curTs || curTs >= prevTs);
           map[b.time] = {
             time: b.time,
             open: prev.open,
             high: Math.max(prev.high, b.high),
             low: Math.min(prev.low, b.low),
-            close: b.close,
-            volume: Math.max(prev.volume || 0, b.volume || 0)
+            close: useNewClose ? b.close : prev.close,
+            volume: Math.max(prev.volume || 0, b.volume || 0),
+            last_ts: useNewClose ? (curTs || prevTs) : prevTs
           };
         } else {
           map[b.time] = {
             time: b.time, open: b.open, high: b.high, low: b.low,
-            close: b.close, volume: b.volume || 0
+            close: b.close, volume: b.volume || 0,
+            last_ts: b.last_ts || ''
           };
         }
       }
@@ -473,7 +495,13 @@
       if (!raw) return [];
       var obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
-      return obj.bars;
+      var fallbackTs = obj.ts ? new Date(Number(obj.ts) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
+      return obj.bars.map(function (b) {
+        if (tf === '1d' && b && !b.last_ts && fallbackTs) {
+          return Object.assign({}, b, { last_ts: fallbackTs });
+        }
+        return b;
+      });
     } catch (e) {
       return [];
     }
@@ -564,7 +592,13 @@
       if (!raw) return [];
       var obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.bars) || (Date.now() - Number(obj.ts || 0)) > 14 * 86400 * 1000) return [];
-      return obj.bars;
+      var fallbackTs = obj.ts ? new Date(Number(obj.ts) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '';
+      return obj.bars.map(function (b) {
+        if (tf === '1d' && b && !b.last_ts && fallbackTs) {
+          return Object.assign({}, b, { last_ts: fallbackTs });
+        }
+        return b;
+      });
     } catch (e) { return []; }
   }
 
@@ -689,10 +723,24 @@
           } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
             barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
           }
-        } else if (!isHolidayOrWeekend && lastB.time.indexOf(today) === 0) {
-          lastB.close = live.close;
-          lastB.high = Math.max(lastB.high, live.close);
-          lastB.low = Math.min(lastB.low, live.close);
+        } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
+          var hNum = parseInt(nowHm.slice(0, 2), 10);
+          var mNum = parseInt(nowHm.slice(3, 5), 10);
+          var bHm = (hNum * 60 + mNum >= 13 * 60 + 30)
+            ? '13:15'
+            : ((hNum < 10 ? '0' + hNum : '' + hNum) + ':' + (Math.floor(mNum / 15) * 15 < 10 ? '0' + (Math.floor(mNum / 15) * 15) : '' + (Math.floor(mNum / 15) * 15)));
+          var bKey = today + ' ' + bHm;
+          if (lastB.time === bKey || (lastB.time.indexOf(today) === 0 && bHm === '13:15' && lastB.time.slice(11, 16) >= '13:15')) {
+            lastB.close = live.close;
+            lastB.high = Math.max(lastB.high, live.close);
+            lastB.low = Math.min(lastB.low, live.close);
+          } else if (bKey > lastB.time) {
+            barsRaw.push({ time: bKey, open: live.close, high: live.close, low: live.close, close: live.close, volume: 0 });
+          } else if (lastB.time.indexOf(today) === 0) {
+            lastB.close = live.close;
+            lastB.high = Math.max(lastB.high, live.close);
+            lastB.low = Math.min(lastB.low, live.close);
+          }
         }
         src = 'Yahoo+Cnyes';
       }
@@ -764,6 +812,10 @@
         };
       }
     } catch (e) {}
+
+    if (board === 'gmma_touch') {
+      return { board: board, col_label: '觸發週期', updated_at: _nowTwStr(), items: [] };
+    }
 
     var hitWg = _cget('wantgoo_rows');
     var trio = await Promise.all([

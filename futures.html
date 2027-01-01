@@ -56,7 +56,7 @@
   }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20261231h"></script>
+  <script src="dmii-engine.js?v=20270101a"></script>
 </head>
 <body>
 <header>
@@ -97,7 +97,7 @@
 <script>
 function _defaultSession() {
   try {
-    const h = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour12: false, hour: '2-digit' }).format(new Date()), 10);
+    const h = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour12: false, hour: '2-digit' }).format(new Date()), 10) % 24;
     return (h >= 15 || h < 5) ? 'all' : 'day';
   } catch (e) { return 'day'; }
 }
@@ -353,7 +353,7 @@ function draw() {
       }
     }
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`K線 O:${cur.open.toFixed(0)} H:${cur.high.toFixed(0)} L:${cur.low.toFixed(0)} C:${cur.close.toFixed(0)} MA5:${cur.ma5?cur.ma5.toFixed(0):'-'} MA20:${cur.ma20?cur.ma20.toFixed(0):'-'}`, padL+2, top+1);
+    ctx.fillText(`K線 O:${cur.open.toFixed(0)} H:${cur.high.toFixed(0)} L:${cur.low.toFixed(0)} C:${cur.close.toFixed(0)} MA5:${cur.ma5!=null?cur.ma5.toFixed(0):'-'} MA20:${cur.ma20!=null?cur.ma20.toFixed(0):'-'}`, padL+2, top+1);
     const last = vis[n-1];
     rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(0), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
   }
@@ -551,7 +551,7 @@ const cvEl = document.getElementById('cv');
 let dX = 0, mv = false;
 cvEl.addEventListener('pointerdown', e => { S.dragging = true; dX = S.dragX = e.clientX; S.dragOff = S.panOffset; mv = false; cvEl.setPointerCapture(e.pointerId); });
 cvEl.addEventListener('pointermove', e => {
-  const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+  const r = cvEl.getBoundingClientRect(), pw = Math.max(1, r.width - 60), vis = getVis();
   if (!vis.length) return;
   if (S.dragging) {
     if (Math.abs(e.clientX - dX) > 6) mv = true;
@@ -565,7 +565,7 @@ cvEl.addEventListener('pointermove', e => {
 cvEl.addEventListener('pointerup', e => {
   S.dragging = false;
   if (!mv) {
-    const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+    const r = cvEl.getBoundingClientRect(), pw = Math.max(1, r.width - 60), vis = getVis();
     if (vis.length) { S.hoverIdx = Math.max(0, Math.min(vis.length - 1, Math.floor(((e.clientX - r.left - 6)/pw)*vis.length))); draw(); }
   }
 });

@@ -41,6 +41,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+from tw_calendar import is_trading_day as _is_tw_trading_day  # noqa: E402
+
 TST = dt.timezone(dt.timedelta(hours=8))
 ROOT = Path(__file__).resolve().parent.parent
 SHARES_FILE = ROOT / "data" / "dmii" / "shares_cache.json"
@@ -254,12 +259,12 @@ def _fetch_official_eod_date(target_date: dt.date) -> tuple[list[dict[str, Any]]
 
 
 def _fetch_latest_official_eod(
-    start_date: dt.date, max_lookback: int = 10
+    start_date: dt.date, max_lookback: int = 20
 ) -> tuple[list[dict[str, Any]], dict[str, str], str, str]:
-    """從 start_date 往前找最近一個有官方收盤定稿的交易日。"""
+    """從 start_date 往前找最近一個有官方收盤定稿的交易日（跳過週末與台灣國定假日，涵蓋春節長假）。"""
     for delta in range(max_lookback):
         d = start_date - dt.timedelta(days=delta)
-        if d.weekday() >= 5:
+        if not _is_tw_trading_day(d):
             continue
         rows, markets = _fetch_official_eod_date(d)
         if len(rows) >= 500:
@@ -444,9 +449,9 @@ def _backfill_close_hist(
     markets: dict[str, str],
     ref_date: dt.date,
     need_past_days: int = 5,
-    max_lookback: int = 16,
+    max_lookback: int = 30,
 ) -> int:
-    """確保 close_hist.json 至少有 need_past_days 個早於 ref_date 的完整交易日（含上市＋上櫃）。"""
+    """確保 close_hist.json 至少有 need_past_days 個早於 ref_date 的完整交易日（含上市＋上櫃，涵蓋春節長假）。"""
     ref_iso = ref_date.isoformat()
 
     def _valid_past() -> list[str]:
@@ -463,7 +468,7 @@ def _backfill_close_hist(
         if len(_valid_past()) >= need_past_days:
             break
         d = ref_date - dt.timedelta(days=delta)
-        if d.weekday() >= 5:
+        if not _is_tw_trading_day(d):
             continue
         d_iso = d.isoformat()
         existing = hist_days.get(d_iso)
@@ -524,10 +529,13 @@ def _gmma_first_touch_indices(closes: list[float]) -> list[int]:
     return hits
 
 
-def _fetch_yahoo_chart_closes(yahoo_sym: str, rng: str, interval: str) -> list[tuple[int, float]]:
+def _fetch_yahoo_chart_closes(
+    yahoo_sym: str, rng: str, interval: str, adjusted: bool = False
+) -> list[tuple[str, float]]:
+    """抓 Yahoo Chart 收盤序列（1d 採用 adjclose 還原權息並去重；15m 合併 13:30 零量尾棒至 13:15，與電腦版 1:1 對齊）。"""
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}"
-        f"?range={rng}&interval={interval}"
+        f"?range={rng}&interval={interval}&includePrePost=false"
     )
     req = urllib.request.Request(
         url,
@@ -546,20 +554,45 @@ def _fetch_yahoo_chart_closes(yahoo_sym: str, rng: str, interval: str) -> list[t
         ts_list = r0.get("timestamp") or []
         q0 = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
         closes = q0.get("close") or []
-        out: list[tuple[int, float]] = []
-        for ts, c in zip(ts_list, closes):
-            if ts is not None and c is not None and c > 0:
-                out.append((int(ts), float(c)))
+        adj_list = None
+        if adjusted and interval == "1d":
+            adj_blocks = (r0.get("indicators") or {}).get("adjclose") or []
+            if adj_blocks and isinstance(adj_blocks[0], dict):
+                adj_list = adj_blocks[0].get("adjclose")
+        out: list[tuple[str, float]] = []
+        seen: dict[str, int] = {}
+        for idx, ts in enumerate(ts_list):
+            if ts is None or idx >= len(closes) or closes[idx] is None:
+                continue
+            c = float(closes[idx])
+            if c <= 0:
+                continue
+            if adj_list is not None and idx < len(adj_list) and adj_list[idx] is not None:
+                ac = float(adj_list[idx])
+                if ac > 0 and (0.05 < (ac / c) < 20.0):
+                    c = ac
+            d_local = dt.datetime.fromtimestamp(int(ts), TST)
+            if interval == "1d":
+                t_key = d_local.strftime("%Y-%m-%d")
+            else:
+                t_key = d_local.strftime("%Y-%m-%d %H:%M")
+                if interval == "15m" and t_key[11:16] >= "13:30":
+                    t_key = t_key[:11] + "13:15"
+            if t_key in seen:
+                out[seen[t_key]] = (t_key, c)
+            else:
+                seen[t_key] = len(out)
+                out.append((t_key, c))
         return out
     except Exception:
         return []
 
 
-def _aggregate_weekly_closes(daily_pts: list[tuple[int, float]]) -> list[float]:
+def _aggregate_weekly_closes(daily_pts: list[tuple[str, float]]) -> list[float]:
     weeks: dict[tuple[int, int], float] = {}
     order: list[tuple[int, int]] = []
-    for ts, c in daily_pts:
-        iso = dt.datetime.fromtimestamp(ts, TST).isocalendar()
+    for d_str, c in daily_pts:
+        iso = dt.date.fromisoformat(d_str[:10]).isocalendar()
         wk = (iso[0], iso[1])
         if wk not in weeks:
             order.append(wk)
@@ -567,15 +600,25 @@ def _aggregate_weekly_closes(daily_pts: list[tuple[int, float]]) -> list[float]:
     return [weeks[wk] for wk in order]
 
 
-def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | None:
+def _check_gmma_touch_one(row: dict[str, Any], market: str, data_date: str) -> dict[str, Any] | None:
     code = row["code"]
+    live_px = float(row.get("close") or 0.0)
     suffix = ".TWO" if market == "otc" else ".TW"
     ysym = f"{code}{suffix}"
     tfs: list[str] = []
     t15 = ""
 
-    # 1d & 1w from a single 2y/1d fetch
-    daily_pts = _fetch_yahoo_chart_closes(ysym, "3y", "1d")
+    # 1d & 1w from a single 3y/1d adjusted fetch (aligned 1:1 with desktop)
+    daily_pts = _fetch_yahoo_chart_closes(ysym, "3y", "1d", adjusted=True)
+    if daily_pts and live_px > 0 and data_date:
+        if daily_pts[-1][0] == data_date:
+            daily_pts[-1] = (data_date, live_px)
+        elif daily_pts[-1][0] < data_date:
+            try:
+                if _is_tw_trading_day(dt.date.fromisoformat(data_date)):
+                    daily_pts.append((data_date, live_px))
+            except Exception:
+                pass
     if len(daily_pts) >= 62:
         d_closes = [c for _, c in daily_pts]
         d_hits = _gmma_first_touch_indices(d_closes)
@@ -588,18 +631,20 @@ def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | 
                 tfs.append("1w")
 
     # 15m from 1mo/15m fetch: first touch on latest trading day & still touching at latest bar
-    m15_pts = _fetch_yahoo_chart_closes(ysym, "1mo", "15m")
+    m15_pts = _fetch_yahoo_chart_closes(ysym, "1mo", "15m", adjusted=False)
+    if m15_pts and live_px > 0 and data_date and m15_pts[-1][0][:10] == data_date:
+        m15_pts[-1] = (m15_pts[-1][0], live_px)
     if len(m15_pts) >= 62:
         m_closes = [c for _, c in m15_pts]
         fast_max, slow_min = _gmma_bands(m_closes)
         if fast_max[-1] >= slow_min[-1]:
-            last_day = dt.datetime.fromtimestamp(m15_pts[-1][0], TST).strftime("%Y-%m-%d")
+            last_day = m15_pts[-1][0][:10]
             for i in range(1, len(m_closes)):
                 if fast_max[i - 1] < slow_min[i - 1] and fast_max[i] >= slow_min[i]:
-                    bar_day = dt.datetime.fromtimestamp(m15_pts[i][0], TST).strftime("%Y-%m-%d")
+                    bar_day = m15_pts[i][0][:10]
                     if bar_day == last_day:
                         tfs.insert(0, "15m")
-                        t15 = dt.datetime.fromtimestamp(m15_pts[i][0], TST).strftime("%H:%M")
+                        t15 = m15_pts[i][0][11:16] if len(m15_pts[i][0]) >= 16 else m15_pts[i][0]
                         break
 
     if not tfs:
@@ -624,6 +669,7 @@ def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | 
 def _scan_gmma_touch(
     rows: list[dict[str, Any]],
     markets: dict[str, str],
+    data_date: str = "",
     max_candidates: int = 120,
 ) -> list[dict[str, Any]]:
     pool = [r for r in rows if not r["is_etf"] and r["vol"] >= 1000 and r["pct"] >= -0.5]
@@ -639,7 +685,7 @@ def _scan_gmma_touch(
 
     hits: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=10) as ex:
-        futs = [ex.submit(_check_gmma_touch_one, r, markets.get(r["code"], "tse")) for r in candidates]
+        futs = [ex.submit(_check_gmma_touch_one, r, markets.get(r["code"], "tse"), data_date) for r in candidates]
         for fut in as_completed(futs):
             try:
                 res = fut.result()
@@ -668,9 +714,10 @@ def main() -> int:
     now = _now_tw()
     today_date = now.date()
     today_iso = today_date.isoformat()
-    elapsed_ratio = _calc_elapsed_ratio(now)
+    is_today_td = _is_tw_trading_day(today_date)
+    elapsed_ratio = _calc_elapsed_ratio(now) if is_today_td else 1.0
     hm = now.hour * 60 + now.minute
-    is_intraday_window = (now.weekday() < 5) and (9 * 60 <= hm <= 13 * 60 + 35)
+    is_intraday_window = is_today_td and (9 * 60 <= hm <= 13 * 60 + 35)
 
     mode = args.mode
     if mode == "auto":
@@ -708,8 +755,8 @@ def main() -> int:
                 is_eod_official = True
     else:
         # 盤後定稿模式：
-        # 1) 先嘗試今日（若為平日）官方定稿 MI_INDEX + dailyQuotes
-        if now.weekday() < 5:
+        # 1) 先嘗試今日（若為交易日）官方定稿 MI_INDEX + dailyQuotes
+        if is_today_td:
             today_rows, today_mkts = _fetch_official_eod_date(today_date)
             if len(today_rows) >= 500:
                 raw_list = today_rows
@@ -718,8 +765,8 @@ def main() -> int:
                 src = "twse_mi+tpex_dq" if any(m == "otc" for m in today_mkts.values()) else "twse_mi"
                 is_eod_official = True
 
-        # 2) 若平日 13:36–14:34 今日官方定稿尚未出爐，先用證交所即時 MIS 取 13:30 收盤即時快照
-        if not raw_list and now.weekday() < 5 and (13 * 60 + 36 <= hm < 14 * 60 + 35):
+        # 2) 若交易日 13:36–14:34 今日官方定稿尚未出爐，先用證交所即時 MIS 取 13:30 收盤即時快照
+        if not raw_list and is_today_td and (13 * 60 + 36 <= hm < 14 * 60 + 35):
             if len(markets) < 1500:
                 _, latest_mkts, _, _ = _fetch_latest_official_eod(today_date - dt.timedelta(days=1))
                 markets.update(latest_mkts)
@@ -788,10 +835,14 @@ def main() -> int:
         if not _is_valid_code(code):
             continue
         is_etf = code.startswith("00")
-        close = float(it.get("close") or it.get("price") or 0)
-        prev = float(it.get("flat") or it.get("previousClose") or it.get("yesterdayClose") or 0)
-        vol = int(round(float(it.get("volume") or 0)))
-        prev_vol = int(round(float(it.get("previousVolume") or it.get("prevVolume") or it.get("yesterdayVolume") or 0)))
+        close = _parse_float(it.get("close") if it.get("close") is not None else it.get("price")) or 0.0
+        prev = _parse_float(
+            it.get("flat") if it.get("flat") is not None else (it.get("previousClose") if it.get("previousClose") is not None else it.get("yesterdayClose"))
+        ) or 0.0
+        vol = int(round(_parse_float(it.get("volume")) or 0.0))
+        prev_vol = int(round(_parse_float(
+            it.get("previousVolume") if it.get("previousVolume") is not None else (it.get("prevVolume") if it.get("prevVolume") is not None else it.get("yesterdayVolume"))
+        ) or 0.0))
         if close <= 0 or prev <= 0:
             continue
 
@@ -806,6 +857,8 @@ def main() -> int:
         turnover = (vol * 1000.0 / shares * 100.0) if shares > 0 else 0.0
         ref5 = ref5d_dynamic.get(code) or float(ref5d_static.get(code) or 0)
         pct_5d = ((close - ref5) / ref5 * 100.0) if ref5 > 0 else None
+        if pct_5d is not None and (pct_5d < -50.0 or pct_5d > 80.0):
+            pct_5d = None
 
         rows.append({
             "code": code,
@@ -892,7 +945,7 @@ def main() -> int:
         "weak": {"col_label": "成交張數", "items": pack(b_weak, lambda r: f"{r['vol']:,}")},
         "strong_5d": {"col_label": "5日漲跌", "items": pack(b_strong_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
         "weak_5d": {"col_label": "5日漲跌", "items": pack(b_weak_5d, lambda r: f"{r['pct_5d']:+.1f}%")},
-        "gmma_touch": {"col_label": "觸發週期", "items": _scan_gmma_touch(rows, markets, max_candidates=120)},
+        "gmma_touch": {"col_label": "觸發週期", "items": _scan_gmma_touch(rows, markets, data_date=data_date, max_candidates=120)},
     }
 
     now_hm = now.strftime("%H:%M:%S")

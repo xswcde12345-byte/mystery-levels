@@ -5,6 +5,7 @@ name: TAIFEX dual-session 1m live bridge
 # - 台北週一至六 15:05–05:10 每 30 分鐘（含 05:10 夜盤收盤定稿）
 on:
   schedule:
+    - cron: "50 0 * * 1-5"
     - cron: "5,20,35,50 1-5 * * 1-5"
     - cron: "5,35 7-21 * * 1-5"
     - cron: "10 21 * * 1-5"

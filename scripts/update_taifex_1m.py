@@ -156,6 +156,12 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
             continue
         if o_v <= 0 or c_v <= 0 or not (0 <= hh <= 24 and 0 <= mm <= 60):
             continue
+        if h_v <= 0:
+            h_v = max(o_v, c_v)
+        if l_v <= 0:
+            l_v = min(o_v, c_v)
+        h_v = max(h_v, o_v, c_v)
+        l_v = min(l_v, o_v, c_v)
         if hh < 6:
             has_after_midnight = True
         parsed.append((hh, mm, o_v, h_v, l_v, c_v, v_v))
@@ -173,7 +179,8 @@ def _fetch_session_1m(cid: str, mtype: str, now: dt.datetime, apply_last_price: 
     else:
         if quote_date is not None:
             if has_after_midnight:
-                if quote_date.weekday() == 5 or quote_date == today:
+                # 若 CDate 為休市日（週六或國定假日，例如 1/1 凌晨收盤）或 CDate == today，必為凌晨收盤日
+                if (not _is_tw_trading_day(quote_date)) or quote_date == today:
                     night_am_date = quote_date
                     night_pm_date = quote_date - dt.timedelta(days=1)
                 else:
@@ -217,18 +224,23 @@ def main() -> int:
     args = ap.parse_args()
 
     now = _now_tw()
+    today = now.date()
     hhmm = now.hour * 100 + now.minute
-    in_day = 845 <= hhmm <= 1346
-    in_night = hhmm >= 1500 or hhmm <= 505
+    in_day = _is_tw_trading_day(today) and (845 <= hhmm <= 1346)
+    in_night = (_is_tw_trading_day(today) and hhmm >= 1500) or (
+        _is_tw_trading_day(today - dt.timedelta(days=1)) and hhmm <= 505
+    )
 
     day_bars, day_name = _fetch_session_1m("TXF", "0", now, apply_last_price=in_day)
     night_bars, night_name = _fetch_session_1m("TXF", "1", now, apply_last_price=in_night)
 
     by_ts: dict[str, list[Any]] = {}
+    prev_name = ""
     prev_path = Path(args.prev) if args.prev else Path(args.out)
     if prev_path.is_file():
         try:
             prev_obj = json.loads(prev_path.read_text(encoding="utf-8"))
+            prev_name = str(prev_obj.get("name") or "")
             for row in prev_obj.get("bars_1m") or []:
                 if isinstance(row, list) and len(row) >= 5 and isinstance(row[0], str):
                     by_ts[row[0]] = row
@@ -247,7 +259,7 @@ def main() -> int:
     # 保留最近 14 個日曆日（涵蓋春節長假）、最多 3600 根 1 分 K
     cutoff = (now - dt.timedelta(days=14)).strftime("%Y-%m-%d %H:%M")
     merged = [by_ts[k] for k in sorted(by_ts.keys()) if k >= cutoff][-3600:]
-    sym_name = (night_name if in_night else day_name) or day_name or night_name or "TXF"
+    sym_name = (night_name if in_night else day_name) or day_name or night_name or prev_name or "TXF"
 
     payload = {
         "schema": "taifex-1m-v1",

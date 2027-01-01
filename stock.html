@@ -90,7 +90,7 @@
   .d-body { flex: 1; overflow-y: auto; }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20261231h"></script>
+  <script src="dmii-engine.js?v=20270101a"></script>
 </head>
 <body>
 <header>
@@ -194,14 +194,18 @@ function goSym() { pickSym(document.getElementById('symInp').value); }
 function zoom(d) { S.visCount = Math.max(35, Math.min(180, S.visCount + d)); draw(); }
 function resetPan() { S.panOffset = 0; S.hoverIdx = -1; draw(); }
 
+let _loadSeq = 0;
 async function loadData(spin=false) {
+  const seq = ++_loadSeq, sym = S.symbol, tf = S.tf;
   if (spin) document.getElementById('srcLabel').textContent = '更新中';
   try {
-    const j = await window.DMIIEngine.fetchStock(S.symbol, S.tf);
+    const j = await window.DMIIEngine.fetchStock(sym, tf);
+    if (seq !== _loadSeq || sym !== S.symbol || tf !== S.tf) return; // 已切股或切週期，丟棄舊結果
     S.meta = j; S.bars = j.bars || [];
     document.getElementById('srcLabel').textContent = `${j.source || '即時'} ${j.updated_at || ''}`;
     draw();
   } catch (e) {
+    if (seq !== _loadSeq) return;
     document.getElementById('srcLabel').textContent = '重試中';
   }
 }
@@ -259,7 +263,9 @@ function renderGmmaList() {
     </div>`;
   }).join('');
 }
+let _rankSeq = 0;
 async function loadRank(board, btn) {
+  const rseq = ++_rankSeq;
   document.querySelectorAll('#rankModal [data-b]').forEach(b => b.classList.remove('on'));
   if (btn) btn.classList.add('on');
   const gtfBar = document.getElementById('gmmaTfBar');
@@ -268,6 +274,7 @@ async function loadRank(board, btn) {
   body.innerHTML = '<div style="padding:18px;text-align:center;color:#8c93a3;">讀取排行中...</div>';
   try {
     const j = await window.DMIIEngine.fetchRankings(board);
+    if (rseq !== _rankSeq) return; // 已切換其他榜單，丟棄舊結果
     document.getElementById('colMetric').textContent = j.col_label || '指標';
     if (board === 'gmma_touch') {
       _gmmaItems = j.items || [];
@@ -289,6 +296,7 @@ async function loadRank(board, btn) {
       </div>`;
     }).join('');
   } catch (e) {
+    if (rseq !== _rankSeq) return;
     body.innerHTML = '<div style="padding:18px;text-align:center;color:#f87171;">讀取失敗</div>';
   }
 }
@@ -531,7 +539,7 @@ const cvEl = document.getElementById('cv');
 let dX = 0, mv = false;
 cvEl.addEventListener('pointerdown', e => { S.dragging = true; dX = S.dragX = e.clientX; S.dragOff = S.panOffset; mv = false; cvEl.setPointerCapture(e.pointerId); });
 cvEl.addEventListener('pointermove', e => {
-  const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+  const r = cvEl.getBoundingClientRect(), pw = Math.max(1, r.width - 60), vis = getVis();
   if (!vis.length) return;
   if (S.dragging) {
     if (Math.abs(e.clientX - dX) > 6) mv = true;
@@ -545,7 +553,7 @@ cvEl.addEventListener('pointermove', e => {
 cvEl.addEventListener('pointerup', e => {
   S.dragging = false;
   if (!mv) {
-    const r = cvEl.getBoundingClientRect(), pw = r.width - 60, vis = getVis();
+    const r = cvEl.getBoundingClientRect(), pw = Math.max(1, r.width - 60), vis = getVis();
     if (vis.length) { S.hoverIdx = Math.max(0, Math.min(vis.length - 1, Math.floor(((e.clientX - r.left - 6)/pw)*vis.length))); draw(); }
   }
 });
