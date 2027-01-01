@@ -575,7 +575,7 @@ def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | 
     t15 = ""
 
     # 1d & 1w from a single 2y/1d fetch
-    daily_pts = _fetch_yahoo_chart_closes(ysym, "2y", "1d")
+    daily_pts = _fetch_yahoo_chart_closes(ysym, "3y", "1d")
     if len(daily_pts) >= 62:
         d_closes = [c for _, c in daily_pts]
         d_hits = _gmma_first_touch_indices(d_closes)
@@ -615,8 +615,6 @@ def _check_gmma_touch_one(row: dict[str, Any], market: str) -> dict[str, Any] | 
         "t15": t15,
         "_sort": (
             len(tfs),
-            1 if "1d" in tfs else 0,
-            1 if "1w" in tfs else 0,
             row["pct"],
             row["vol"],
         ),
@@ -628,14 +626,16 @@ def _scan_gmma_touch(
     markets: dict[str, str],
     max_candidates: int = 120,
 ) -> list[dict[str, Any]]:
-    active = [r for r in rows if not r["is_etf"] and r["vol"] >= 500]
-    primary = sorted([r for r in active if r["pct"] >= -0.5], key=lambda r: r["vol"], reverse=True)
-    if len(primary) < max_candidates:
-        seen = {r["code"] for r in primary}
-        extra = sorted([r for r in active if r["code"] not in seen], key=lambda r: r["vol"], reverse=True)
-        candidates = (primary + extra)[:max_candidates]
-    else:
-        candidates = primary[:max_candidates]
+    pool = [r for r in rows if not r["is_etf"] and r["vol"] >= 1000 and r["pct"] >= -0.5]
+    if len(pool) < max_candidates:
+        seen = {r["code"] for r in pool}
+        extra = [r for r in rows if not r["is_etf"] and r["vol"] >= 500 and r["code"] not in seen]
+        pool.extend(extra)
+    candidates = sorted(
+        pool,
+        key=lambda r: (1 if r["pct"] >= 0 else 0, r["vol"]),
+        reverse=True,
+    )[:max_candidates]
 
     hits: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=10) as ex:
