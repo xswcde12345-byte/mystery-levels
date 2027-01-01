@@ -269,12 +269,13 @@
       </div>
     </section>
 
-    <!-- 3 顆膠囊分頁切換 -->
+    <!-- 4 顆膠囊分頁切換 -->
     <div class="tab-bar">
       <div class="tabs" role="tablist" aria-label="選股檢視模式">
         <button type="button" role="tab" id="tab-intraday" data-tab="intraday" aria-selected="false" aria-controls="panel-intraday">盤中即時 <span class="cnt" id="cnt-intraday">—</span></button>
         <button type="button" role="tab" id="tab-close" data-tab="close" aria-selected="true" aria-controls="panel-close">收盤結果 <span class="cnt" id="cnt-close">—</span></button>
         <button type="button" role="tab" id="tab-livermore" data-tab="livermore" aria-selected="false" aria-controls="panel-livermore">利弗莫爾 <span class="cnt" id="cnt-livermore">—</span></button>
+        <button type="button" role="tab" id="tab-gmma" data-tab="gmma" aria-selected="false" aria-controls="panel-gmma">綠雲首碰 <span class="cnt" id="cnt-gmma">—</span></button>
       </div>
       <span class="row-hint" id="row-hint">點擊任一股票列查看詳細數據與走勢</span>
     </div>
@@ -336,6 +337,17 @@
       <p class="note" id="lm-warn"></p>
       <div class="tbl"><table class="core-tbl" id="lm-tbl" style="max-width:460px"></table></div>
       <p class="empty" id="lm-empty" hidden>目前沒有股票符合條件。</p>
+    </section>
+
+    <!-- 分頁 4：雲帶綠雲首碰紅雲（15分線） -->
+    <section class="card" id="panel-gmma" role="tabpanel" aria-labelledby="tab-gmma" hidden>
+      <div class="panel-head">
+        <h2>雲帶綠雲首碰紅雲｜15分線（<span id="gmma-n">0</span> 檔）</h2>
+      </div>
+      <div class="live-banner" id="gmma-banner">讀取中…</div>
+      <p class="note" id="gmma-warn"></p>
+      <div class="tbl"><table class="core-tbl" id="gmma-tbl" style="max-width:560px"></table></div>
+      <p class="empty" id="gmma-empty" hidden>目前暫無 15 分線綠雲首碰紅雲個股。</p>
     </section>
 
     <div class="callout">部位要小、跌破停損就走，買賣手續費加稅約 0.6% 要算進去。非投資建議，依公開歷史行情計算，僅供個人參考。</div>
@@ -426,6 +438,7 @@
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
   const MK = { L: '上市', O: '上櫃' };
   const INTRADAY_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/picks-live/intraday.json';
+  const DMII_RANKINGS_URL = 'https://raw.githubusercontent.com/xswcde12345-byte/mystery-levels/dmii-live/rankings.json';
 
   let IDX = null, cur = null, lastCloseDate = null, lastIntraday = null, lastLmClose = null;
   let FEAR_D = [], FEAR_S = [], FEAR_LATEST = null;
@@ -433,6 +446,7 @@
   let curCloseRows = [], curCloseYc = [], curCloseFear = null;
   let curLiveRows = [], curLiveYc = [], curLiveFear = null;
   let curLmRows = [], curLmLive = false, curLmDate = '';
+  let curGmmaRows = [], curGmmaUpdated = '';
   const yearCache = {};
 
   const fmt = (x, d) => (x == null || !Number.isFinite(Number(x))) ? '—' : Number(x).toFixed(d == null ? 2 : d);
@@ -478,7 +492,7 @@
   function setTab(name, byUser) {
     if (byUser) userPickedTab = true;
     activeTab = name;
-    ['intraday', 'close', 'livermore'].forEach((t) => {
+    ['intraday', 'close', 'livermore', 'gmma'].forEach((t) => {
       const btn = $('tab-' + t), panel = $('panel-' + t);
       const on = t === name;
       if (btn) btn.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -606,13 +620,34 @@
 
   // ---------- Stock Detail Modal ----------
   function openStockDetail(src, idx) {
-    let r = null, isLive = false, isLm = false, dateLabel = '';
+    let r = null, isLive = false, isLm = false, isGmma = false, dateLabel = '';
     if (src === 'close-a') { r = curCloseRows[idx]; dateLabel = (cur || '') + ' 收盤訊號'; }
     else if (src === 'close-k') { r = curCloseYc[idx]; dateLabel = (cur || '') + ' 收盤｜雲聰嚴選'; }
     else if (src === 'live-a') { r = curLiveRows[idx]; isLive = true; dateLabel = (lastIntraday && lastIntraday.session || '') + ' 盤中即時'; }
     else if (src === 'live-k') { r = curLiveYc[idx]; isLive = true; dateLabel = (lastIntraday && lastIntraday.session || '') + ' 盤中｜雲聰嚴選'; }
     else if (src === 'lm') { r = curLmRows[idx]; isLm = true; dateLabel = curLmDate + (curLmLive ? ' 盤中｜利弗莫爾關鍵點' : ' 收盤｜利弗莫爾關鍵點'); }
+    else if (src === 'gmma') { r = curGmmaRows[idx]; isGmma = true; dateLabel = (curGmmaUpdated ? curGmmaUpdated + '｜' : '') + '雲帶綠雲首碰紅雲（15分線）'; }
     if (!r) return;
+
+    if (isGmma) {
+      const trig = r.t15 ? '15分(' + r.t15 + ')' : '15分';
+      $('ms-title').innerHTML = esc(r.code) + ' ' + esc(r.name || '');
+      $('ms-sub').textContent = dateLabel;
+      $('ms-body').innerHTML =
+        '<div class="modal-kpis">' +
+          '<div class="stat modal-kpi"><label>現價</label><b>' + fmt(r.close) + '</b></div>' +
+          '<div class="stat modal-kpi"><label>漲跌幅</label><b class="' + cls(r.pct) + '">' + sgn(r.pct) + '</b></div>' +
+          '<div class="stat modal-kpi"><label>觸發週期</label><b>' + esc(trig) + '</b></div>' +
+        '</div>' +
+        '<div class="stat modal-section"><div class="modal-section-title">雲帶綠雲首碰紅雲（15分線）</div>' +
+        '<p class="note" style="margin:0">15 分 K 顧比短期組（綠雲）由下往上首次觸碰長期組（紅雲），盤中每 15 分鐘自動更新。</p></div>' +
+        '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<a class="btn primary" href="stock.html">前往個股雲帶看圖 →</a>' +
+          '<a class="btn" href="./#' + encodeURIComponent(r.code) + '">前往點位速查 →</a>' +
+        '</div>';
+      openModal('modal-stock');
+      return;
+    }
 
     const tags = [];
     if (r.m && MK[r.m]) tags.push('<span class="tag mk">' + MK[r.m] + '</span>');
@@ -1077,8 +1112,78 @@
     setInterval(refreshScreener, 300000);
   }
 
+  // ---------- 盤中雲帶綠雲首碰紅雲（15分線，每 15 分鐘更新） ----------
+  function isTwMarketOpen() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Taipei', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(new Date());
+      const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
+      const wd = get('weekday');
+      if (wd === 'Sat' || wd === 'Sun') return false;
+      const hhmm = (Number(get('hour')) % 24) * 60 + Number(get('minute'));
+      return hhmm >= 9 * 60 && hhmm <= 13 * 60 + 35;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function loadGmma15m() {
+    const banner = $('gmma-banner'), warn = $('gmma-warn'), tbl = $('gmma-tbl'), empty = $('gmma-empty');
+    if (!tbl) return;
+    try {
+      const res = await fetch(DMII_RANKINGS_URL + '?t=' + Date.now(), { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      const board = j && j.boards && j.boards.gmma_touch;
+      const rawItems = (board && Array.isArray(board.items)) ? board.items : [];
+      const rows = rawItems
+        .filter((it) => it && typeof it === 'object' && it.code && Array.isArray(it.tfs) && it.tfs.includes('15m'))
+        .map((it) => ({
+          code: String(it.code),
+          name: String(it.name || ''),
+          close: it.close,
+          pct: Number.isFinite(Number(it.pct)) ? Number(it.pct) : 0,
+          t15: it.t15 ? String(it.t15) : '',
+        }));
+      curGmmaRows = rows;
+      curGmmaUpdated = (j && j.updated_at) ? String(j.updated_at) : '';
+      const liveNow = isTwMarketOpen();
+      $('gmma-n').textContent = rows.length;
+      $('cnt-gmma').innerHTML = (liveNow ? '<span class="live-dot" style="width:6px;height:6px;margin-right:4px"></span>' : '') + rows.length + ' 檔';
+      banner.innerHTML = (liveNow ? '<span class="live-dot"></span>盤中掃描（每 15 分鐘更新）　' : '最新掃描（盤中每 15 分鐘自動更新）　') +
+        (curGmmaUpdated ? '更新：' + esc(curGmmaUpdated) : '');
+      warn.textContent = (board && (board.stale || board.error))
+        ? '⚠ 掃描異常（' + (board.error || '暫存舊資料') + '），目前顯示前次成功結果。'
+        : '僅篩選 15 分線首次由綠雲觸碰紅雲之個股；盤中 09:00–13:35 每 15 分鐘自動更新。';
+      tbl.innerHTML = rows.length
+        ? '<thead><tr><th>代號 / 名稱</th><th>現價</th><th>漲跌幅</th><th>觸發週期</th></tr></thead><tbody>' +
+          rows.map((r, idx) => {
+            const trig = r.t15 ? '15分(' + r.t15 + ')' : '15分';
+            return '<tr tabindex="0" data-src="gmma" data-idx="' + idx + '">' +
+              '<td><div class="stk-main"><div class="stk-top"><span class="stk-code">' + esc(r.code) + '</span></div><span class="stk-name">' + esc(r.name) + '</span></div></td>' +
+              '<td>' + fmt(r.close) + '</td>' +
+              '<td class="' + cls(r.pct) + '">' + sgn(r.pct) + '</td>' +
+              '<td class="na">' + esc(trig) + '</td></tr>';
+          }).join('') + '</tbody>'
+        : '';
+      tbl.parentNode.hidden = !rows.length;
+      empty.hidden = rows.length > 0;
+    } catch (e) {
+      if (!curGmmaRows.length) {
+        $('cnt-gmma').textContent = '—';
+        banner.textContent = '暫時無法讀取綠雲首碰資料，請稍後再試。';
+        warn.textContent = '';
+        tbl.parentNode.hidden = true;
+        empty.hidden = false;
+      }
+    }
+  }
+
   loadLm();
   setInterval(loadLm, 300000);
+  loadGmma15m();
+  setInterval(() => { if (isTwMarketOpen()) loadGmma15m(); }, 15 * 60 * 1000);
   init();
   initScreener();
 })();
