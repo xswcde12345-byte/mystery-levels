@@ -458,7 +458,7 @@
     try {
       var text = await _fetchGunzipText(GH_KLINE_BASE + '/' + fname);
       var lines = text.split(/\r?\n/);
-      var start = tf === '1d' ? 1 : Math.max(1, lines.length - 520);
+      var start = tf === '1d' ? 1 : Math.max(1, lines.length - 720);
       var rows = [];
       for (var i = start; i < lines.length; i++) {
         var ln = lines[i];
