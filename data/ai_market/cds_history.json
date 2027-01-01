@@ -152,7 +152,8 @@
         "2026-12-24": 357.5,
         "2026-12-25": 357.5,
         "2026-12-28": 358.5,
-        "2026-12-29": 359.5
+        "2026-12-29": 359.5,
+        "2026-12-30": 362.0
       },
       "latest_source": "Investing.com (ORCL5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/oracle-corporation-cds-5-year-usd"
@@ -287,7 +288,8 @@
         "2026-12-24": 280.277,
         "2026-12-25": 280.308,
         "2026-12-28": 280.362,
-        "2026-12-29": 280.501
+        "2026-12-29": 280.501,
+        "2026-12-30": 285.18
       },
       "latest_source": "Investing.com (SPEE5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/spcx-cds-5-year-usd"
@@ -444,7 +446,8 @@
         "2026-12-24": 137.808,
         "2026-12-25": 137.794,
         "2026-12-28": 138.629,
-        "2026-12-29": 138.718
+        "2026-12-29": 138.718,
+        "2026-12-30": 139.112
       },
       "latest_source": "Investing.com (AMD5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/amd-cds-5-year-usd"
@@ -601,7 +604,8 @@
         "2026-12-24": 142.114,
         "2026-12-25": 142.115,
         "2026-12-28": 142.114,
-        "2026-12-29": 142.125
+        "2026-12-29": 142.125,
+        "2026-12-30": 142.12
       },
       "latest_source": "Investing.com (INTC5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/intel-corp-cds-5-year-usd"
@@ -757,7 +761,8 @@
         "2026-12-24": 85.701,
         "2026-12-25": 85.7,
         "2026-12-28": 85.868,
-        "2026-12-29": 86.029
+        "2026-12-29": 86.029,
+        "2026-12-30": 86.366
       },
       "latest_source": "Investing.com (AMZN5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/amazon.com-inc-cds-5-year-usd"
@@ -914,7 +919,8 @@
         "2026-12-24": 43.397,
         "2026-12-25": 43.393,
         "2026-12-28": 43.888,
-        "2026-12-29": 43.876
+        "2026-12-29": 43.876,
+        "2026-12-30": 43.9
       },
       "latest_source": "Investing.com (MSFT5YUSAX)",
       "latest_url": "https://www.investing.com/rates-bonds/microsoft-corp-cds-5-year-usd"
@@ -942,11 +948,11 @@
     "NVIDIA": {
       "company": "NVIDIA",
       "value_bps": null,
-      "date": "2026-07-28",
-      "title": "Nvidia’s rising CDS the talk of Wall Street amid circular financing fears - Yahoo Finance",
-      "source": "Yahoo Finance",
-      "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOMDJuNGJ0ZWh6SDFKdTRNZkhJdE01TXg0eE1GWmQzMERDQjFpejFhVXo1QXFaMTRtTG5jVE5mT2QzTUZzMUJQeEYyWWo5S0N6YjB6XzFVOEtRR3BEUGppQ2Qzc09GNG5VV2JzYTRlZWFvRTNBcWxJQ2EteGNybmJYQWxrMmlYWnJPZFJoSFA3LVFnSFgtWDBB?oc=5",
-      "note": "主流媒體僅定性提及，查無確切 bps 報價"
+      "date": null,
+      "title": null,
+      "source": null,
+      "url": null,
+      "note": "查無權威公開報價"
     },
     "Broadcom": {
       "company": "Broadcom",
@@ -985,5 +991,5 @@
       "note": "查無權威公開報價"
     }
   },
-  "updated_at": "2026-12-31T17:37:23+08:00"
+  "updated_at": "2027-01-01T17:56:32+08:00"
 }
