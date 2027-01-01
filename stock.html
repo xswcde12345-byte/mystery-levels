@@ -94,7 +94,7 @@
   .d-body { flex: 1; overflow-y: auto; }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20270101f"></script>
+  <script src="dmii-engine.js?v=20270101g"></script>
 </head>
 <body>
 <header>
@@ -114,6 +114,7 @@
   </div>
   <div class="row">
     <button class="btn on" id="tog_k" onclick="togglePane('k')">K線</button>
+    <button class="btn on" id="tog_vol" onclick="togglePane('vol')">量</button>
     <button class="btn on" id="tog_osc" onclick="togglePane('osc')">OSC</button>
     <button class="btn on" id="tog_mao" onclick="togglePane('mao')">MAO</button>
     <button class="btn on" id="tog_sqz" onclick="togglePane('sqz')">SQZ</button>
@@ -174,7 +175,7 @@
 const S = {
   symbol: '2330', tf: '15m', bars: [], meta: {},
   recent: ['2330', '0050', '00712', '2317', '2454', '8069'],
-  show: { k: true, osc: true, mao: true, sqz: true, gmma: true, sig: true },
+  show: { k: true, vol: true, osc: true, mao: true, sqz: true, gmma: true, sig: true },
   visCount: 80, panOffset: 0, hoverIdx: -1,
   dragging: false, dragX: 0, dragOff: 0,
 };
@@ -496,11 +497,30 @@ function getVis() {
   return all.slice(Math.max(0, end - S.visCount), end);
 }
 
+function barLots(d) {
+  return Math.round(Number((d && d.volume) || 0) / 1000);
+}
+function fmtLotsTag(lots) {
+  const v = Math.max(0, Math.round(Number(lots) || 0));
+  if (v >= 100000) return (v / 10000).toFixed(0) + '萬';
+  if (v >= 10000) return (v / 10000).toFixed(1) + '萬';
+  return v.toLocaleString();
+}
+
 function updateHud(d) {
   const el = document.getElementById('hudBar');
   if (!d) { el.textContent = '無資料'; return; }
   const pct = S.meta.change_pct;
   const pctHtml = (pct != null) ? `<span class="${pct>=0?'up':'dn'}">(${pct>0?'+':''}${pct.toFixed(2)}%)</span>` : '';
+  const curLots = barLots(d);
+  const liveLots = S.meta.live_vol != null ? S.meta.live_vol : null;
+  let volHtml = '';
+  if (liveLots != null) {
+    volHtml = `<span style="color:#fde68a;">總量:${liveLots.toLocaleString()}張</span>`;
+    if (S.tf === '15m') volHtml += `<span style="color:#cbd5e1;">K量:${curLots.toLocaleString()}張</span>`;
+  } else {
+    volHtml = `<span style="color:#fde68a;">量:${curLots.toLocaleString()}張</span>`;
+  }
   let bb = '';
   if (d.bb_state === 'squeeze' && d.bb_bw_pct != null) bb += `<span class="tag-sq">BW壓縮(p${Math.round(d.bb_bw_pct)})</span>`;
   if (d.bb_state === 'hot' && d.bb_bw_pct != null) bb += `<span class="tag-hot">BW過熱(p${Math.round(d.bb_bw_pct)})</span>`;
@@ -519,6 +539,7 @@ function updateHud(d) {
     <span class="${d.close>=d.open?'up':'dn'}" style="font-weight:800;font-size:13px;">${d.close.toFixed(2)}</span>
     ${pctHtml}
     <span style="color:#9ca3af;">${d.time.slice(5)}</span>
+    ${volHtml}
     <span class="${d.st_bull?'up':'dn'}">ST:${d.st_val.toFixed(1)} ${d.st_bull?'紅多':'綠空'}</span>
     <span>ADX:${d.a1.toFixed(1)}</span>
     <span class="${d.osc>=0?'up':'dn'}">OSC:${d.osc>=0?'+':''}${d.osc.toFixed(1)}</span>
@@ -551,13 +572,14 @@ function draw() {
   const n = vis.length, step = plotW / Math.max(1, n);
   const xOf = i => padL + (i + 0.5) * step;
 
-  // 順序對齊 futures.html：K線 -> ST(10×2.5) 雲帶 -> DMIIOSC -> MAO -> SQZ
+  // 順序對齊 futures.html：K線 -> 成交量 -> ST(10×2.5) 雲帶 -> DMIIOSC -> MAO -> SQZ
   const active = [];
-  if (S.show.k) active.push(['k', 0.34]);
-  active.push(['st', 0.22]);
-  if (S.show.osc) active.push(['osc', 0.16]);
-  if (S.show.mao) active.push(['mao', 0.14]);
-  if (S.show.sqz) active.push(['sqz', 0.14]);
+  if (S.show.k) active.push(['k', 0.31]);
+  if (S.show.vol) active.push(['vol', 0.12]);
+  active.push(['st', 0.19]);
+  if (S.show.osc) active.push(['osc', 0.14]);
+  if (S.show.mao) active.push(['mao', 0.12]);
+  if (S.show.sqz) active.push(['sqz', 0.12]);
   const wSum = active.reduce((a, b) => a + b[1], 0);
   const P = {};
   let yCur = padT;
@@ -724,6 +746,39 @@ function draw() {
     ctx.fillText(kHdr, padL+2, top+1, Math.max(80, plotRight - padL - 6));
     const last = vis[n-1];
     rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(1), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
+  }
+
+  // 1.5) 成交量（張）+ MV5
+  if (P.vol) {
+    const { top, h } = P.vol, it = top + 12, ih = Math.max(14, h - 14);
+    ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
+    const lots = vis.map(barLots);
+    let vMax = 1;
+    for (let i = 0; i < n; i++) if (lots[i] > vMax) vMax = lots[i];
+    vMax *= 1.12;
+    const yV = v => it + ih * (1 - v / vMax);
+    const yBase = it + ih;
+    const bw = Math.max(1.4, Math.min(6.5, step * 0.62));
+    for (let i = 0; i < n; i++) {
+      const yv = yV(lots[i]);
+      ctx.fillStyle = vis[i].close >= vis[i].open ? 'rgba(255, 77, 79, 0.78)' : 'rgba(0, 200, 83, 0.78)';
+      ctx.fillRect(xOf(i) - bw / 2, yv, bw, Math.max(1, yBase - yv));
+    }
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 1.2; ctx.beginPath();
+    let mvOk = false;
+    for (let i = 0; i < n; i++) {
+      if (i < 4) continue;
+      const mv5 = (lots[i] + lots[i-1] + lots[i-2] + lots[i-3] + lots[i-4]) / 5;
+      mvOk ? ctx.lineTo(xOf(i), yV(mv5)) : ctx.moveTo(xOf(i), yV(mv5));
+      mvOk = true;
+    }
+    ctx.stroke();
+    const curLots = barLots(cur);
+    const liveStr = S.meta.live_vol != null ? ` 即時總量:${S.meta.live_vol.toLocaleString()}張` : '';
+    ctx.fillStyle = '#fde68a'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`成交量:${curLots.toLocaleString()}張${liveStr}`, padL + 2, top + 1);
+    const lastLots = lots[n - 1], lastBar = vis[n - 1];
+    rTag(ctx, W - padR + 2, Math.max(it + 8, Math.min(it + ih - 8, yV(lastLots))), fmtLotsTag(lastLots), lastBar.close >= lastBar.open ? '#ff4d4f' : '#00c853', '#fff');
   }
 
   // 2) SuperTrend(10×2.5) 紅綠雲帶

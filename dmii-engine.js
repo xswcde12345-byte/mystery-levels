@@ -803,13 +803,15 @@
         var nowHm = _nowTwStr().slice(0, 5);
         var hi = live.high || live.close, lo = live.low || live.close, op = live.open || live.close;
         var lastB = barsRaw[barsRaw.length - 1];
+        var liveVolShares = (live.vol > 0) ? Math.round(Number(live.vol) * 1000) : 0;
         if (tf === '1d') {
           if (lastB.time.indexOf(today) === 0) {
             lastB.close = live.close;
             lastB.high = Math.max(lastB.high, hi, live.close);
             lastB.low = Math.min(lastB.low, lo, live.close);
+            if (liveVolShares > 0) lastB.volume = Math.max(lastB.volume || 0, liveVolShares);
           } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
-            barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
+            barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: liveVolShares });
           }
         } else if (tf === '1w') {
           if (_weekMondayIso(lastB.time) === _weekMondayIso(today)) {
@@ -817,7 +819,7 @@
             lastB.high = Math.max(lastB.high, hi, live.close);
             lastB.low = Math.min(lastB.low, lo, live.close);
           } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
-            barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: live.vol || 0 });
+            barsRaw.push({ time: today, open: op, high: hi, low: lo, close: live.close, volume: liveVolShares });
           }
         } else if (!isHolidayOrWeekend && nowHm >= '09:00') {
           var hNum = parseInt(nowHm.slice(0, 2), 10);
@@ -836,6 +838,16 @@
             lastB.close = live.close;
             lastB.high = Math.max(lastB.high, live.close);
             lastB.low = Math.min(lastB.low, live.close);
+          }
+          if (liveVolShares > 0) {
+            var todaySum = 0;
+            for (var ti = barsRaw.length - 1; ti >= 0; ti--) {
+              if (String(barsRaw[ti].time || '').indexOf(today) !== 0) break;
+              todaySum += Number(barsRaw[ti].volume || 0);
+            }
+            if (liveVolShares > todaySum) {
+              barsRaw[barsRaw.length - 1].volume = Number(barsRaw[barsRaw.length - 1].volume || 0) + (liveVolShares - todaySum);
+            }
           }
         }
         src = 'Yahoo+Cnyes';
@@ -858,10 +870,12 @@
     }
 
     var bars = computeIndicators(barsRaw, false);
+    var liveVolLots = (live && live.vol > 0) ? Math.round(Number(live.vol)) : null;
     return {
       symbol: sym,
       name: name,
       change_pct: changePct !== null ? _round2(changePct) : null,
+      live_vol: liveVolLots,
       tf: tf,
       source: src,
       updated_at: _nowTwStr(),
