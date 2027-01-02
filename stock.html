@@ -929,9 +929,23 @@ function draw() {
   // Time axis & Crosshair
   ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   const ts = Math.max(1, Math.floor(n / 5));
+  let prevDay = '', lastLblRight = -1e9;
+  const maxRight = W - padR;
   for (let i = 0; i < n; i += ts) {
-    const t = vis[i].time;
-    ctx.fillText(t.length > 10 ? t.slice(11, 16) : t.slice(5), xOf(i), H - 2);
+    const t = String(vis[i].time || '');
+    let lbl;
+    if (t.length > 10) {
+      const day = t.slice(5, 10);
+      lbl = (day !== prevDay) ? (day + ' ' + t.slice(11, 16)) : t.slice(11, 16);
+      prevDay = day;
+    } else {
+      lbl = t.slice(5);
+    }
+    const tw = ctx.measureText(lbl).width;
+    const tx = Math.max(padL + tw / 2, Math.min(maxRight - tw / 2, xOf(i)));
+    if (tx - tw / 2 < lastLblRight + 8) continue;
+    ctx.fillText(lbl, tx, H - 2);
+    lastLblRight = tx + tw / 2;
   }
   if (S.hoverIdx >= 0 && S.hoverIdx < n) {
     ctx.strokeStyle = '#6c768a'; ctx.setLineDash([4,4]); ctx.beginPath();
