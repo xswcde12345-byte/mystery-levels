@@ -212,6 +212,7 @@
         <div class="seg" role="group" aria-label="時間範圍">
           <button type="button" id="scope-today" data-scope="today" aria-pressed="true">今日必看</button>
           <button type="button" id="scope-week" data-scope="week" aria-pressed="false">本週總覽</button>
+          <button type="button" id="scope-next" data-scope="next" aria-pressed="false">下週總覽</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
           <button type="button" class="tog" id="imp-toggle" aria-pressed="false">🔴 重大（點此含中等）</button>
@@ -219,7 +220,7 @@
         </div>
       </div>
       <div class="tabs" id="mkt-tabs" role="group" aria-label="市場篩選"></div>
-      <div class="hl-bar" id="hl-bar" hidden><b>本週焦點</b><span id="hl-text"></span></div>
+      <div class="hl-bar" id="hl-bar" hidden><b id="hl-title">本週焦點</b><span id="hl-text"></span></div>
       <div class="hl-bar" id="fomc-bar" hidden><b>FOMC 定價</b><span id="fomc-text"></span></div>
     </section>
 
@@ -372,19 +373,92 @@
   });
 
   // ---------- Filtering & Rendering ----------
+  function shiftIsoDate(iso, deltaDays) {
+    var parts = String(iso || "").split("-");
+    if (parts.length !== 3) return "";
+    var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + deltaDays));
+    var y = dt.getUTCFullYear();
+    var m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    var d = String(dt.getUTCDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
+
+  function getWeekBounds(todayIso) {
+    var d = state.data || {};
+    if (d.week_start && d.week_end && d.next_week_start && d.next_week_end) {
+      return {
+        weekStart: d.week_start,
+        weekEnd: d.week_end,
+        nextStart: d.next_week_start,
+        nextEnd: d.next_week_end
+      };
+    }
+    var parts = String(todayIso || "").split("-");
+    if (parts.length !== 3) return { weekStart: "", weekEnd: "", nextStart: "", nextEnd: "" };
+    var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+    var wd = (dt.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+    var ws = shiftIsoDate(todayIso, -wd);
+    return {
+      weekStart: ws,
+      weekEnd: shiftIsoDate(ws, 6),
+      nextStart: shiftIsoDate(ws, 7),
+      nextEnd: shiftIsoDate(ws, 13)
+    };
+  }
+
+  function extractHighlights(events) {
+    var out = [], seen = {};
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (ev.impact !== "high") continue;
+      var short = String(ev.title || "").replace(/（[^）]*）/g, "").trim();
+      if (!short || seen[short]) continue;
+      if (short.indexOf("休市") >= 0 && Object.keys(seen).some(function (x) { return x.indexOf("休市") >= 0; })) continue;
+      seen[short] = true;
+      out.push(short);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+
   function getBaseEvents() {
     var all = (state.data && Array.isArray(state.data.events)) ? state.data.events : [];
     var todayIso = (state.data && state.data.today) || todayTstIso();
+    var b = getWeekBounds(todayIso);
     return all.filter(function (ev) {
       if (state.scope === "today" && ev.date !== todayIso) return false;
+      if (state.scope === "week" && b.weekStart && b.weekEnd && (ev.date < b.weekStart || ev.date > b.weekEnd)) return false;
+      if (state.scope === "next" && b.nextStart && b.nextEnd && (ev.date < b.nextStart || ev.date > b.nextEnd)) return false;
       if (!state.includeMed && ev.impact !== "high") return false;
       return true;
     });
   }
 
+  function renderHighlights() {
+    if (!state.data) { $("hl-bar").hidden = true; return; }
+    var isNext = state.scope === "next";
+    var hl = isNext ? state.data.next_week_highlights : state.data.weekly_highlights;
+    if (!Array.isArray(hl)) {
+      var todayIso = state.data.today || todayTstIso();
+      var b = getWeekBounds(todayIso);
+      var lo = isNext ? b.nextStart : b.weekStart;
+      var hi = isNext ? b.nextEnd : b.weekEnd;
+      var scoped = (state.data.events || []).filter(function (ev) { return ev.date >= lo && ev.date <= hi; });
+      hl = extractHighlights(scoped);
+    }
+    $("hl-title").textContent = isNext ? "下週焦點" : "本週焦點";
+    if (hl.length) {
+      $("hl-text").textContent = hl.join(" ｜ ");
+      $("hl-bar").hidden = false;
+    } else {
+      $("hl-bar").hidden = true;
+    }
+  }
+
   function renderControls() {
     $("scope-today").setAttribute("aria-pressed", state.scope === "today" ? "true" : "false");
     $("scope-week").setAttribute("aria-pressed", state.scope === "week" ? "true" : "false");
+    $("scope-next").setAttribute("aria-pressed", state.scope === "next" ? "true" : "false");
     var impBtn = $("imp-toggle");
     impBtn.setAttribute("aria-pressed", state.includeMed ? "true" : "false");
     impBtn.textContent = state.includeMed ? "🟠 含中等（切回只看重大）" : "🔴 重大（點此含中等）";
@@ -395,23 +469,31 @@
       return '<button type="button" data-mkt="' + m.k + '" aria-pressed="' + (state.market === m.k ? "true" : "false") + '">' +
         m.label + ' <span class="cnt">' + cnt + '</span></button>';
     }).join("");
+    renderHighlights();
   }
 
   function renderTimeline(filtered, todayIso) {
-    $("h-tl").textContent = state.scope === "today" ? "今日必看時間軸" : "本週重點時間軸";
+    $("h-tl").textContent = state.scope === "today" ? "今日必看時間軸" : (state.scope === "next" ? "下週重點時間軸" : "本週重點時間軸");
     $("tl-sub").textContent = "共 " + filtered.length + " 筆｜台灣時間（TST）由早到晚";
 
     if (!filtered.length) {
       var msg = state.scope === "today"
         ? "今日無重大數據或權值財報，盤面以技術與籌碼為主"
-        : "目前篩選條件下無符合項目";
+        : (state.scope === "next" ? "下週目前篩選條件下無符合項目" : "目前篩選條件下無符合項目");
       var actions = [];
-      if (state.scope === "today") actions.push('<button type="button" class="btn" id="empty-to-week">切換查看本週總覽 →</button>');
+      if (state.scope === "today") {
+        actions.push('<button type="button" class="btn" id="empty-to-week">切換查看本週總覽 →</button>');
+        actions.push('<button type="button" class="btn" id="empty-to-next">查看下週總覽 →</button>');
+      } else if (state.scope === "week") {
+        actions.push('<button type="button" class="btn" id="empty-to-next">切換查看下週總覽 →</button>');
+      }
       if (!state.includeMed) actions.push('<button type="button" class="btn" id="empty-inc-med">改為顯示含中等事件</button>');
       $("tl-container").innerHTML = '<div class="empty-box"><p>' + msg + '</p>' +
         (actions.length ? '<div class="empty-actions">' + actions.join("") + '</div>' : '') + '</div>';
       var b1 = $("empty-to-week");
       if (b1) b1.onclick = function () { state.scope = "week"; render(); };
+      var b3 = $("empty-to-next");
+      if (b3) b3.onclick = function () { state.scope = "next"; render(); };
       var b2 = $("empty-inc-med");
       if (b2) b2.onclick = function () { state.includeMed = true; render(); };
       return;
@@ -450,7 +532,7 @@
       var evs = baseEvents.filter(function (e) { return e.market === m.k; });
       var body = evs.length
         ? '<ul class="mkt-list">' + evs.map(function (ev) {
-            var dtTxt = (state.scope === "week" ? shortDate(ev.date) + " " : "") + (ev.time || "");
+            var dtTxt = (state.scope !== "today" ? shortDate(ev.date) + " " : "") + (ev.time || "");
             return '<li class="mkt-item" tabindex="0" data-ev-id="' + esc(ev.id) + '">' +
               '<div class="mkt-item-left"><span class="dot ' + (ev.impact === "high" ? "high" : "med") + '"></span>' +
               '<span class="mkt-dt">' + esc(dtTxt) + '</span>' +
@@ -458,7 +540,7 @@
               '<div class="mkt-right"><span class="cat-pill">' + esc(ev.category || "") + '</span></div>' +
             '</li>';
           }).join("") + '</ul>'
-        : '<p class="meta" style="padding:8px 2px">' + (state.scope === "today" ? "今日無重點項目" : "本週無符合項目") + '</p>';
+        : '<p class="meta" style="padding:8px 2px">' + (state.scope === "today" ? "今日無重點項目" : (state.scope === "next" ? "下週無符合項目" : "本週無符合項目")) + '</p>';
       return '<div class="stat mkt-box"><div class="mkt-head"><h3>' + m.label + '</h3><span class="meta">' + evs.length + ' 筆</span></div>' + body + '</div>';
     }).join("");
     $("mkt-container").innerHTML = '<div class="mkt-grid">' + cards + '</div>';
@@ -486,13 +568,7 @@
     state.eventMap = {};
     (d.events || []).forEach(function (ev) { state.eventMap[ev.id] = ev; });
 
-    $("meta").textContent = "更新於 " + (d.updated_tst || "—") + "（台北時間）｜區間 " + (d.today || "—") + " ～ " + (d.window_end || "—") + "｜共 " + (d.total || 0) + " 筆";
-    if (Array.isArray(d.weekly_highlights) && d.weekly_highlights.length) {
-      $("hl-text").textContent = d.weekly_highlights.join(" ｜ ");
-      $("hl-bar").hidden = false;
-    } else {
-      $("hl-bar").hidden = true;
-    }
+    $("meta").textContent = "更新於 " + (d.updated_tst || "—") + "（台北時間）｜區間 " + (d.week_start || d.today || "—") + " ～ " + (d.window_end || "—") + "｜共 " + (d.total || 0) + " 筆";
     if (d.fomc_odds && Array.isArray(d.fomc_odds.meetings) && d.fomc_odds.meetings.length) {
       $("fomc-text").textContent = d.fomc_odds.meetings.map(function (m) {
         return m.title + "（" + m.end_date + "）：" + m.top.label + " " + m.top.prob_pct.toFixed(1) + "%";

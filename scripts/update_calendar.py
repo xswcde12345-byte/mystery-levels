@@ -1026,17 +1026,39 @@ def _write_gh_output(changed: bool) -> None:
         pass
 
 
+def _extract_highlights(events: list[dict[str, Any]], limit: int = 5) -> list[str]:
+    highlights: list[str] = []
+    seen_hl: set[str] = set()
+    for ev in events:
+        if ev.get("impact") != "high":
+            continue
+        t = (ev.get("title") or "").strip()
+        short = re.sub(r"（[^）]*）", "", t).strip()
+        if not short or short in seen_hl:
+            continue
+        if "休市" in short and any("休市" in x for x in seen_hl):
+            continue
+        seen_hl.add(short)
+        highlights.append(short)
+        if len(highlights) >= limit:
+            break
+    return highlights
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="更新今日焦點行事曆 JSON（news.json）")
     ap.add_argument("--out", required=True, help="輸出 JSON 路徑（例如 out/news.json）")
     ap.add_argument("--prev", default="", help="既有有效 JSON 路徑（全來源失敗時保留用）")
-    ap.add_argument("--days", type=int, default=7, help="往後涵蓋天數（預設 7 天）")
+    ap.add_argument("--days", type=int, default=7, help="往後至少涵蓋天數（預設 7 天，並自動延伸至下週日）")
     args = ap.parse_args()
 
     now_tst = dt.datetime.now(TST)
     today_tst = now_tst.date()
-    week_start_tst = today_tst - dt.timedelta(days=today_tst.weekday())  # 本週一，讓「本週總覽」完整含本週已公布與未來 7 天
-    end_tst = today_tst + dt.timedelta(days=max(1, args.days))
+    week_start_tst = today_tst - dt.timedelta(days=today_tst.weekday())  # 本週一，讓「本週總覽」完整含本週已公布與未公布事件
+    week_end_tst = week_start_tst + dt.timedelta(days=6)                 # 本週日
+    next_week_start_tst = week_start_tst + dt.timedelta(days=7)          # 下週一
+    next_week_end_tst = week_start_tst + dt.timedelta(days=13)           # 下週日
+    end_tst = max(today_tst + dt.timedelta(days=max(1, args.days)), next_week_end_tst)
 
     ff_events, ff_src = fetch_forexfactory(week_start_tst, end_tst)
     nq_events, nq_src = fetch_nasdaq_earnings(today_tst, end_tst)
@@ -1096,6 +1118,11 @@ def main() -> int:
     today_count = 0
     today_high = 0
     today_iso = today_tst.isoformat()
+    week_start_iso = week_start_tst.isoformat()
+    week_end_iso = week_end_tst.isoformat()
+    next_week_start_iso = next_week_start_tst.isoformat()
+    next_week_end_iso = next_week_end_tst.isoformat()
+
     for ev in all_events:
         mk = ev.get("market", "us")
         if mk in counts_by_market:
@@ -1105,34 +1132,28 @@ def main() -> int:
             if ev.get("impact") == "high":
                 today_high += 1
 
-    # 自動萃取本週重大焦點短標籤（最多 5 則，去重，便於前端一覽）
-    weekly_highlights: list[str] = []
-    seen_hl: set[str] = set()
-    for ev in all_events:
-        if ev.get("impact") != "high":
-            continue
-        t = (ev.get("title") or "").strip()
-        short = re.sub(r"（[^）]*）", "", t).strip()
-        if not short or short in seen_hl:
-            continue
-        if "休市" in short and any("休市" in x for x in seen_hl):
-            continue
-        seen_hl.add(short)
-        weekly_highlights.append(short)
-        if len(weekly_highlights) >= 5:
-            break
+    # 自動萃取本週與下週重大焦點短標籤（各最多 5 則，去重，規則完全一致）
+    this_week_events = [ev for ev in all_events if week_start_iso <= ev.get("date", "") <= week_end_iso]
+    next_week_events = [ev for ev in all_events if next_week_start_iso <= ev.get("date", "") <= next_week_end_iso]
+    weekly_highlights = _extract_highlights(this_week_events)
+    next_week_highlights = _extract_highlights(next_week_events)
 
     payload = {
         "schema": "daily-focus-v1",
         "generated_at": now_tst.isoformat(timespec="seconds"),
         "updated_tst": now_tst.strftime("%Y-%m-%d %H:%M"),
         "today": today_iso,
+        "week_start": week_start_iso,
+        "week_end": week_end_iso,
+        "next_week_start": next_week_start_iso,
+        "next_week_end": next_week_end_iso,
         "window_end": end_tst.isoformat(),
         "total": len(all_events),
         "today_count": today_count,
         "today_high": today_high,
         "counts_by_market": counts_by_market,
         "weekly_highlights": weekly_highlights,
+        "next_week_highlights": next_week_highlights,
         "fomc_odds": fomc_odds,
         "sources": sources,
         "events": all_events,
@@ -1142,8 +1163,8 @@ def main() -> int:
     _write_gh_output(True)
 
     print(
-        f"[update_calendar] OK {today_iso}..{end_tst.isoformat()} | "
-        f"total={len(all_events)} (today={today_count}, high={today_high}) | "
+        f"[update_calendar] OK {week_start_iso}..{end_tst.isoformat()} | "
+        f"total={len(all_events)} (today={today_count}, week={len(this_week_events)}, next_week={len(next_week_events)}, high={today_high}) | "
         f"by_market={counts_by_market}"
     )
     for s in sources:
