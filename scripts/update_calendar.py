@@ -45,6 +45,7 @@ FF_URLS = [
     "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
     "https://nfs.faireconomy.media/ff_calendar_nextweek.json",
 ]
+TV_ECO_URL = "https://economic-calendar.tradingview.com/events"
 NASDAQ_URL = "https://api.nasdaq.com/api/calendar/earnings?date={date}"
 TWSE_EXDIV_URL = "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL"
 
@@ -64,41 +65,100 @@ FF_COUNTRY_MAP: dict[str, tuple[str, str]] = {
     "CNY": ("cn", "🇨🇳"),
 }
 
+TV_COUNTRY_MAP: dict[str, tuple[str, str, str]] = {
+    "US": ("USD", "us", "🇺🇸"),
+    "JP": ("JPY", "jp", "🇯🇵"),
+    "EU": ("EUR", "eu", "🇪🇺"),
+    "GB": ("GBP", "eu", "🇬🇧"),
+    "CN": ("CNY", "cn", "🇨🇳"),
+    "TW": ("TWD", "tw", "🇹🇼"),
+}
+
+# TradingView 中等重要度但屬市場一線風向球者，自動升格為重大（high）
+TV_PROMOTE_HIGH_KEYS = (
+    "adp employment", "non farm payroll", "non-farm payroll", "jolts job openings",
+    "ism manufacturing pmi", "ism services pmi", "unemployment rate",
+    "core inflation rate yoy", "inflation rate yoy", "core pce", "pce price",
+    "fomc", "interest rate decision", "retail sales mom", "gdp growth rate",
+    "initial jobless claims", "michigan consumer sentiment", "ppi mom", "core ppi",
+)
+
+# TradingView 中等重要度白名單（過濾過度瑣碎分項，保留具參考價值的總經數據）
+TV_MED_KEEP_KEYS = (
+    "ism manufacturing employment", "core inflation rate mom", "inflation rate mom",
+    "retail sales", "unemployment", "industrial production", "durable goods",
+    "housing starts", "building permits", "existing home", "new home",
+    "ppi", "pmi", "gdp", "trade balance", "balance of trade",
+    "exports yoy", "imports yoy", "consumer confidence", "tankan", "ifo", "zew",
+)
+
 ECO_ZH: list[tuple[str, str]] = [
     # 美國聯準會與總經
     ("Federal Funds Rate", "聯準會利率決議"),
+    ("Fed Interest Rate Decision", "聯準會利率決議"),
     ("FOMC Economic Projections", "FOMC 經濟預測／點陣圖"),
     ("FOMC Statement", "FOMC 利率聲明"),
     ("FOMC Press Conference", "FOMC 記者會"),
     ("FOMC Meeting Minutes", "FOMC 會議紀要"),
+    ("FOMC Minutes", "FOMC 會議紀要"),
+    ("Core Inflation Rate YoY Flash", "核心 CPI 年率初值"),
+    ("Core Inflation Rate MoM Flash", "核心 CPI 月率初值"),
+    ("Inflation Rate YoY Flash", "CPI 年率初值"),
+    ("Inflation Rate MoM Flash", "CPI 月率初值"),
+    ("Core Inflation Rate YoY", "核心 CPI 年率"),
+    ("Core Inflation Rate MoM", "核心 CPI 月率"),
+    ("Inflation Rate YoY", "CPI 年率"),
+    ("Inflation Rate MoM", "CPI 月率"),
     ("Core CPI m/m", "核心 CPI 月率"),
     ("Core CPI y/y", "核心 CPI 年率"),
     ("CPI m/m", "CPI 月率"),
     ("CPI y/y", "CPI 年率"),
     ("Core PCE Price Index m/m", "核心 PCE 月率"),
     ("Core PCE Price Index y/y", "核心 PCE 年率"),
+    ("Core PCE Price Index MoM", "核心 PCE 月率"),
+    ("Core PCE Price Index YoY", "核心 PCE 年率"),
     ("PCE Price Index m/m", "PCE 月率"),
     ("PCE Price Index y/y", "PCE 年率"),
+    ("PCE Price Index MoM", "PCE 月率"),
+    ("PCE Price Index YoY", "PCE 年率"),
     ("Core PPI m/m", "核心 PPI 月率"),
     ("Core PPI y/y", "核心 PPI 年率"),
+    ("Core PPI MoM", "核心 PPI 月率"),
+    ("Core PPI YoY", "核心 PPI 年率"),
     ("PPI m/m", "PPI 月率"),
     ("PPI y/y", "PPI 年率"),
+    ("PPI MoM", "PPI 月率"),
+    ("PPI YoY", "PPI 年率"),
     ("Non-Farm Employment Change", "美國非農就業人數"),
+    ("Non Farm Payrolls", "美國非農就業人數"),
+    ("Non-Farm Payrolls", "美國非農就業人數"),
     ("Unemployment Rate", "失業率"),
     ("Unemployment Claims", "初領失業金人數"),
+    ("Initial Jobless Claims", "初領失業金人數"),
     ("Average Hourly Earnings m/m", "平均時薪月率"),
+    ("Average Hourly Earnings MoM", "平均時薪月率"),
     ("ADP Non-Farm Employment Change", "ADP 小非農就業"),
+    ("ADP Employment Change", "ADP 小非農就業"),
     ("JOLTS Job Openings", "JOLTS 職位空缺"),
+    ("JOLTs Job Openings", "JOLTS 職位空缺"),
     ("Core Retail Sales m/m", "核心零售銷售月率"),
+    ("Core Retail Sales MoM", "核心零售銷售月率"),
     ("Retail Sales m/m", "零售銷售月率"),
+    ("Retail Sales MoM", "零售銷售月率"),
     ("Retail Sales y/y", "零售銷售年率"),
+    ("Retail Sales YoY", "零售銷售年率"),
     ("ISM Manufacturing PMI", "ISM 製造業 PMI"),
     ("ISM Services PMI", "ISM 服務業 PMI"),
+    ("ISM Manufacturing Employment", "ISM 製造業就業指數"),
     ("ISM Manufacturing Prices", "ISM 製造業物價指數"),
     ("Flash Manufacturing PMI", "製造業 PMI 初值"),
     ("Flash Services PMI", "服務業 PMI 初值"),
     ("Final Manufacturing PMI", "製造業 PMI 終值"),
     ("Final Services PMI", "服務業 PMI 終值"),
+    ("RatingDog Manufacturing PMI", "財新製造業 PMI"),
+    ("RatingDog Services PMI", "財新服務業 PMI"),
+    ("NBS Manufacturing PMI", "官方製造業 PMI"),
+    ("NBS Non Manufacturing PMI", "官方非製造業 PMI"),
     ("Manufacturing PMI", "製造業 PMI"),
     ("Non-Manufacturing PMI", "非製造業 PMI"),
     ("Services PMI", "服務業 PMI"),
@@ -107,14 +167,20 @@ ECO_ZH: list[tuple[str, str]] = [
     ("Advance GDP q/q", "GDP 季率初值"),
     ("Prelim GDP q/q", "GDP 季率修正值"),
     ("Final GDP q/q", "GDP 季率終值"),
+    ("GDP Growth Rate QoQ", "GDP 季率"),
+    ("GDP Growth Rate YoY", "GDP 年率"),
     ("GDP q/q", "GDP 季率"),
     ("GDP m/m", "GDP 月率"),
     ("GDP q/y", "GDP 年率"),
     ("GDP y/y", "GDP 年率"),
     ("Prelim UoM Consumer Sentiment", "密大消費者信心初值"),
+    ("Michigan Consumer Sentiment Prel", "密大消費者信心初值"),
     ("Revised UoM Consumer Sentiment", "密大消費者信心終值"),
+    ("Michigan Consumer Sentiment Final", "密大消費者信心終值"),
     ("CB Consumer Confidence", "諮商會消費者信心"),
+    ("Consumer Confidence", "消費者信心指數"),
     ("Durable Goods Orders m/m", "耐久財訂單月率"),
+    ("Durable Goods Orders MoM", "耐久財訂單月率"),
     ("Core Durable Goods Orders m/m", "核心耐久財訂單月率"),
     ("Existing Home Sales", "成屋銷售"),
     ("New Home Sales", "新屋銷售"),
@@ -137,6 +203,7 @@ ECO_ZH: list[tuple[str, str]] = [
     ("Treasury Sec Bessent Speaks", "美財長貝森特談話"),
     # 日本
     ("BOJ Policy Rate", "日本央行利率決議"),
+    ("BoJ Interest Rate Decision", "日本央行利率決議"),
     ("BOJ Monetary Policy Statement", "日本央行利率聲明"),
     ("BOJ Outlook Report", "日本央行經濟展望報告"),
     ("BOJ Press Conference", "日本央行記者會"),
@@ -150,10 +217,12 @@ ECO_ZH: list[tuple[str, str]] = [
     ("Average Cash Earnings y/y", "日本平均現金薪資年率"),
     # 歐元區／英國
     ("Main Refinancing Rate", "歐洲央行利率決議"),
+    ("ECB Interest Rate Decision", "歐洲央行利率決議"),
     ("Monetary Policy Statement", "央行貨幣政策聲明"),
     ("ECB Press Conference", "歐洲央行記者會"),
     ("ECB President Lagarde Speaks", "歐央行長拉加德談話"),
     ("Official Bank Rate", "英國央行利率決議"),
+    ("BoE Interest Rate Decision", "英國央行利率決議"),
     ("MPC Official Bank Rate Votes", "英國央行利率投票比"),
     ("BOE Monetary Policy Report", "英國央行貨幣政策報告"),
     ("BOE Gov Bailey Speaks", "英央行長貝利談話"),
@@ -163,17 +232,20 @@ ECO_ZH: list[tuple[str, str]] = [
     ("Core CPI Flash Estimate y/y", "歐元區核心 CPI 年率初值"),
     ("CPI Flash Estimate y/y", "歐元區 CPI 年率初值"),
     ("Claimant Count Change", "英國失業金申請人數變動"),
-    # 中國
+    # 中國／亞洲貿易
     ("Industrial Production y/y", "工業增加值年率"),
     ("Fixed Asset Investment ytd/y", "固定資產投資年率"),
+    ("Balance of Trade", "貿易帳"),
     ("Trade Balance", "貿易帳"),
+    ("Exports YoY", "出口年率"),
+    ("Imports YoY", "進口年率"),
     ("USD-Denominated Trade Balance", "美元計價貿易帳"),
     ("1-y Loan Prime Rate", "中國 1 年期 LPR"),
     ("5-y Loan Prime Rate", "中國 5 年期 LPR"),
     ("New Loans", "新增人民幣貸款"),
 ]
 
-COUNTRY_PREFIX = {"USD": "美國", "JPY": "日本", "EUR": "歐元區", "GBP": "英國", "CNY": "中國"}
+COUNTRY_PREFIX = {"USD": "美國", "JPY": "日本", "EUR": "歐元區", "GBP": "英國", "CNY": "中國", "TWD": "台灣"}
 
 # Forex Factory 在淡季／跨年週常將關鍵數據降標為 Low；命中以下白名單仍收錄並給予適當重要度
 FF_LOW_HIGH_KEYS: tuple[str, ...] = (
@@ -417,6 +489,200 @@ def fetch_forexfactory(start_d: dt.date, end_d: dt.date) -> tuple[list[dict[str,
         "ok": ok,
         "count": len(events),
         "error": "; ".join(errors) if not ok else "",
+    }
+
+
+def _fmt_tv_val(val: Any, scale: str | None, unit: str | None) -> str:
+    if val is None or val == "":
+        return ""
+    try:
+        num = float(val)
+        s = f"{num:g}"
+    except Exception:
+        s = str(val).strip()
+    sc = (scale or "").strip()
+    un = (unit or "").strip()
+    if un == "$":
+        return f"${s}{sc}"
+    if un == "%":
+        return f"{s}%"
+    return f"{s}{sc}{un}"
+
+
+def _eco_topic(title_en: str) -> str:
+    low = (title_en or "").lower()
+    if "adp" in low:
+        return "adp"
+    if "non-farm" in low or "non farm" in low:
+        return "nfp"
+    if "jolts" in low:
+        return "jolts"
+    if "ism" in low and ("manufact" in low or "mfg" in low):
+        return "ism_mfg" if "pmi" in low else "ism_mfg_sub"
+    if "ism" in low and ("service" in low or "non-manufact" in low):
+        return "ism_svc" if "pmi" in low else "ism_svc_sub"
+    if "unemployment rate" in low:
+        return "unemp_rate"
+    if "jobless claims" in low or "unemployment claims" in low:
+        return "claims"
+    if "core" in low and ("cpi" in low or "inflation" in low):
+        return "core_cpi"
+    if "cpi" in low or "inflation" in low:
+        return "cpi"
+    if "core" in low and "pce" in low:
+        return "core_pce"
+    if "pce" in low:
+        return "pce"
+    if "ppi" in low:
+        return "ppi"
+    if "retail sales" in low:
+        return "retail"
+    if "michigan" in low or "uom" in low:
+        return "michigan"
+    if "fomc" in low or "interest rate decision" in low or "federal funds rate" in low:
+        return "rate"
+    if "gdp" in low:
+        return "gdp"
+    return ""
+
+
+def fetch_tradingview_eco(
+    start_d: dt.date,
+    end_d: dt.date,
+    existing_events: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    seen_title: set[tuple[str, str, str, str]] = set()
+    seen_topic: set[tuple[str, str, str, str]] = set()
+
+    for ev in existing_events:
+        mk = ev.get("market", "")
+        ds = ev.get("date", "")
+        ts = ev.get("time", "")
+        tzh = ev.get("title", "")
+        if mk and ds:
+            seen_title.add((mk, ds, ts, tzh))
+            tp = _eco_topic(ev.get("title_en", ""))
+            if tp:
+                seen_topic.add((mk, ds, ts, tp))
+
+    url = (
+        f"{TV_ECO_URL}?from={start_d.isoformat()}T00:00:00.000Z"
+        f"&to={end_d.isoformat()}T23:59:59.000Z"
+        f"&countries={','.join(TV_COUNTRY_MAP.keys())}"
+    )
+    headers = {
+        "User-Agent": UA,
+        "Origin": "https://www.tradingview.com",
+        "Referer": "https://www.tradingview.com/",
+        "Accept": "application/json",
+    }
+    err_msg = ""
+    ok = False
+    try:
+        j = _http_json(url, headers=headers, timeout=15)
+        raw_list = (j or {}).get("result")
+        if not isinstance(raw_list, list):
+            raise ValueError("non-list result")
+        ok = True
+        local_seen: set[tuple[str, str, str, str]] = set()
+        for item in raw_list:
+            if not isinstance(item, dict):
+                continue
+            cc = (item.get("country") or "").strip().upper()
+            if cc not in TV_COUNTRY_MAP:
+                continue
+            imp_num = item.get("importance")
+            if imp_num not in (0, 1):
+                continue
+            title_en = (item.get("title") or "").strip()
+            if not title_en:
+                continue
+            t_low = title_en.lower()
+            if imp_num == 1:
+                impact = "high"
+            elif any(k in t_low for k in TV_PROMOTE_HIGH_KEYS):
+                impact = "high"
+            elif any(k in t_low for k in TV_MED_KEEP_KEYS):
+                impact = "medium"
+            else:
+                continue
+
+            ds_raw = (item.get("date") or "").strip()
+            if not ds_raw:
+                continue
+            try:
+                dt_obj = dt.datetime.fromisoformat(ds_raw.replace("Z", "+00:00")).astimezone(TST)
+            except Exception:
+                continue
+            ev_d = dt_obj.date()
+            if ev_d < start_d or ev_d > end_d:
+                continue
+
+            date_str = ev_d.isoformat()
+            time_str = dt_obj.strftime("%H:%M")
+            cur_code, mkt_key, flag = TV_COUNTRY_MAP[cc]
+            lkey = (cc, t_low, date_str, time_str)
+            if lkey in local_seen:
+                continue
+            local_seen.add(lkey)
+
+            title_zh = _translate_eco(cur_code, title_en)
+            if (mkt_key, date_str, time_str, title_zh) in seen_title:
+                continue
+            tp = _eco_topic(title_en)
+            if tp and (mkt_key, date_str, time_str, tp) in seen_topic:
+                continue
+
+            scale = item.get("scale")
+            unit = item.get("unit")
+            forecast = _fmt_tv_val(item.get("forecast"), scale, unit)
+            previous = _fmt_tv_val(item.get("previous"), scale, unit)
+            actual = _fmt_tv_val(item.get("actual"), scale, unit)
+            parts = []
+            if actual:
+                parts.append(f"實際 {actual}")
+            if forecast:
+                parts.append(f"預期 {forecast}")
+            if previous:
+                parts.append(f"前值 {previous}")
+            metric_text = " · ".join(parts) if parts else "無預期值"
+
+            seen_title.add((mkt_key, date_str, time_str, title_zh))
+            if tp:
+                seen_topic.add((mkt_key, date_str, time_str, tp))
+
+            events.append({
+                "id": f"tv-{cc}-{date_str}-{time_str}-{abs(hash(title_en)) % 100000}",
+                "date": date_str,
+                "time": time_str,
+                "time_sort": time_str,
+                "session_tag": "",
+                "market": mkt_key,
+                "flag": flag,
+                "market_label": MARKET_META[mkt_key]["label"],
+                "title": title_zh,
+                "title_en": title_en,
+                "impact": impact,
+                "category": "總經",
+                "metric_text": metric_text,
+                "forecast": forecast,
+                "previous": previous,
+                "actual": actual,
+                "detail": _eco_detail(title_en, cur_code),
+                "source": "TradingView 全球總經",
+                "url": "https://www.tradingview.com/economic-calendar/",
+            })
+    except Exception as exc:
+        err_msg = str(exc)
+        print(f"::warning::TradingView economic calendar fetch failed: {exc}", file=sys.stderr)
+
+    return events, {
+        "id": "tradingview_eco",
+        "name": "TradingView 全球總經（含下週）",
+        "ok": ok,
+        "count": len(events),
+        "error": err_msg,
     }
 
 
@@ -1061,6 +1327,7 @@ def main() -> int:
     end_tst = max(today_tst + dt.timedelta(days=max(1, args.days)), next_week_end_tst)
 
     ff_events, ff_src = fetch_forexfactory(week_start_tst, end_tst)
+    tv_events, tv_src = fetch_tradingview_eco(week_start_tst, end_tst, ff_events)
     nq_events, nq_src = fetch_nasdaq_earnings(today_tst, end_tst)
     tw_events, tw_src = fetch_twse_exdiv(week_start_tst, end_tst)
     yf_events, yf_src = fetch_yfinance_leaders(today_tst, end_tst, include_us_fallback=not nq_src["ok"])
@@ -1081,13 +1348,14 @@ def main() -> int:
 
     sources = [
         ff_src,
+        tv_src,
         nq_src,
         tw_src,
         yf_src,
         {"id": "fomc_odds", "name": "FOMC 利率定價機率", "ok": bool(fomc_odds), "count": len((fomc_odds or {}).get("meetings", [])), "error": "" if fomc_odds else "fetch failed"},
         {"id": "structural", "name": "固定週期事件推算", "ok": True, "count": len(struct_events), "error": ""},
     ]
-    external_ok = sum(1 for s in (ff_src, nq_src, tw_src, yf_src) if s["ok"])
+    external_ok = sum(1 for s in (ff_src, tv_src, nq_src, tw_src, yf_src) if s["ok"])
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1103,7 +1371,7 @@ def main() -> int:
         # 沒有舊檔時仍輸出合法結構（含固定週期事件）並軟性 exit 0
         print("::warning::update_calendar: no previous JSON found; writing structural-only fallback", file=sys.stderr)
 
-    all_events = ff_events + nq_events + tw_events + yf_events + struct_events
+    all_events = ff_events + tv_events + nq_events + tw_events + yf_events + struct_events
     all_events.sort(
         key=lambda e: (
             e.get("date", "9999-99-99"),
