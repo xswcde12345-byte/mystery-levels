@@ -92,9 +92,18 @@
   .r-head { font-size: 11px; color: var(--muted); padding: 5px 10px; font-weight: 600; border-bottom: 1px solid var(--border); }
   .num { text-align: right; font-family: "Consolas", monospace; font-weight: 600; }
   .d-body { flex: 1; overflow-y: auto; }
+  @media (max-width: 480px) {
+    header { padding: 5px 6px; gap: 4px; }
+    .row { gap: 3px; }
+    .inp-box input { width: 46px; font-size: 12px; padding: 2px 3px; }
+    .btn { padding: 3px 5px; font-size: 11px; }
+    .zoom-tools { gap: 3px; }
+    .zoom-tools button { padding: 2px 6px; font-size: 11px; }
+    .status { display: none; }
+  }
 </style>
   <link rel="icon" href="data:,">
-  <script src="dmii-engine.js?v=20270101g"></script>
+  <script src="dmii-engine.js?v=20270102a"></script>
 </head>
 <body>
 <header>
@@ -497,8 +506,13 @@ function getVis() {
   return all.slice(Math.max(0, end - S.visCount), end);
 }
 
+const fn = (v, d = 1) => (v != null && v !== '' && Number.isFinite(Number(v))) ? Number(v).toFixed(d) : '-';
+const sgn = (v, d = 1) => (v != null && v !== '' && Number.isFinite(Number(v))) ? ((Number(v) >= 0 ? '+' : '') + Number(v).toFixed(d)) : '-';
+const fmtPx = v => { if (v == null || v === '') return '-'; const x = Number(v); return Number.isFinite(x) ? x.toFixed(x < 100 ? 2 : 1) : '-'; };
+
 function barLots(d) {
-  return Math.round(Number((d && d.volume) || 0) / 1000);
+  const v = Number(d && d.volume);
+  return Number.isFinite(v) ? Math.round(v / 1000) : 0;
 }
 function fmtLotsTag(lots) {
   const v = Math.max(0, Math.round(Number(lots) || 0));
@@ -507,23 +521,28 @@ function fmtLotsTag(lots) {
   return v.toLocaleString();
 }
 
-function updateHud(d) {
+function updateHud(d, isLast = true) {
   const el = document.getElementById('hudBar');
   if (!d) { el.textContent = '無資料'; return; }
-  const pct = S.meta.change_pct;
-  const pctHtml = (pct != null) ? `<span class="${pct>=0?'up':'dn'}">(${pct>0?'+':''}${pct.toFixed(2)}%)</span>` : '';
+  const pct = Number(S.meta.change_pct);
+  const pctHtml = (S.meta.change_pct != null && Number.isFinite(pct)) ? `<span class="${pct>=0?'up':'dn'}">(${pct>0?'+':''}${pct.toFixed(2)}%)</span>` : '';
   const curLots = barLots(d);
-  const liveLots = S.meta.live_vol != null ? S.meta.live_vol : null;
+  const liveLots = (S.meta.live_vol != null && Number.isFinite(Number(S.meta.live_vol))) ? Math.round(Number(S.meta.live_vol)) : null;
   let volHtml = '';
-  if (liveLots != null) {
-    volHtml = `<span style="color:#fde68a;">總量:${liveLots.toLocaleString()}張</span>`;
-    if (S.tf === '15m') volHtml += `<span style="color:#cbd5e1;">K量:${curLots.toLocaleString()}張</span>`;
+  if (liveLots != null && isLast) {
+    if (S.tf === '1w') {
+      volHtml = `<span style="color:#fde68a;">今日總量:${liveLots.toLocaleString()}張</span><span style="color:#cbd5e1;">本週量:${curLots.toLocaleString()}張</span>`;
+    } else if (S.tf === '15m') {
+      volHtml = `<span style="color:#fde68a;">總量:${liveLots.toLocaleString()}張</span><span style="color:#cbd5e1;">K量:${curLots.toLocaleString()}張</span>`;
+    } else {
+      volHtml = `<span style="color:#fde68a;">總量:${liveLots.toLocaleString()}張</span>`;
+    }
   } else {
     volHtml = `<span style="color:#fde68a;">量:${curLots.toLocaleString()}張</span>`;
   }
   let bb = '';
-  if (d.bb_state === 'squeeze' && d.bb_bw_pct != null) bb += `<span class="tag-sq">BW壓縮(p${Math.round(d.bb_bw_pct)})</span>`;
-  if (d.bb_state === 'hot' && d.bb_bw_pct != null) bb += `<span class="tag-hot">BW過熱(p${Math.round(d.bb_bw_pct)})</span>`;
+  if (d.bb_state === 'squeeze' && d.bb_bw_pct != null && Number.isFinite(Number(d.bb_bw_pct))) bb += `<span class="tag-sq">BW壓縮(p${Math.round(Number(d.bb_bw_pct))})</span>`;
+  if (d.bb_state === 'hot' && d.bb_bw_pct != null && Number.isFinite(Number(d.bb_bw_pct))) bb += `<span class="tag-hot">BW過熱(p${Math.round(Number(d.bb_bw_pct))})</span>`;
   if (d.bb_breakout === 'long') bb += `<span class="tag-long">▲突破多</span>`;
   if (d.bb_breakout === 'short') bb += `<span class="tag-short">▼突破空</span>`;
   if (d.sqz_on) bb += `<span class="tag-sqz-on">SQZ擠壓</span>`;
@@ -534,21 +553,24 @@ function updateHud(d) {
     const gSym = d.gmma_sig === 'long' ? '▲' : (d.gmma_sig === 'short' ? '▼' : '×');
     bb += `<span class="${gCls}">${gSym}${d.gmma_label}</span>`;
   }
+  const cUp = Number(d.close) >= Number(d.open);
+  const oUp = Number(d.osc) >= 0;
   el.innerHTML = `
     <span style="font-weight:700;color:#93c5fd;">${S.meta.symbol||S.symbol} ${S.meta.name||''}</span>
-    <span class="${d.close>=d.open?'up':'dn'}" style="font-weight:800;font-size:13px;">${d.close.toFixed(2)}</span>
+    <span class="${cUp?'up':'dn'}" style="font-weight:800;font-size:13px;">${fn(d.close, 2)}</span>
     ${pctHtml}
-    <span style="color:#9ca3af;">${d.time.slice(5)}</span>
+    <span style="color:#9ca3af;">${String(d.time || '').slice(5)}</span>
     ${volHtml}
-    <span class="${d.st_bull?'up':'dn'}">ST:${d.st_val.toFixed(1)} ${d.st_bull?'紅多':'綠空'}</span>
-    <span>ADX:${d.a1.toFixed(1)}</span>
-    <span class="${d.osc>=0?'up':'dn'}">OSC:${d.osc>=0?'+':''}${d.osc.toFixed(1)}</span>
-    <span>MAO:${d.mao>=0?'+':''}${d.mao.toFixed(1)}</span>
+    <span class="${d.st_bull?'up':'dn'}">ST:${fmtPx(d.st_val)} ${d.st_bull?'紅多':'綠空'}</span>
+    <span>ADX:${fn(d.a1, 1)}</span>
+    <span class="${oUp?'up':'dn'}">OSC:${sgn(d.osc, 1)}</span>
+    <span>MAO:${sgn(d.mao, 1)}</span>
     ${bb}
   `;
 }
 
 function rTag(ctx, x, y, txt, bg, fg) {
+  if (!Number.isFinite(y)) return;
   ctx.font = 'bold 10px Consolas, monospace';
   ctx.fillStyle = bg; ctx.fillRect(x, y - 7.5, 50, 15);
   ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -564,8 +586,9 @@ function draw() {
   ctx.fillStyle = '#111317'; ctx.fillRect(0, 0, W, H);
 
   const vis = getVis(); if (!vis.length) { updateHud(null); return; }
+  const isLast = !(S.hoverIdx >= 0 && S.hoverIdx < vis.length - 1);
   const cur = (S.hoverIdx >= 0 && S.hoverIdx < vis.length) ? vis[S.hoverIdx] : vis[vis.length - 1];
-  updateHud(cur);
+  updateHud(cur, isLast);
 
   const padL = 6, padR = 54, padT = 8, padB = 18;
   const plotW = W - padL - padR, totalH = H - padT - padB;
@@ -589,19 +612,20 @@ function draw() {
   if (P.k) {
     const { top, h } = P.k, it = top + 14, ih = Math.max(18, h - 18);
     let pMin = Infinity, pMax = -Infinity;
+    const updP = v => { if (v != null && Number.isFinite(Number(v))) { pMin = Math.min(pMin, Number(v)); pMax = Math.max(pMax, Number(v)); } };
     for (const d of vis) {
-      pMin = Math.min(pMin, d.low); pMax = Math.max(pMax, d.high);
+      updP(d.low); updP(d.high);
       if (S.show.gmma) {
-        if (d.gmma_f) { for (const gv of d.gmma_f) { pMin = Math.min(pMin, gv); pMax = Math.max(pMax, gv); } }
-        if (d.gmma_s) { for (const gv of d.gmma_s) { pMin = Math.min(pMin, gv); pMax = Math.max(pMax, gv); } }
+        if (d.gmma_f) { for (const gv of d.gmma_f) updP(gv); }
+        if (d.gmma_s) { for (const gv of d.gmma_s) updP(gv); }
       } else {
-        if (d.ma5 != null) { pMin = Math.min(pMin, d.ma5); pMax = Math.max(pMax, d.ma5); }
-        if (d.ma20 != null) { pMin = Math.min(pMin, d.ma20); pMax = Math.max(pMax, d.ma20); }
+        updP(d.ma5); updP(d.ma20);
       }
     }
+    if (!Number.isFinite(pMin) || !Number.isFinite(pMax)) { pMin = 0; pMax = 1; }
     const padR_k = S.show.sig ? 0.10 : 0.07;
     const sp = Math.max(0.5, pMax - pMin); pMin -= sp*padR_k; pMax += sp*padR_k;
-    const yK = v => it + ih * (1 - (v - pMin) / (pMax - pMin));
+    const yK = v => it + ih * (1 - (Number(v) - pMin) / (pMax - pMin));
 
     let rs = '', r0 = 0;
     for (let i = 0; i <= n; i++) {
@@ -630,7 +654,7 @@ function draw() {
           ctx.beginPath(); let ok = false;
           for (let i = 0; i < n; i++) {
             const arr = vis[i][key];
-            if (!arr || arr[gi] == null) continue;
+            if (!arr || arr[gi] == null || !Number.isFinite(Number(arr[gi]))) continue;
             const px = xOf(i), py = yK(arr[gi]);
             ok ? ctx.lineTo(px, py) : ctx.moveTo(px, py); ok = true;
           }
@@ -643,7 +667,9 @@ function draw() {
 
     const kw = Math.max(1.4, Math.min(7, step * 0.65));
     for (let i = 0; i < n; i++) {
-      const d = vis[i], x = xOf(i), col = d.close >= d.open ? '#ff4d4f' : '#00c853';
+      const d = vis[i];
+      if (!Number.isFinite(Number(d.open)) || !Number.isFinite(Number(d.high)) || !Number.isFinite(Number(d.low)) || !Number.isFinite(Number(d.close))) continue;
+      const x = xOf(i), col = d.close >= d.open ? '#ff4d4f' : '#00c853';
       ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yK(d.high)); ctx.lineTo(x, yK(d.low)); ctx.stroke();
       const yo = yK(d.open), yc = yK(d.close);
       ctx.fillStyle = col; ctx.fillRect(x - kw/2, Math.min(yo, yc), kw, Math.max(1.4, Math.abs(yc - yo)));
@@ -652,7 +678,7 @@ function draw() {
       const ln = (k, col, w) => {
         ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
         let ok = false;
-        for (let i = 0; i < n; i++) { if (vis[i][k] == null) continue; ok ? ctx.lineTo(xOf(i), yK(vis[i][k])) : ctx.moveTo(xOf(i), yK(vis[i][k])); ok = true; }
+        for (let i = 0; i < n; i++) { if (vis[i][k] == null || !Number.isFinite(Number(vis[i][k]))) continue; ok ? ctx.lineTo(xOf(i), yK(vis[i][k])) : ctx.moveTo(xOf(i), yK(vis[i][k])); ok = true; }
         ctx.stroke();
       };
       ln('ma5', '#ffd54f', 1.2); ln('ma20', '#90caf9', 1.2);
@@ -669,6 +695,7 @@ function draw() {
       const minLblGap = 28;
       for (let i = 0; i < n; i++) {
         const gsig = vis[i].gmma_sig; if (!gsig) continue;
+        if (!Number.isFinite(Number(vis[i].low)) || !Number.isFinite(Number(vis[i].high))) continue;
         const glbl = vis[i].gmma_label || '', x = xOf(i);
         const sx = Math.max(padL + sw, Math.min(plotRight - sw, x));
         const halfLbl = glbl.length >= 3 ? 16 : 12;
@@ -718,6 +745,7 @@ function draw() {
     if (ih >= 22) {
       for (let i = 0; i < n; i++) {
         const bo = vis[i].bb_breakout; if (!bo) continue;
+        if (!Number.isFinite(Number(vis[i].low)) || !Number.isFinite(Number(vis[i].high))) continue;
         const x = Math.max(padL + aw, Math.min(plotRight - aw, xOf(i)));
         const gs = vis[i].gmma_sig || '';
         const sameSideGmma = S.show.sig && ((bo === 'long' && (gs === 'long' || gs === 'exit_short')) || (bo === 'short' && (gs === 'short' || gs === 'exit_long')));
@@ -739,13 +767,18 @@ function draw() {
     const gSigHead = (S.show.sig && cur.gmma_label)
       ? ` ${cur.gmma_sig==='long'?'▲':(cur.gmma_sig==='short'?'▼':'×')}${cur.gmma_label}`
       : '';
+    const maPart = S.show.gmma
+      ? gTxt
+      : (W < 460 ? ` M20:${fmtPx(cur.ma20)}` : ` MA5:${fmtPx(cur.ma5)} MA20:${fmtPx(cur.ma20)}`);
     const kHdr = W < 460
-      ? `K線${gSigHead} C:${cur.close} H:${cur.high} L:${cur.low} M20:${cur.ma20??'-'}${gTxt}`
-      : `K線${gSigHead} O:${cur.open} H:${cur.high} L:${cur.low} C:${cur.close} MA5:${cur.ma5??'-'} MA20:${cur.ma20??'-'}${gTxt}`;
+      ? `K線${gSigHead} C:${fmtPx(cur.close)} H:${fmtPx(cur.high)} L:${fmtPx(cur.low)}${maPart}`
+      : `K線${gSigHead} O:${fmtPx(cur.open)} H:${fmtPx(cur.high)} L:${fmtPx(cur.low)} C:${fmtPx(cur.close)}${maPart}`;
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(kHdr, padL+2, top+1, Math.max(80, plotRight - padL - 6));
     const last = vis[n-1];
-    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), last.close.toFixed(1), last.close>=last.open?'#ff4d4f':'#00c853', '#fff');
+    if (Number.isFinite(Number(last.close))) {
+      rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yK(last.close))), fmtPx(last.close), Number(last.close)>=Number(last.open)?'#ff4d4f':'#00c853', '#fff');
+    }
   }
 
   // 1.5) 成交量（張）+ MV5
@@ -761,7 +794,7 @@ function draw() {
     const bw = Math.max(1.4, Math.min(6.5, step * 0.62));
     for (let i = 0; i < n; i++) {
       const yv = yV(lots[i]);
-      ctx.fillStyle = vis[i].close >= vis[i].open ? 'rgba(255, 77, 79, 0.78)' : 'rgba(0, 200, 83, 0.78)';
+      ctx.fillStyle = Number(vis[i].close) >= Number(vis[i].open) ? 'rgba(255, 77, 79, 0.78)' : 'rgba(0, 200, 83, 0.78)';
       ctx.fillRect(xOf(i) - bw / 2, yv, bw, Math.max(1, yBase - yv));
     }
     ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 1.2; ctx.beginPath();
@@ -774,11 +807,12 @@ function draw() {
     }
     ctx.stroke();
     const curLots = barLots(cur);
-    const liveStr = S.meta.live_vol != null ? ` 即時總量:${S.meta.live_vol.toLocaleString()}張` : '';
+    const liveStr = (S.meta.live_vol != null && Number.isFinite(Number(S.meta.live_vol)) && isLast)
+      ? ` 即時總量:${Math.round(Number(S.meta.live_vol)).toLocaleString()}張` : '';
     ctx.fillStyle = '#fde68a'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(`成交量:${curLots.toLocaleString()}張${liveStr}`, padL + 2, top + 1);
     const lastLots = lots[n - 1], lastBar = vis[n - 1];
-    rTag(ctx, W - padR + 2, Math.max(it + 8, Math.min(it + ih - 8, yV(lastLots))), fmtLotsTag(lastLots), lastBar.close >= lastBar.open ? '#ff4d4f' : '#00c853', '#fff');
+    rTag(ctx, W - padR + 2, Math.max(it + 8, Math.min(it + ih - 8, yV(lastLots))), fmtLotsTag(lastLots), Number(lastBar.close) >= Number(lastBar.open) ? '#ff4d4f' : '#00c853', '#fff');
   }
 
   // 2) SuperTrend(10×2.5) 紅綠雲帶
@@ -786,27 +820,39 @@ function draw() {
     const { top, h } = P.st, it = top + 13, ih = Math.max(16, h - 16);
     ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
     let sMin = Infinity, sMax = -Infinity;
-    for (const d of vis) { sMin = Math.min(sMin, d.close, d.st_val); sMax = Math.max(sMax, d.close, d.st_val); }
+    for (const d of vis) {
+      if (Number.isFinite(Number(d.close))) { sMin = Math.min(sMin, Number(d.close)); sMax = Math.max(sMax, Number(d.close)); }
+      if (Number.isFinite(Number(d.st_val))) { sMin = Math.min(sMin, Number(d.st_val)); sMax = Math.max(sMax, Number(d.st_val)); }
+    }
+    if (!Number.isFinite(sMin) || !Number.isFinite(sMax)) { sMin = 0; sMax = 1; }
     const sp = Math.max(0.5, sMax - sMin); sMin -= sp*0.1; sMax += sp*0.14;
-    const yS = v => it + ih * (1 - (v - sMin) / (sMax - sMin));
+    const yS = v => it + ih * (1 - (Number(v) - sMin) / (sMax - sMin));
     const bw = Math.max(1.2, Math.min(5.5, step*0.55));
     for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i].close)) || !Number.isFinite(Number(vis[i].st_val))) continue;
       ctx.strokeStyle = vis[i].st_bull ? '#e53935' : '#00c853'; ctx.lineWidth = bw;
       ctx.beginPath(); ctx.moveTo(xOf(i), yS(vis[i].close)); ctx.lineTo(xOf(i), yS(vis[i].st_val)); ctx.stroke();
     }
     for (let i = 1; i < n; i++) {
-      if (vis[i].st_bull === vis[i-1].st_bull) {
+      if (vis[i].st_bull === vis[i-1].st_bull && Number.isFinite(Number(vis[i-1].st_val)) && Number.isFinite(Number(vis[i].st_val))) {
         ctx.strokeStyle = vis[i].st_bull ? '#ff5252' : '#00e676'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(xOf(i-1), yS(vis[i-1].st_val)); ctx.lineTo(xOf(i), yS(vis[i].st_val)); ctx.stroke();
       }
     }
     ctx.strokeStyle = '#f0f2f5'; ctx.lineWidth = 1.4; ctx.beginPath();
-    for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yS(vis[i].close)) : ctx.lineTo(xOf(i), yS(vis[i].close)); }
+    let cOk = false;
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i].close))) continue;
+      cOk ? ctx.lineTo(xOf(i), yS(vis[i].close)) : ctx.moveTo(xOf(i), yS(vis[i].close));
+      cOk = true;
+    }
     ctx.stroke();
     const last = vis[n-1];
     ctx.fillStyle = last.st_bull ? '#ff7675' : '#55efc4'; ctx.font = 'bold 10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`ST(10×2.5) 收:${cur.close.toFixed(1)} 軌:${cur.st_val.toFixed(1)} ${cur.st_bull?'紅多':'綠空'}`, padL+3, top+2);
-    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yS(last.st_val))), last.st_val.toFixed(1), last.st_bull?'#ff5252':'#00c853', '#111317');
+    ctx.fillText(`ST(10×2.5) 收:${fmtPx(cur.close)} 軌:${fmtPx(cur.st_val)} ${cur.st_bull?'紅多':'綠空'}`, padL+3, top+2);
+    if (Number.isFinite(Number(last.st_val))) {
+      rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yS(last.st_val))), fmtPx(last.st_val), last.st_bull?'#ff5252':'#00c853', '#111317');
+    }
   }
 
   // 3) DMIIOSC
@@ -814,27 +860,39 @@ function draw() {
     const { top, h } = P.osc, it = top + 12, ih = Math.max(14, h - 15);
     ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
     let oMin = 0, oMax = 0;
-    for (const d of vis) { oMin = Math.min(oMin, d.osc, d.osc_sig); oMax = Math.max(oMax, d.osc, d.osc_sig); }
+    for (const d of vis) {
+      if (Number.isFinite(Number(d.osc))) { oMin = Math.min(oMin, Number(d.osc)); oMax = Math.max(oMax, Number(d.osc)); }
+      if (Number.isFinite(Number(d.osc_sig))) { oMin = Math.min(oMin, Number(d.osc_sig)); oMax = Math.max(oMax, Number(d.osc_sig)); }
+    }
     const sp = Math.max(15, oMax - oMin); oMin -= sp*0.14; oMax += sp*0.14;
-    const yO = v => it + ih * (1 - (v - oMin) / (oMax - oMin)), y0 = yO(0);
+    const yO = v => it + ih * (1 - (Number(v) - oMin) / (oMax - oMin)), y0 = yO(0);
     ctx.strokeStyle = '#343b48'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke(); ctx.setLineDash([]);
     const bw = Math.max(1, Math.min(3, step*0.34));
     for (let i = 0; i < n; i++) {
-      ctx.strokeStyle = vis[i].osc >= 0 ? '#ff4d4f' : '#00c853'; ctx.lineWidth = bw;
+      if (!Number.isFinite(Number(vis[i].osc))) continue;
+      ctx.strokeStyle = Number(vis[i].osc) >= 0 ? '#ff4d4f' : '#00c853'; ctx.lineWidth = bw;
       ctx.beginPath(); ctx.moveTo(xOf(i), y0); ctx.lineTo(xOf(i), yO(vis[i].osc)); ctx.stroke();
     }
     for (let i = 1; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i-1].osc)) || !Number.isFinite(Number(vis[i-1].osc_sig)) || !Number.isFinite(Number(vis[i].osc)) || !Number.isFinite(Number(vis[i].osc_sig))) continue;
       const x0 = xOf(i-1), x1 = xOf(i);
-      ctx.fillStyle = ((vis[i-1].osc - vis[i-1].osc_sig) + (vis[i].osc - vis[i].osc_sig)) >= 0 ? 'rgba(255,59,48,0.45)' : 'rgba(0,200,83,0.45)';
+      ctx.fillStyle = ((Number(vis[i-1].osc) - Number(vis[i-1].osc_sig)) + (Number(vis[i].osc) - Number(vis[i].osc_sig))) >= 0 ? 'rgba(255,59,48,0.45)' : 'rgba(0,200,83,0.45)';
       ctx.beginPath(); ctx.moveTo(x0, yO(vis[i-1].osc)); ctx.lineTo(x1, yO(vis[i].osc)); ctx.lineTo(x1, yO(vis[i].osc_sig)); ctx.lineTo(x0, yO(vis[i-1].osc_sig)); ctx.closePath(); ctx.fill();
     }
     ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yO(vis[i].osc_sig)) : ctx.lineTo(xOf(i), yO(vis[i].osc_sig)); }
+    let osOk = false;
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i].osc_sig))) continue;
+      osOk ? ctx.lineTo(xOf(i), yO(vis[i].osc_sig)) : ctx.moveTo(xOf(i), yO(vis[i].osc_sig));
+      osOk = true;
+    }
     ctx.stroke();
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`DMIIOSC OSC:${cur.osc>=0?'+':''}${cur.osc.toFixed(1)} SIG:${cur.osc_sig>=0?'+':''}${cur.osc_sig.toFixed(1)} ADX:${cur.a1.toFixed(1)}`, padL+2, top+1);
+    ctx.fillText(`DMIIOSC OSC:${sgn(cur.osc, 1)} SIG:${sgn(cur.osc_sig, 1)} ADX:${fn(cur.a1, 1)}`, padL+2, top+1);
     const last = vis[n-1];
-    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yO(last.osc))), (last.osc>=0?'+':'')+last.osc.toFixed(1), last.osc>=0?'#ff4d4f':'#00c853', '#fff');
+    if (Number.isFinite(Number(last.osc))) {
+      rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yO(last.osc))), sgn(last.osc, 1), Number(last.osc)>=0?'#ff4d4f':'#00c853', '#fff');
+    }
   }
 
   // 4) MAO(5,20) + 乖離
@@ -842,22 +900,33 @@ function draw() {
     const { top, h } = P.mao, it = top + 12, ih = Math.max(14, h - 15);
     ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
     let mMin = 0, mMax = 0;
-    for (const d of vis) { mMin = Math.min(mMin, d.mao, d.m3bs); mMax = Math.max(mMax, d.mao, d.m3bs); }
+    for (const d of vis) {
+      if (Number.isFinite(Number(d.mao))) { mMin = Math.min(mMin, Number(d.mao)); mMax = Math.max(mMax, Number(d.mao)); }
+      if (Number.isFinite(Number(d.m3bs))) { mMin = Math.min(mMin, Number(d.m3bs)); mMax = Math.max(mMax, Number(d.m3bs)); }
+    }
     const sp = Math.max(1, mMax - mMin); mMin -= sp*0.12; mMax += sp*0.12;
-    const yM = v => it + ih * (1 - (v - mMin) / (mMax - mMin)), y0 = yM(0);
+    const yM = v => it + ih * (1 - (Number(v) - mMin) / (mMax - mMin)), y0 = yM(0);
     const bw = Math.max(1.4, Math.min(6, step*0.6));
     for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i].mao))) continue;
       const ym = yM(vis[i].mao);
-      ctx.fillStyle = vis[i].mao >= 0 ? '#c94a4a' : '#2f6fed';
+      ctx.fillStyle = Number(vis[i].mao) >= 0 ? '#c94a4a' : '#2f6fed';
       ctx.fillRect(xOf(i) - bw/2, Math.min(y0, ym), bw, Math.max(1, Math.abs(ym - y0)));
     }
     ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let i = 0; i < n; i++) { i===0 ? ctx.moveTo(xOf(i), yM(vis[i].m3bs)) : ctx.lineTo(xOf(i), yM(vis[i].m3bs)); }
+    let mOk = false;
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(Number(vis[i].m3bs))) continue;
+      mOk ? ctx.lineTo(xOf(i), yM(vis[i].m3bs)) : ctx.moveTo(xOf(i), yM(vis[i].m3bs));
+      mOk = true;
+    }
     ctx.stroke();
     ctx.fillStyle = '#8c93a3'; ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`MAO(5,20):${cur.mao>=0?'+':''}${cur.mao.toFixed(1)} 乖離:${cur.m3bs>=0?'+':''}${cur.m3bs.toFixed(1)}`, padL+2, top+1);
+    ctx.fillText(`MAO(5,20):${sgn(cur.mao, 1)} 乖離:${sgn(cur.m3bs, 1)}`, padL+2, top+1);
     const last = vis[n-1];
-    rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yM(last.mao))), (last.mao>=0?'+':'')+last.mao.toFixed(1), last.mao>=0?'#c94a4a':'#2f6fed', '#fff');
+    if (Number.isFinite(Number(last.mao))) {
+      rTag(ctx, W - padR + 2, Math.max(it+8, Math.min(it+ih-8, yM(last.mao))), sgn(last.mao, 1), Number(last.mao)>=0?'#c94a4a':'#2f6fed', '#fff');
+    }
   }
 
   // 5) Squeeze Momentum [LazyBear] (SQZ)
@@ -866,10 +935,10 @@ function draw() {
     ctx.strokeStyle = '#343b48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, top); ctx.lineTo(W - padR, top); ctx.stroke();
     let qMin = 0, qMax = 0;
     for (const d of vis) {
-      if (d.sqz_val != null) { qMin = Math.min(qMin, d.sqz_val); qMax = Math.max(qMax, d.sqz_val); }
+      if (d.sqz_val != null && Number.isFinite(Number(d.sqz_val))) { qMin = Math.min(qMin, Number(d.sqz_val)); qMax = Math.max(qMax, Number(d.sqz_val)); }
     }
     const sp = Math.max(0.2, qMax - qMin); qMin -= sp * 0.18; qMax += sp * 0.18;
-    const yQ = v => it + ih * (1 - (v - qMin) / (qMax - qMin));
+    const yQ = v => it + ih * (1 - (Number(v) - qMin) / (qMax - qMin));
     const y0 = yQ(0);
     ctx.strokeStyle = '#343b48'; ctx.setLineDash([3, 3]); ctx.beginPath();
     ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke(); ctx.setLineDash([]);
@@ -877,8 +946,8 @@ function draw() {
     const bw = Math.max(1.4, Math.min(6, step * 0.6));
     for (let i = 0; i < n; i++) {
       const d = vis[i];
-      if (d.sqz_val == null) continue;
-      const v = d.sqz_val, pv = d.sqz_prev != null ? d.sqz_prev : v;
+      if (d.sqz_val == null || !Number.isFinite(Number(d.sqz_val))) continue;
+      const v = Number(d.sqz_val), pv = (d.sqz_prev != null && Number.isFinite(Number(d.sqz_prev))) ? Number(d.sqz_prev) : v;
       let col;
       if (v >= 0) col = v >= pv ? '#ff4d4f' : '#7f2a2d';
       else col = v <= pv ? '#00c853' : '#1b5e3a';
@@ -912,17 +981,17 @@ function draw() {
       }
     }
 
-    const curValTxt = cur.sqz_val != null ? ((cur.sqz_val >= 0 ? '+' : '') + cur.sqz_val.toFixed(1)) : '-';
+    const curValTxt = (cur.sqz_val != null && Number.isFinite(Number(cur.sqz_val))) ? sgn(cur.sqz_val, 1) : '-';
     const curStateTxt = cur.sqz_on ? '擠壓中' : (cur.sqz_sig === 'long' ? '▲釋放多' : cur.sqz_sig === 'short' ? '▼釋放空' : '釋放');
     ctx.fillStyle = cur.sqz_on ? '#ff9800' : (cur.sqz_sig === 'long' ? '#ff4d4f' : cur.sqz_sig === 'short' ? '#00e676' : '#8c93a3');
     ctx.font = '10px Consolas, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(`SQZ(20,1.5) 動能:${curValTxt} ${curStateTxt}`, padL + 2, top + 1);
 
     const last = vis[n - 1];
-    if (last.sqz_val != null) {
+    if (last.sqz_val != null && Number.isFinite(Number(last.sqz_val))) {
       rTag(ctx, W - padR + 2, Math.max(it + 8, Math.min(it + ih - 8, yQ(last.sqz_val))),
-        (last.sqz_val >= 0 ? '+' : '') + last.sqz_val.toFixed(1),
-        last.sqz_val >= 0 ? '#ff4d4f' : '#00c853', '#fff');
+        sgn(last.sqz_val, 1),
+        Number(last.sqz_val) >= 0 ? '#ff4d4f' : '#00c853', '#fff');
     }
   }
 

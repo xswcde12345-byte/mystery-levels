@@ -840,12 +840,13 @@
             lastB.low = Math.min(lastB.low, live.close);
           }
           if (liveVolShares > 0) {
-            var todaySum = 0;
+            var todaySum = 0, todayCnt = 0;
             for (var ti = barsRaw.length - 1; ti >= 0; ti--) {
               if (String(barsRaw[ti].time || '').indexOf(today) !== 0) break;
               todaySum += Number(barsRaw[ti].volume || 0);
+              todayCnt++;
             }
-            if (liveVolShares > todaySum) {
+            if (todayCnt > 0 && (todaySum > 0 || bHm === '09:00') && liveVolShares > todaySum) {
               barsRaw[barsRaw.length - 1].volume = Number(barsRaw[barsRaw.length - 1].volume || 0) + (liveVolShares - todaySum);
             }
           }
